@@ -173,6 +173,92 @@ mod unit {
         assert_eq!(result.tracks.len(), 2);
     }
 
+    /// Accented names are found by unaccented queries (and vice versa):
+    /// both sides are diacritic-folded.
+    #[test]
+    fn diacritics_fold_on_both_sides() {
+        let tracks = vec![
+            track(
+                "/music/1.flac",
+                "Crazy in Love",
+                "Beyoncé",
+                "Dangerously in Love",
+            ),
+            track("/music/2.flac", "Jóga", "Björk", "Homogenic"),
+            track("/music/3.flac", "Plain", "Plain Artist", "Plain Album"),
+        ];
+        let engine = SearchEngine::new();
+
+        let r = engine.search("beyonce", &tracks, &[], 10);
+        assert_eq!(r.tracks.len(), 1);
+        assert_eq!(r.artists, vec!["Beyoncé".to_string()]);
+
+        let r = engine.search("bjork", &tracks, &[], 10);
+        assert_eq!(r.artists, vec!["Björk".to_string()]);
+
+        // Accented query against an unaccented name folds the other way.
+        let r = engine.search("pläin", &tracks, &[], 10);
+        assert!(!r.tracks.is_empty(), "accented query still matches");
+    }
+
+    /// `field:value` scopes a term; an unknown prefix stays generic text.
+    #[test]
+    fn field_syntax_scopes_terms() {
+        let tracks = vec![
+            track(
+                "/music/1.flac",
+                "Blue in Green",
+                "Miles Davis",
+                "Kind of Blue",
+            ),
+            track(
+                "/music/2.flac",
+                "Blue Suede Shoes",
+                "Elvis Presley",
+                "Elvis",
+            ),
+        ];
+        let engine = SearchEngine::new();
+
+        let r = engine.search("artist:presley", &tracks, &[], 10);
+        assert_eq!(r.tracks.len(), 1);
+        assert_eq!(r.tracks[0].title, "Blue Suede Shoes");
+
+        let r = engine.search("artist:miles blue", &tracks, &[], 10);
+        assert_eq!(r.tracks.len(), 1);
+        assert_eq!(r.tracks[0].title, "Blue in Green");
+
+        // The scoped-out field must not leak: no Elvis track is by Miles.
+        let r = engine.search("artist:miles suede", &tracks, &[], 10);
+        assert!(r.tracks.is_empty());
+
+        let r = engine.search("year:2024", &tracks, &[], 10);
+        assert_eq!(r.tracks.len(), 2);
+        let r = engine.search("year:1999", &tracks, &[], 10);
+        assert!(r.tracks.is_empty());
+
+        // A colon that is not a field prefix is ordinary generic text.
+        let r = engine.search("12:30", &tracks, &[], 10);
+        assert!(r.tracks.is_empty(), "no crash, no bogus field: {r:?}");
+    }
+
+    /// Title hits outrank artist hits, which outrank album hits —
+    /// regardless of library order.
+    #[test]
+    fn results_are_ranked_title_first() {
+        let tracks = vec![
+            track("/music/1.flac", "Filler One", "Moonlighters", "Other"),
+            track("/music/2.flac", "Filler Two", "Other Artist", "Moon"),
+            track("/music/3.flac", "Moonlight Sonata", "Beethoven", "Sonatas"),
+        ];
+        let engine = SearchEngine::new();
+        let r = engine.search("moon", &tracks, &[], 10);
+        assert_eq!(r.tracks.len(), 3);
+        assert_eq!(r.tracks[0].title, "Moonlight Sonata", "title hit first");
+        assert_eq!(r.tracks[1].artist, "Moonlighters", "artist hit second");
+        assert_eq!(r.tracks[2].album, "Moon", "album hit third");
+    }
+
     #[test]
     fn wildcards_in_a_query_are_literal() {
         let tracks = vec![

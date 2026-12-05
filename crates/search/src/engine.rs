@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use domain::models::{Playlist, Track};
+use domain::text::fold_search_key;
 
 /// Bitmask of ASCII letters present in a lowercased string: bit (c - 'a') is
 /// set when the string contains that letter. Used to make single-letter
@@ -62,6 +63,10 @@ impl SearchEngine {
         Self
     }
 
+    /// Convenience one-shot search. This rebuilds the whole index per
+    /// call (cloning every track), so anything searching per keystroke
+    /// must use [`SearchIndex`] instead — the app keeps one and rebuilds
+    /// it only when the library changes.
     pub fn search(
         &self,
         query: &str,
@@ -79,8 +84,10 @@ impl SearchEngine {
 #[derive(Debug, Clone, Default)]
 pub struct SearchIndex {
     entries: Vec<IndexedTrack>,
-    distinct_artists: Vec<String>,
-    distinct_albums: Vec<String>,
+    /// (display name, folded key, ascii mask) per distinct artist/album,
+    /// folded once at build so a search never re-lowers per keystroke.
+    distinct_artists: Vec<(String, String, u32)>,
+    distinct_albums: Vec<(String, String, u32)>,
 }
 
 #[derive(Debug, Clone)]
@@ -88,8 +95,96 @@ struct IndexedTrack {
     track: Track,
     title: String,
     title_mask: u32,
+    artist: String,
+    artist_mask: u32,
+    album: String,
+    album_mask: u32,
+    genre: String,
+    genre_mask: u32,
+    path: String,
+    path_mask: u32,
+    year: String,
     haystack: String,
     haystack_mask: u32,
+}
+
+/// A search field a `field:value` term can be scoped to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Field {
+    Title,
+    Artist,
+    Album,
+    Genre,
+    Folder,
+    Year,
+}
+
+impl Field {
+    fn parse(prefix: &str) -> Option<Self> {
+        match prefix.to_ascii_lowercase().as_str() {
+            "title" | "t" => Some(Self::Title),
+            "artist" | "a" => Some(Self::Artist),
+            "album" => Some(Self::Album),
+            "genre" | "g" => Some(Self::Genre),
+            "folder" | "path" => Some(Self::Folder),
+            "year" | "y" => Some(Self::Year),
+            _ => None,
+        }
+    }
+
+    fn value<'a>(&self, entry: &'a IndexedTrack) -> (&'a str, u32) {
+        match self {
+            Self::Title => (&entry.title, entry.title_mask),
+            Self::Artist => (&entry.artist, entry.artist_mask),
+            Self::Album => (&entry.album, entry.album_mask),
+            Self::Genre => (&entry.genre, entry.genre_mask),
+            Self::Folder => (&entry.path, entry.path_mask),
+            // Year is digits; the ascii mask fast path is meaningless but
+            // harmless (tokens are checked as substrings regardless).
+            Self::Year => (&entry.year, 0),
+        }
+    }
+}
+
+/// One parsed query term: an optional field scope and its folded tokens.
+#[derive(Debug, Clone)]
+struct QueryTerm {
+    field: Option<Field>,
+    tokens: Vec<String>,
+}
+
+fn fold_tokens(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(fold_search_key)
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+/// Parse a query into terms.
+///
+/// Whitespace separates terms. A term of the form `field:value` (with a
+/// known field prefix: `title:`, `artist:`, `album:`, `genre:`,
+/// `folder:`/`path:`, `year:`) is scoped to that field; anything else —
+/// including colons that are not a field, like `12:30` — is a generic
+/// term matched against the whole track. Every token is diacritic-folded
+/// to match the folded index keys.
+fn parse_query(query: &str) -> Vec<QueryTerm> {
+    let mut terms = Vec::new();
+    for raw in query.split_whitespace() {
+        let (field, text) = match raw.split_once(':') {
+            Some((prefix, rest)) if !rest.is_empty() => match Field::parse(prefix) {
+                Some(field) => (Some(field), rest),
+                None => (None, raw),
+            },
+            _ => (None, raw),
+        };
+        let tokens = fold_tokens(text);
+        if !tokens.is_empty() {
+            terms.push(QueryTerm { field, tokens });
+        }
+    }
+    terms
 }
 
 impl SearchIndex {
@@ -97,25 +192,45 @@ impl SearchIndex {
         let entries = tracks
             .iter()
             .map(|track| {
-                let title = track.title.to_lowercase();
-                let artist = track.artist.to_lowercase();
-                let album = track.album.to_lowercase();
-                let genre = track.genre.as_deref().unwrap_or("").to_lowercase();
-                let path = track.path.to_string_lossy().to_lowercase();
+                let title = fold_search_key(&track.title);
+                let artist = fold_search_key(&track.artist);
+                let album = fold_search_key(&track.album);
+                let genre = fold_search_key(track.genre.as_deref().unwrap_or(""));
+                let path = fold_search_key(&track.path.to_string_lossy());
+                let year = track.year.map(|y| y.to_string()).unwrap_or_default();
                 // Combined haystack used for the cheap "does this track match
                 // at all" test; one contains per term instead of five.
                 let haystack = format!("{title} {artist} {album} {genre} {path}");
                 IndexedTrack {
                     title_mask: ascii_mask(&title),
-                    title,
+                    artist_mask: ascii_mask(&artist),
+                    album_mask: ascii_mask(&album),
+                    genre_mask: ascii_mask(&genre),
+                    path_mask: ascii_mask(&path),
                     haystack_mask: ascii_mask(&haystack),
+                    title,
+                    artist,
+                    album,
+                    genre,
+                    path,
+                    year,
                     haystack,
                     track: track.clone(),
                 }
             })
             .collect();
-        // Unique artist/album names, so side lists are matched over the
-        // distinct set instead of once per track.
+        // Unique artist/album names (folded once here), so side lists are
+        // matched over the distinct set instead of once per track.
+        let fold_distinct = |names: &BTreeSet<String>| {
+            names
+                .iter()
+                .map(|name| {
+                    let folded = fold_search_key(name);
+                    let mask = ascii_mask(&folded);
+                    (name.clone(), folded, mask)
+                })
+                .collect::<Vec<_>>()
+        };
         let mut artists: BTreeSet<String> = BTreeSet::new();
         let mut albums: BTreeSet<String> = BTreeSet::new();
         for track in tracks {
@@ -128,8 +243,8 @@ impl SearchIndex {
         }
         Self {
             entries,
-            distinct_artists: artists.into_iter().collect(),
-            distinct_albums: albums.into_iter().collect(),
+            distinct_artists: fold_distinct(&artists),
+            distinct_albums: fold_distinct(&albums),
         }
     }
 
@@ -140,92 +255,136 @@ impl SearchIndex {
         }
 
         // Tokenise like the FTS query this replaces: whitespace-separated
-        // terms, each term's alphanumeric runs lowercased and ANDed. A term
+        // terms, each term's alphanumeric runs folded and ANDed. A term
         // with no alphanumeric run is dropped; if nothing survives, return
-        // nothing.
-        let terms: Vec<Vec<String>> = trimmed
-            .split_whitespace()
-            .map(|term| {
-                term.split(|c: char| !c.is_alphanumeric())
-                    .filter(|t| !t.is_empty())
-                    .map(|t| t.to_lowercase())
-                    .collect()
-            })
-            .filter(|t: &Vec<String>| !t.is_empty())
-            .collect();
+        // nothing. `field:value` terms are scoped (see `parse_query`).
+        let terms = parse_query(trimmed);
         if terms.is_empty() {
             return SearchResult::default();
-        } // term_in checks that every token of a term appears (in order, as
-          // substrings) in the field. The haystacks are already lowercased.
-          // Single ASCII letters are tested against a precomputed bitmask,
-          // which is much cheaper than a substring search.
+        }
+        // term_in checks that every token of a term appears (in order, as
+        // substrings) in the field. The haystacks are already folded.
+        // Single ASCII letters are tested against a precomputed bitmask,
+        // which is much cheaper than a substring search.
         let term_in = |field: &str, mask: u32, tokens: &[String]| -> bool {
             tokens
                 .iter()
                 .all(|token| contains_token(field, mask, token))
         };
-        let all_terms_in = |field: &str, mask: u32| -> bool {
-            terms.iter().all(|tokens| term_in(field, mask, tokens))
-        };
 
-        let mut title_matches: Vec<&Track> = Vec::new();
-        let mut other_matches: Vec<&Track> = Vec::new();
-
-        for entry in &self.entries {
-            // Cheap combined test first: one contains per term.
-            let combined_hit = terms
-                .iter()
-                .all(|tokens| term_in(&entry.haystack, entry.haystack_mask, tokens));
-            if !combined_hit {
+        // Score matched tracks instead of returning library order: a
+        // title hit outranks an artist hit, which outranks an album,
+        // genre, or path-only hit, and a hit at the *start* of the title
+        // (where people actually look) outranks a mid-title substring.
+        // Ties keep library order.
+        let mut scored: Vec<(u32, usize)> = Vec::new();
+        for (idx, entry) in self.entries.iter().enumerate() {
+            let matched = terms.iter().all(|term| match term.field {
+                None => term_in(&entry.haystack, entry.haystack_mask, &term.tokens),
+                Some(field) => {
+                    let (value, mask) = field.value(entry);
+                    term_in(value, mask, &term.tokens)
+                }
+            });
+            if !matched {
                 continue;
             }
 
-            let title_hit = all_terms_in(&entry.title, entry.title_mask);
-
-            if title_hit {
-                if title_matches.len() < limit {
-                    title_matches.push(&entry.track);
-                }
-            } else if other_matches.len() < limit {
-                other_matches.push(&entry.track);
+            let mut score: u32 = 0;
+            let title_term = |term: &QueryTerm| matches!(term.field, None | Some(Field::Title));
+            if terms
+                .iter()
+                .filter(|t| title_term(t))
+                .all(|term| term_in(&entry.title, entry.title_mask, &term.tokens))
+                && terms.iter().any(title_term)
+            {
+                score += 30;
             }
+            let generic_tokens: Vec<&String> = terms
+                .iter()
+                .filter(|t| t.field.is_none())
+                .flat_map(|t| t.tokens.iter())
+                .collect();
+            let title_word_start = generic_tokens.iter().any(|token| {
+                entry.title.starts_with(token.as_str())
+                    || entry
+                        .title
+                        .split(' ')
+                        .any(|word| word.starts_with(token.as_str()))
+            });
+            if title_word_start {
+                score += 40;
+            }
+            if generic_tokens
+                .iter()
+                .any(|token| contains_token(&entry.artist, entry.artist_mask, token))
+            {
+                score += 15;
+            }
+            if generic_tokens
+                .iter()
+                .any(|token| contains_token(&entry.album, entry.album_mask, token))
+            {
+                score += 8;
+            }
+            if generic_tokens
+                .iter()
+                .any(|token| contains_token(&entry.genre, entry.genre_mask, token))
+            {
+                score += 4;
+            }
+            if generic_tokens
+                .iter()
+                .any(|token| contains_token(&entry.path, entry.path_mask, token))
+            {
+                score += 2;
+            }
+            scored.push((score, idx));
         }
-
-        // Side lists matched over distinct names only.
-        let matched_artists: Vec<String> = self
-            .distinct_artists
+        scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let matched_tracks: Vec<Track> = scored
             .iter()
-            .filter(|name| {
-                let lower = name.to_lowercase();
-                all_terms_in(&lower, ascii_mask(&lower))
-            })
             .take(limit)
-            .cloned()
-            .collect();
-        let matched_albums: Vec<String> = self
-            .distinct_albums
-            .iter()
-            .filter(|name| {
-                let lower = name.to_lowercase();
-                all_terms_in(&lower, ascii_mask(&lower))
-            })
-            .take(limit)
-            .cloned()
+            .map(|&(_, idx)| self.entries[idx].track.clone())
             .collect();
 
-        let matched_tracks: Vec<Track> = title_matches
-            .into_iter()
-            .chain(other_matches)
-            .take(limit)
-            .cloned()
-            .collect();
+        // Side lists matched over the pre-folded distinct names. A list
+        // answers to generic terms plus terms scoped to its own field.
+        let side_filter = |distinct: &[(String, String, u32)], field: Field| -> Vec<String> {
+            let applicable: Vec<&QueryTerm> = terms
+                .iter()
+                .filter(|t| t.field.is_none() || t.field == Some(field))
+                .collect();
+            if applicable.is_empty() {
+                return Vec::new();
+            }
+            distinct
+                .iter()
+                .filter(|(_, folded, mask)| {
+                    applicable
+                        .iter()
+                        .all(|term| term_in(folded, *mask, &term.tokens))
+                })
+                .take(limit)
+                .map(|(name, _, _)| name.clone())
+                .collect()
+        };
+        let matched_artists = side_filter(&self.distinct_artists, Field::Artist);
+        let matched_albums = side_filter(&self.distinct_albums, Field::Album);
+
+        // Playlists match on generic (and title-scoped) terms, folded.
         let matched_playlists: Vec<Playlist> = playlists
             .iter()
             .filter(|p| {
-                let name = p.name.to_lowercase();
+                let name = fold_search_key(&p.name);
                 terms
                     .iter()
-                    .all(|tokens| tokens.iter().all(|token| name.contains(token.as_str())))
+                    .filter(|t| matches!(t.field, None | Some(Field::Title)))
+                    .all(|term| {
+                        term.tokens
+                            .iter()
+                            .all(|token| name.contains(token.as_str()))
+                    })
             })
             .take(limit)
             .cloned()

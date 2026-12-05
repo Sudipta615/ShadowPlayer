@@ -82,6 +82,66 @@ pub fn fold_collation_key(s: &str) -> Vec<u8> {
     s.to_lowercase().into_bytes()
 }
 
+/// Fold a string for search matching: lower-case, then reduce accented
+/// Latin letters to their base letters (`é`→`e`, `ö`→`o`, `æ`→`ae`,
+/// `ß`→`ss`) and drop combining diacritical marks.
+///
+/// This is what makes `beyonce` find Beyoncé and `björk` find Björk:
+/// without it the index keys were only lower-cased, so any query typed
+/// without the accent missed the accented name entirely. Matching is
+/// done folded on *both* sides (index keys and query tokens), so an
+/// accented query finds unaccented names too. Scripts outside Latin
+/// (Cyrillic, Greek, CJK, …) pass through lower-cased but otherwise
+/// untouched — searching them in their own script keeps working, and
+/// no transliteration is invented for them.
+pub fn fold_search_key(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.to_lowercase().chars() {
+        // Combining diacritical marks (from decomposed text): the base
+        // letter was already emitted, the mark adds nothing searchable.
+        if ('\u{0300}'..='\u{036f}').contains(&ch) {
+            continue;
+        }
+        match ch {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' | 'ǎ' | 'ȁ' | 'ȃ' | 'ạ' | 'ả'
+            | 'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ' | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => {
+                out.push('a')
+            }
+            'æ' => out.push_str("ae"),
+            'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => out.push('c'),
+            'ď' | 'đ' | 'ð' => out.push('d'),
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' | 'ȅ' | 'ȇ' | 'ẹ' | 'ẻ' | 'ẽ'
+            | 'ế' | 'ề' | 'ể' | 'ễ' | 'ệ' => out.push('e'),
+            'ĝ' | 'ğ' | 'ġ' | 'ģ' => out.push('g'),
+            'ĥ' | 'ħ' => out.push('h'),
+            'ì' | 'í' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' | 'ǐ' | 'ȉ' | 'ȋ' | 'ị' | 'ỉ' => {
+                out.push('i')
+            }
+            'ĳ' => out.push_str("ij"),
+            'ĵ' => out.push('j'),
+            'ķ' => out.push('k'),
+            'ĺ' | 'ļ' | 'ľ' | 'ŀ' | 'ł' => out.push('l'),
+            'ñ' | 'ń' | 'ņ' | 'ň' | 'ŋ' => out.push('n'),
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' | 'ǒ' | 'ȍ' | 'ȏ' | 'ọ' | 'ỏ'
+            | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ' | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => {
+                out.push('o')
+            }
+            'œ' => out.push_str("oe"),
+            'ŕ' | 'ŗ' | 'ř' => out.push('r'),
+            'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => out.push('s'),
+            'ß' => out.push_str("ss"),
+            'ţ' | 'ť' | 'ŧ' | 'ț' => out.push('t'),
+            'þ' => out.push_str("th"),
+            'ù' | 'ú' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' | 'ǔ' | 'ȕ' | 'ȗ' | 'ụ'
+            | 'ủ' | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' => out.push('u'),
+            'ý' | 'ÿ' | 'ŷ' => out.push('y'),
+            'ž' | 'ź' | 'ż' => out.push('z'),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,6 +186,23 @@ mod tests {
         let (text, guessed) = decode_text_bytes(&[b'c', b'a', b'f', 0xE9]);
         assert_eq!(text, "café");
         assert!(guessed);
+    }
+
+    #[test]
+    fn search_folding_strips_latin_diacritics() {
+        assert_eq!(fold_search_key("Beyoncé"), "beyonce");
+        assert_eq!(fold_search_key("Björk"), "bjork");
+        assert_eq!(
+            fold_search_key("Æther Œuvre Straße"),
+            "aether oeuvre strasse"
+        );
+        assert_eq!(fold_search_key("Čechomorka"), "cechomorka");
+        assert_eq!(fold_search_key("AC/DC"), "ac/dc");
+        // Decomposed text: base letter + combining acute.
+        assert_eq!(fold_search_key("cafe\u{0301}"), "cafe");
+        // Non-Latin scripts pass through (lower-cased only).
+        assert_eq!(fold_search_key("スピッツ"), "スピッツ");
+        assert_eq!(fold_search_key("Привет"), "привет");
     }
 
     #[test]
