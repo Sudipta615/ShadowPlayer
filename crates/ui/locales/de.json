@@ -99,6 +99,7 @@
   "SA58142B71352E4D4": "Eine portable Datei mit der ganzen Bibliothek und eine Wiederherstellung, die beim nächsten Start wirksam wird.",
   "SA852F4241CCD28F6": "Bibliothek wiederherstellen",
   "SABB5112C8F9F2C6C": "Bibliothek sichern",
+  "SAF1EF19ED998C739": "Musikdateien oder einen Ordner ablegen, um sie zur Bibliothek hinzuzufügen",
   "SB64B7D5316E8C814": "Starten Sie neu, um ein Backup anzuwenden; die aktuelle Bibliothek bleibt als Vorher-Kopie erhalten.",
   "SBAC4B98A2CEF8471": "ShadowPlayer enthält eine Mehrspur-Misch-Engine, mit der Sie zusätzliche Stems, Click-Tracks oder Kommentarkanäle parallel zu Ihrer Hauptmusik einbinden können. Jeder Kanalsteckplatz bietet unabhängige Gain-Regelung (0,0x bis 1,0x), echtes Stereo-Pan-Balancing (-1,0 Links bis +1,0 Rechts) und verzögerungsfreie Stummschaltung.",
   "S18CFD4E19705CDB3": "Die Empfehlungs-Engine sortiert deine Bibliothek. Das läuft nicht im Audio-Thread, die Wiedergabe läuft weiter.",

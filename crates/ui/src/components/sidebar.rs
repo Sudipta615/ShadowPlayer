@@ -352,7 +352,7 @@ impl<'a> SideBar<'a> {
 
         let trash_rect = Rect::from_center_size(
             Pos2::new(rect.max.x - 12.0, rect.center().y),
-            Vec2::new(16.0, 16.0),
+            Vec2::new(24.0, 24.0),
         );
         let trash_id = ui.make_persistent_id(format!("del_sp_{}", playlist.id));
         let trash_resp = ui
@@ -491,7 +491,7 @@ impl<'a> SideBar<'a> {
 
         let trash_rect = Rect::from_center_size(
             Pos2::new(rect.max.x - 12.0, rect.center().y),
-            Vec2::new(16.0, 16.0),
+            Vec2::new(24.0, 24.0),
         );
         let trash_id = ui.make_persistent_id(format!("del_pl_{}", playlist.id));
         let trash_resp = ui

@@ -291,12 +291,12 @@ pub fn show_playlist_editor(
                                     let is_hovered = resp.hovered();
 
                                     let rename_rect = egui::Rect::from_center_size(
-                                        egui::Pos2::new(row_rect.max.x - 30.0, row_rect.center().y),
-                                        Vec2::new(16.0, 16.0),
+                                        egui::Pos2::new(row_rect.max.x - 36.0, row_rect.center().y),
+                                        Vec2::new(24.0, 24.0),
                                     );
                                     let del_rect = egui::Rect::from_center_size(
                                         egui::Pos2::new(row_rect.max.x - 12.0, row_rect.center().y),
-                                        Vec2::new(16.0, 16.0),
+                                        Vec2::new(24.0, 24.0),
                                     );
                                     let rename_resp = ui.interact(rename_rect, ui.make_persistent_id(format!("ren_{}", pl.id)), Sense::click())
                                         .on_hover_text(tr!(Msg::SE38CA9949A0FDDA7));
@@ -519,7 +519,7 @@ pub fn show_playlist_editor(
                                         ui.spacing_mut().item_spacing = Vec2::new(theme.space_md, 0.0);
 
                                         let (up_r, up_resp) = ui.allocate_exact_size(
-                                            Vec2::new(16.0, 18.0),
+                                            Vec2::new(24.0, 24.0),
                                             Sense::click(),
                                         );
                                         up_resp.widget_info(|| {
@@ -551,7 +551,7 @@ pub fn show_playlist_editor(
                                         }
 
                                         let (down_r, down_resp) = ui.allocate_exact_size(
-                                            Vec2::new(16.0, 18.0),
+                                            Vec2::new(24.0, 24.0),
                                             Sense::click(),
                                         );
                                         down_resp.widget_info(|| {
@@ -583,7 +583,7 @@ pub fn show_playlist_editor(
                                                 Some((selected_id, idx, idx + 1));
                                         }
 
-                                        let (del_r, del_resp) = ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::click());
+                                        let (del_r, del_resp) = ui.allocate_exact_size(Vec2::new(24.0, 24.0), Sense::click());
                                         del_resp.widget_info(|| {
                                             egui::WidgetInfo::labeled(
                                                 egui::Role::Button,

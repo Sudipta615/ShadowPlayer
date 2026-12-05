@@ -265,6 +265,33 @@ impl ShadowPlayerApp {
 impl ShadowPlayerApp {
     pub(super) fn handle_dropped_files(&mut self, ctx: &egui::Context) {
         // 5. Drag & Drop File / Folder Ingestion
+        // Hover feedback first: while files hang over the window, say
+        // what dropping will do instead of leaving the gesture silent.
+        let hovering_files = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        if hovering_files {
+            egui::Area::new(egui::Id::unique("drop_hover_overlay"))
+                .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                .order(egui::Order::Foreground)
+                .interactable(false)
+                .show(ctx, |ui| {
+                    egui::Frame::popup(&ctx.style_of(ctx.theme()))
+                        .fill(self.theme.bg_card)
+                        .stroke(egui::Stroke::new(1.0, self.theme.accent_highlight))
+                        .corner_radius(egui::CornerRadius::same(self.theme.radius_lg))
+                        .inner_margin(egui::Margin::symmetric(24, 16))
+                        .show(ui, |ui| {
+                            ui.label(
+                                egui::RichText::new(tr!(
+                                    "Drop music files or a folder to add them to your library"
+                                ))
+                                .font(crate::theme::font(15.0))
+                                .color(self.theme.text_primary),
+                            );
+                        });
+                });
+        }
+
+        let mut ignored = 0usize;
         ctx.input(|i| {
             for file in &i.raw.dropped_files {
                 let path = file.path();
@@ -277,30 +304,61 @@ impl ShadowPlayerApp {
                         .map(|e| e.eq_ignore_ascii_case("cue"))
                         .unwrap_or(false);
                     if is_cue {
-                        if let Ok(cue_tracks) = metadata::extract_cue_metadata(path) {
-                            for meta in &cue_tracks {
+                        match metadata::extract_cue_metadata(path) {
+                            Ok(cue_tracks) => {
+                                for meta in &cue_tracks {
+                                    if let Err(e) = self.track_repo.upsert(&meta.track) {
+                                        log::warn!(
+                                            "Could not import {}: {e}",
+                                            meta.track.path.display()
+                                        );
+                                        self.toasts.error(format!(
+                                            "Could not import {}: {e}",
+                                            meta.track.path.display()
+                                        ));
+                                    }
+                                }
+                                if let Some(first) = cue_tracks.first().map(|m| m.track.clone()) {
+                                    let all_t = cue_tracks.into_iter().map(|m| m.track).collect();
+                                    self.play_track(first, Some(all_t));
+                                }
+                                self.reload_library();
+                            }
+                            Err(e) => {
+                                log::warn!("Could not import CUE sheet {}: {e}", path.display());
+                                self.toasts
+                                    .error(format!("Could not import {}: {e}", path.display()));
+                            }
+                        }
+                    } else {
+                        match metadata::extract_metadata(path) {
+                            Ok(meta) => {
                                 if let Err(e) = self.track_repo.upsert(&meta.track) {
                                     log::warn!(
                                         "Could not import {}: {e}",
                                         meta.track.path.display()
                                     );
+                                    self.toasts.error(format!(
+                                        "Could not import {}: {e}",
+                                        meta.track.path.display()
+                                    ));
                                 }
+                                self.play_track(meta.track.clone(), None);
+                                self.reload_library();
                             }
-                            if let Some(first) = cue_tracks.first().map(|m| m.track.clone()) {
-                                let all_t = cue_tracks.into_iter().map(|m| m.track).collect();
-                                self.play_track(first, Some(all_t));
-                            }
-                            self.reload_library();
+                            Err(_) => ignored += 1,
                         }
-                    } else if let Ok(meta) = metadata::extract_metadata(path) {
-                        if let Err(e) = self.track_repo.upsert(&meta.track) {
-                            log::warn!("Could not import {}: {e}", meta.track.path.display());
-                        }
-                        self.play_track(meta.track.clone(), None);
-                        self.reload_library();
                     }
+                } else {
+                    ignored += 1;
                 }
             }
         });
+        if ignored > 0 {
+            self.toasts.warning(format!(
+                "Ignored {ignored} dropped file{} (not a supported music file)",
+                if ignored == 1 { "" } else { "s" }
+            ));
+        }
     }
 }

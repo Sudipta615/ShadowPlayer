@@ -170,7 +170,7 @@ impl<'a> RightPanel<'a> {
                     // hover controls, so both labels elide before
                     // they can run underneath either.
                     let text_left = rect.min.x + 64.0;
-                    let text_w = (rect.max.x - 60.0 - text_left).max(0.0);
+                    let text_w = (rect.max.x - 80.0 - text_left).max(0.0);
                     let title_g = truncated_galley(
                         &painter,
                         track.title.clone(),
@@ -199,13 +199,15 @@ impl<'a> RightPanel<'a> {
                     // Queue controls are always real widgets, so Tab
                     // reaches them; they are painted on hover or
                     // keyboard focus and announced by screen readers.
+                    // 24px hit targets (WCAG 2.5.8 minimum): the glyphs
+                    // stay small, the clickable area does not.
                     let up_rect = Rect::from_center_size(
-                        Pos2::new(rect.max.x - 52.0, cy),
-                        Vec2::new(14.0, 18.0),
+                        Pos2::new(rect.max.x - 64.0, cy),
+                        Vec2::new(24.0, 24.0),
                     );
                     let down_rect = Rect::from_center_size(
-                        Pos2::new(rect.max.x - 35.0, cy),
-                        Vec2::new(14.0, 18.0),
+                        Pos2::new(rect.max.x - 38.0, cy),
+                        Vec2::new(24.0, 24.0),
                     );
                     let can_up = orig_idx > start;
                     let can_down = orig_idx + 1 < qlen;
@@ -222,7 +224,7 @@ impl<'a> RightPanel<'a> {
                     let del_resp = ui.interact(
                         Rect::from_center_size(
                             Pos2::new(rect.max.x - 12.0, cy),
-                            Vec2::new(14.0, 14.0),
+                            Vec2::new(24.0, 24.0),
                         ),
                         ui.scope_id().with(("queue_del", orig_idx)),
                         Sense::click(),

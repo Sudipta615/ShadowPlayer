@@ -99,6 +99,7 @@
   "SA58142B71352E4D4": "Un solo archivo portable con toda la biblioteca y una restauración que se aplica en el próximo inicio.",
   "SA852F4241CCD28F6": "Restaurar biblioteca",
   "SABB5112C8F9F2C6C": "Hacer copia de la biblioteca",
+  "SAF1EF19ED998C739": "Suelta archivos de música o una carpeta para añadirlos a tu biblioteca",
   "SB64B7D5316E8C814": "Reinicia para aplicar una copia; la biblioteca actual se conserva como copia previa.",
   "SBAC4B98A2CEF8471": "ShadowPlayer incluye un motor de mezcla multipista que le permite inyectar pistas secundarias (stems), claquetas de clic o canales de comentarios junto con su música principal. Cada ranura de canal proporciona ganancia flotante independiente (0,0x a 1,0x), balance panorámico estéreo real (-1,0 Izquierda a +1,0 Derecha) y activación instantánea de silencio.",
   "S18CFD4E19705CDB3": "El motor de recomendaciones está clasificando tu biblioteca. Se ejecuta fuera del hilo de audio, por lo que la reproducción continúa.",

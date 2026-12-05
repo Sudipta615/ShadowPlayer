@@ -99,6 +99,7 @@
   "SA58142B71352E4D4": "One portable file holding the whole library, and a restore that takes effect on the next launch",
   "SA852F4241CCD28F6": "Restore library",
   "SABB5112C8F9F2C6C": "Back up library",
+  "SAF1EF19ED998C739": "Drop music files or a folder to add them to your library",
   "SB64B7D5316E8C814": "Restart to apply a backup; the current library is kept as a pre-restore copy.",
   "SBAC4B98A2CEF8471": "ShadowPlayer includes a multi-track mixing engine allowing you to inject auxiliary stems, click tracks, or commentary channels alongside your primary music. Each channel slot provides independent float gain (0.0x to 1.0x), true stereo pan balancing (-1.0 Left to +1.0 Right), and instantaneous mute toggling.",
   "S18CFD4E19705CDB3": "The recommendation engine is ranking your library. This stays off the audio thread, so playback keeps running.",
