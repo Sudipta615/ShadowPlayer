@@ -304,6 +304,11 @@ impl LibraryScanner {
                             path,
                             path_derived_id,
                             already_indexed,
+                            crate::identity::NewFileFacts {
+                                title: &extracted.track.title,
+                                artist: &extracted.track.artist,
+                                duration_secs: extracted.track.duration_secs,
+                            },
                             &mut extracted.track.content_hash,
                         ) {
                             extracted.track.id = stable_id;

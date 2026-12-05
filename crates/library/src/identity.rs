@@ -132,11 +132,46 @@ pub fn resolve_identity_by_file_id(
     }
 }
 
+/// Whether the candidate old row plausibly is the same recording as the
+/// file being indexed, beyond the sampled fingerprint.
+///
+/// The fingerprint is size + three 64 KiB samples: two different files
+/// can collide on it (same size, same sampled regions — e.g. two rips
+/// whose containers align), and relinking on the hash alone handed one
+/// track's play counts, favourites, and playlist membership to another.
+/// Corroboration demands the metadata a move cannot change converge:
+/// durations within two seconds when both are known (a moved file
+/// probes identically), plus a folded title or artist match; with no
+/// usable duration on either side, both title and artist must match.
+/// A moved-and-retagged file may fail this and be indexed as new —
+/// losing its history is recoverable, stealing a stranger's is not.
+fn corroborates(
+    old: &domain::models::Track,
+    new_title: &str,
+    new_artist: &str,
+    new_duration_secs: f32,
+) -> bool {
+    let fold = domain::text::fold_search_key;
+    let title_eq = !old.title.is_empty() && fold(&old.title) == fold(new_title);
+    let artist_eq = !old.artist.is_empty() && fold(&old.artist) == fold(new_artist);
+    let both_durations = old.duration_secs > 0.0 && new_duration_secs > 0.0;
+    if both_durations {
+        if (old.duration_secs - new_duration_secs).abs() > 2.0 {
+            return false;
+        }
+        title_eq || artist_eq
+    } else {
+        title_eq && artist_eq
+    }
+}
+
 /// Work out the identity to store a file under.
 ///
 /// * `path` — the file being indexed.
 /// * `path_derived_id` — the id the caller computed from `path`.
 /// * `already_indexed` — whether a row already exists for this exact path.
+/// * `new_facts` — the metadata extracted from the file at `path`,
+///   used to corroborate a fingerprint match (see [`corroborates`]).
 /// * `content_hash` — filled in with the file's fingerprint when computable.
 ///
 /// Returns `Some(id)` when the track must be stored under a *different*
@@ -145,11 +180,22 @@ pub fn resolve_identity_by_file_id(
 ///
 /// Relinking only happens when the old file no longer exists on disk, so a
 /// duplicated copy of a track is still indexed as a separate track.
+/// The metadata extracted from the file being indexed, for
+/// corroborating a fingerprint match in [`resolve_identity`].
+/// Borrowed fields so callers can pass them alongside
+/// `&mut track.content_hash` without cloning the track.
+pub struct NewFileFacts<'a> {
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub duration_secs: f32,
+}
+
 pub fn resolve_identity(
     repo: &TrackRepo,
     path: &Path,
     path_derived_id: TrackId,
     already_indexed: bool,
+    new_facts: NewFileFacts<'_>,
     content_hash: &mut Option<String>,
 ) -> Option<TrackId> {
     let fp = Fingerprint::compute(path)?;
@@ -163,6 +209,20 @@ pub fn resolve_identity(
     // An ambiguous fingerprint is never used, so we cannot steal the wrong row.
     let (old_id, old_path) = repo.find_by_content_hash(&hash).ok().flatten()?;
     if old_path.as_path() == path || !old_file_is_gone(&old_path) {
+        return None;
+    }
+    let old_track = repo.get_by_id(&old_id).ok().flatten()?;
+    if !corroborates(
+        &old_track,
+        new_facts.title,
+        new_facts.artist,
+        new_facts.duration_secs,
+    ) {
+        warn!(
+            "Fingerprint match for {} -> {} not corroborated by duration/tags; indexing as a new track",
+            old_path.display(),
+            path.display()
+        );
         return None;
     }
 
@@ -281,7 +341,18 @@ mod tests {
         let derived = TrackId::from_canonical_path(&new_path);
         let mut content_hash = None;
 
-        let resolved = resolve_identity(&repo, &new_path, derived, false, &mut content_hash);
+        let resolved = resolve_identity(
+            &repo,
+            &new_path,
+            derived,
+            false,
+            NewFileFacts {
+                title: "Song",
+                artist: "Artist",
+                duration_secs: 60.0,
+            },
+            &mut content_hash,
+        );
 
         assert_eq!(resolved, Some(old_id), "the move is recognised");
         assert_eq!(content_hash.as_deref(), Some(hash.as_str()));
@@ -293,6 +364,70 @@ mod tests {
         assert_eq!(stored.id, old_id);
         assert_eq!(stored.play_count, 7, "play counts survive the move");
         assert!(stored.is_favorite);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A fingerprint collision with a *different* song (same sampled
+    /// bytes, old file gone) must not steal the old row's identity:
+    /// corroboration by duration + tags refuses the relink.
+    #[test]
+    fn uncorroborated_fingerprint_matches_do_not_relink() {
+        let root = temp_root("collision");
+        let old_path = root.join("old.flac");
+        let new_path = root.join("new.flac");
+        write_content(&old_path, 19);
+
+        let db = Database::in_memory().unwrap();
+        let repo = TrackRepo::new(db);
+        let old_id = TrackId::new();
+        let mut track = sample_track(old_id, &old_path);
+        track.content_hash = Some(
+            Fingerprint::compute(&old_path)
+                .unwrap()
+                .as_str()
+                .to_string(),
+        );
+        repo.upsert(&track).unwrap();
+
+        // Same sampled bytes at a new path, old file gone — but another song.
+        std::fs::rename(&old_path, &new_path).unwrap();
+        let derived = TrackId::from_canonical_path(&new_path);
+        let mut content_hash = None;
+        let resolved = resolve_identity(
+            &repo,
+            &new_path,
+            derived,
+            false,
+            NewFileFacts {
+                title: "Completely Different",
+                artist: "Someone Else",
+                duration_secs: 60.0,
+            },
+            &mut content_hash,
+        );
+        assert_eq!(resolved, None, "uncorroborated match must not relink");
+        assert_eq!(
+            repo.get_by_id(&old_id).unwrap().unwrap().path,
+            old_path,
+            "old row untouched"
+        );
+
+        // Same tags but a wildly different duration also refuses.
+        let mut content_hash = None;
+        let resolved = resolve_identity(
+            &repo,
+            &new_path,
+            derived,
+            false,
+            NewFileFacts {
+                title: "Song",
+                artist: "Artist",
+                duration_secs: 600.0,
+            },
+            &mut content_hash,
+        );
+        assert_eq!(resolved, None, "duration mismatch must not relink");
 
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -321,7 +456,18 @@ mod tests {
 
         let derived = TrackId::from_canonical_path(&copy);
         let mut content_hash = None;
-        let resolved = resolve_identity(&repo, &copy, derived, false, &mut content_hash);
+        let resolved = resolve_identity(
+            &repo,
+            &copy,
+            derived,
+            false,
+            NewFileFacts {
+                title: "Song",
+                artist: "Artist",
+                duration_secs: 60.0,
+            },
+            &mut content_hash,
+        );
 
         assert_eq!(resolved, None, "a copy keeps its own id");
         assert_eq!(

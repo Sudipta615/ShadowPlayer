@@ -133,6 +133,11 @@ impl ShadowPlayerApp {
                     path,
                     path_derived_id,
                     already_indexed,
+                    library::identity::NewFileFacts {
+                        title: &meta.track.title,
+                        artist: &meta.track.artist,
+                        duration_secs: meta.track.duration_secs,
+                    },
                     &mut meta.track.content_hash,
                 ) {
                     meta.track.id = stable_id;
