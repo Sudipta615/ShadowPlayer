@@ -180,6 +180,59 @@ mod unit {
         assert_eq!(q_repo.load_queue().unwrap().len(), 0);
     }
 
+    /// save_queue diffs against the stored queue: appends, insertions,
+    /// removals, and reorders must all round-trip exactly (including
+    /// duplicated tracks), and saving the same queue twice is a no-op.
+    #[test]
+    fn save_queue_diffs_round_trip() {
+        let db = Database::in_memory().expect("In-memory DB creation failed");
+        let tracks = TrackRepo::new(db.clone());
+        let queue = QueueRepo::new(db.clone());
+
+        let mk = |title: &str| {
+            let t = sample_track(
+                TrackId::new(),
+                &format!("/music/q-{title}.flac"),
+                title,
+                "X",
+                "Album",
+            );
+            tracks.upsert(&t).unwrap();
+            t.id
+        };
+        let (a, b, c, d) = (mk("A"), mk("B"), mk("C"), mk("D"));
+        let ids = |q: &QueueRepo| -> Vec<TrackId> {
+            q.load_queue().unwrap().into_iter().map(|t| t.id).collect()
+        };
+
+        queue.save_queue(&[a]).unwrap();
+        assert_eq!(ids(&queue), [a]);
+        // Append (the common playback path).
+        queue.save_queue(&[a, b, c]).unwrap();
+        assert_eq!(ids(&queue), [a, b, c]);
+        // Insert in the middle (play-next).
+        queue.save_queue(&[a, d, b, c]).unwrap();
+        assert_eq!(ids(&queue), [a, d, b, c]);
+        // Remove from the middle.
+        queue.save_queue(&[a, b, c]).unwrap();
+        assert_eq!(ids(&queue), [a, b, c]);
+        // Duplicates survive.
+        queue.save_queue(&[a, b, a, c, a]).unwrap();
+        assert_eq!(ids(&queue), [a, b, a, c, a]);
+        // Remove the duplicated entries' middle one.
+        queue.save_queue(&[a, b, c, a]).unwrap();
+        assert_eq!(ids(&queue), [a, b, c, a]);
+        // Full reorder (shuffle-shaped).
+        queue.save_queue(&[c, a, b]).unwrap();
+        assert_eq!(ids(&queue), [c, a, b]);
+        // Saving the identical queue again changes nothing.
+        queue.save_queue(&[c, a, b]).unwrap();
+        assert_eq!(ids(&queue), [c, a, b]);
+        // Clear via empty save.
+        queue.save_queue(&[]).unwrap();
+        assert!(ids(&queue).is_empty());
+    }
+
     #[test]
     fn playlist_links_resolve_and_reject_cycles() {
         let db = Database::in_memory().expect("In-memory DB creation failed");

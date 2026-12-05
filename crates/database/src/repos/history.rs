@@ -564,14 +564,76 @@ impl QueueRepo {
     /// other fact about a track (its path above all) belongs to the track row
     /// that owns it. The column that duplicated the path was never read back and
     /// went stale the moment a file was organized.
+    ///
+    /// The write is diffed against what is stored (longest common prefix
+    /// and suffix): playback persists on every queue mutation, and the
+    /// old delete-all/reinsert-all made bulk enqueue O(n²) row writes.
+    /// Appends write only the tail; a one-track removal writes one
+    /// delete plus a two-statement suffix shift. The suffix shift goes
+    /// through negative positions because `position` is the primary
+    /// key: a direct `position + delta` update can collide with a row
+    /// that has not moved yet, depending on scan order.
     pub fn save_queue(&self, track_ids: &[TrackId]) -> Result<()> {
         self.db.with_conn(|conn| {
             let tx = conn.transaction()?;
-            tx.execute("DELETE FROM saved_queue;", [])?;
-            for (pos, id) in track_ids.iter().enumerate() {
+            let current: Vec<TrackId> = {
+                let mut stmt =
+                    tx.prepare("SELECT track_id FROM saved_queue ORDER BY position ASC;")?;
+                let rows = stmt.query_map([], |row| {
+                    let raw: String = row.get(0)?;
+                    parse_id(&raw, "saved_queue.track_id")
+                })?;
+                rows.collect::<Result<Vec<_>>>()?
+            };
+
+            // Longest common prefix and (non-overlapping) suffix.
+            let mut prefix = 0usize;
+            while prefix < current.len()
+                && prefix < track_ids.len()
+                && current[prefix] == track_ids[prefix]
+            {
+                prefix += 1;
+            }
+            let mut suffix = 0usize;
+            while suffix < current.len() - prefix
+                && suffix < track_ids.len() - prefix
+                && current[current.len() - 1 - suffix] == track_ids[track_ids.len() - 1 - suffix]
+            {
+                suffix += 1;
+            }
+            let old_mid_end = current.len() - suffix;
+            let new_mid_end = track_ids.len() - suffix;
+            let old_mid = old_mid_end - prefix;
+            let new_mid = new_mid_end - prefix;
+            if old_mid == 0 && new_mid == 0 {
+                return Ok(());
+            }
+
+            // 1. Delete the old middle.
+            tx.execute(
+                "DELETE FROM saved_queue WHERE position >= ?1 AND position < ?2;",
+                params![prefix as i64, old_mid_end as i64],
+            )?;
+            // 2. Shift the suffix by the size delta, via negative
+            // positions so intermediate states can never collide.
+            let delta = new_mid as i64 - old_mid as i64;
+            if suffix > 0 && delta != 0 {
+                tx.execute(
+                    "UPDATE saved_queue SET position = -1 - position
+                     WHERE position >= ?1;",
+                    params![old_mid_end as i64],
+                )?;
+                tx.execute(
+                    "UPDATE saved_queue SET position = -1 - position + ?1
+                     WHERE position < 0;",
+                    params![delta],
+                )?;
+            }
+            // 3. Insert the new middle at the prefix boundary.
+            for (offset, id) in track_ids[prefix..new_mid_end].iter().enumerate() {
                 tx.execute(
                     "INSERT INTO saved_queue (position, track_id) VALUES (?1, ?2);",
-                    params![pos as i64, id.to_string()],
+                    params![(prefix + offset) as i64, id.to_string()],
                 )?;
             }
             tx.commit()?;
