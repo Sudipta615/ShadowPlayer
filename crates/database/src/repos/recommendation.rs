@@ -239,12 +239,18 @@ impl RecommendationRepo {
     }
 
     /// Feedback history, oldest first so the profile can replay it in order.
+    /// The most recent `limit` feedback events, oldest first.
+    ///
+    /// The window must take the *newest* events: taste decays, and an
+    /// oldest-first LIMIT silently froze the profile at the library's
+    /// first 50k events forever. Rows are read newest-first and
+    /// reversed back to chronological order for session learning.
     pub fn list_feedback(&self, limit: usize) -> Result<Vec<FeedbackEvent>> {
         self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT track_id, kind, value, timestamp_ms, session_id
                    FROM recommendation_feedback
-                  ORDER BY timestamp_ms ASC, id ASC
+                  ORDER BY timestamp_ms DESC, id DESC
                   LIMIT ?1;",
             )?;
             let rows = stmt.query_map(params![limit.max(1) as i64], |row| {
@@ -274,6 +280,7 @@ impl RecommendationRepo {
                     kind,
                 });
             }
+            out.reverse();
             Ok(out)
         })
     }

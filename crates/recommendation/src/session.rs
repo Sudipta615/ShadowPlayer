@@ -64,6 +64,25 @@ pub struct RecommendationSession {
     played_set: HashSet<TrackId>,
     artist_by_track: HashMap<TrackId, ArtistId>,
     recent_artist_ids: Vec<ArtistId>,
+    /// Cache stamps for the last profile build: rebuilds are skipped
+    /// while none of (events, catalog, build age) moved materially.
+    /// `TasteProfile::build` rehashes the whole catalog and re-sorts
+    /// the whole event history, so refill/rerank calls with no new
+    /// feedback between them were paying full price each time.
+    profile_cache_events: usize,
+    profile_cache_catalog: u64,
+    profile_cache_at: i64,
+}
+
+/// Cheap catalog identity for the profile cache: length mixed with a
+/// wrapping sum over track ids. Collision only means a stale profile
+/// survives one extra rebuild check — bounded by the TTL regardless.
+fn catalog_fingerprint(tracks: &[Track]) -> u64 {
+    let mut hash: u64 = tracks.len() as u64 ^ 0x9e37_79b9_7f4a_7c15;
+    for track in tracks {
+        hash = hash.wrapping_add(track.id as u64 ^ (track.id >> 64) as u64);
+    }
+    hash
 }
 
 impl RecommendationSession {
@@ -86,6 +105,9 @@ impl RecommendationSession {
             recommender: Recommender::new(config.recommendation.clone()),
             config,
             profile,
+            profile_cache_events: history.len(),
+            profile_cache_catalog: catalog_fingerprint(tracks),
+            profile_cache_at: now_ms,
             events: history,
             items: Vec::new(),
             recommended: HashSet::new(),
@@ -270,8 +292,25 @@ impl RecommendationSession {
     }
 
     /// Rebuild the taste profile without requesting new recommendations.
+    ///
+    /// Skipped while the cache is fresh: same event count, same catalog
+    /// fingerprint, and built within the last five minutes (the profile
+    /// itself decays with time, so an unbounded cache would freeze it).
+    /// New feedback always invalidates via the event count.
     pub fn rebuild_profile(&mut self, tracks: &[Track], now_ms: i64) {
+        const PROFILE_CACHE_TTL_MS: i64 = 5 * 60 * 1000;
+        let catalog = catalog_fingerprint(tracks);
+        let fresh = self.profile_cache_events == self.events.len()
+            && self.profile_cache_catalog == catalog
+            && now_ms >= self.profile_cache_at
+            && now_ms - self.profile_cache_at < PROFILE_CACHE_TTL_MS;
+        if fresh {
+            return;
+        }
         self.profile = TasteProfile::build(tracks, &self.events, now_ms, &self.config.profile);
+        self.profile_cache_events = self.events.len();
+        self.profile_cache_catalog = catalog;
+        self.profile_cache_at = now_ms;
     }
 
     /// Whether every track in the supplied catalog has already been recommended
@@ -327,6 +366,34 @@ mod tests {
                 ..RecommendationSessionConfig::default()
             },
         )
+    }
+
+    /// Rebuilds are skipped while events, catalog, and build age are
+    /// unchanged; new feedback or TTL expiry rebuilds immediately.
+    #[test]
+    fn profile_rebuild_is_cached_until_feedback_or_ttl() {
+        let tracks = vec![track(1, 7, 1), track(2, 7, 9), track(3, 8, 5)];
+        let mut session = RecommendationSession::new(
+            &tracks,
+            Vec::new(),
+            1_000,
+            RecommendationSessionConfig::default(),
+        );
+        assert_eq!(session.profile_cache_at, 1_000);
+
+        session.rebuild_profile(&tracks, 2_000);
+        assert_eq!(session.profile_cache_at, 1_000, "nothing changed: cached");
+
+        session.record_feedback(feedback(1, FeedbackKind::Liked, 2_500));
+        session.rebuild_profile(&tracks, 3_000);
+        assert_eq!(session.profile_cache_at, 3_000, "new feedback: rebuilt");
+
+        session.rebuild_profile(&tracks, 3_000 + 5 * 60 * 1000);
+        assert_eq!(
+            session.profile_cache_at,
+            3_000 + 5 * 60 * 1000,
+            "TTL expiry: rebuilt"
+        );
     }
 
     #[test]

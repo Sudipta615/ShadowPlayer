@@ -52,7 +52,11 @@ fn decode_legacy(bytes: &[u8]) -> String {
         encoding_rs::GB18030.decode(bytes).0.into_owned(),
     ] {
         let score = cjk_score(&candidate);
-        if score > best.0 {
+        // Require real evidence (several kana/CJK characters) to
+        // override CP1252: a lone CJK character is what a Latin-1
+        // apostrophe byte pair (0x92 + ASCII) decodes to under GB18030,
+        // and Western lyrics are full of those pairs.
+        if score > best.0 && score >= 4 {
             best = (score, candidate);
         }
     }

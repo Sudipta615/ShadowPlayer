@@ -369,6 +369,40 @@ mod unit {
         let _ = std::fs::remove_file(format!("{}-shm", temp_path.display()));
     }
 
+    /// list_feedback returns the MOST RECENT window (oldest-first within
+    /// it), not the first events ever recorded.
+    #[test]
+    fn list_feedback_returns_the_recent_window() {
+        use recommendation::{FeedbackEvent, FeedbackKind};
+        let db = Database::in_memory().expect("in-memory DB");
+        let repo = RecommendationRepo::new(db.clone());
+        // Feedback rows FK to tracks: seed the three tracks first.
+        let track_repo = TrackRepo::new(db);
+        for n in 1..=3u128 {
+            track_repo
+                .upsert(&sample_track(
+                    TrackId::from_u128(n),
+                    &format!("/music/feedback-{n}.flac"),
+                    "Song",
+                    "Artist",
+                    "Album",
+                ))
+                .expect("seed track");
+        }
+        for (ts, track) in [(100i64, 1u128), (200, 2), (300, 3)] {
+            repo.record_feedback(&FeedbackEvent {
+                track_id: track,
+                timestamp_ms: ts,
+                session_id: Some(1),
+                kind: FeedbackKind::Liked,
+            })
+            .expect("record");
+        }
+        let recent = repo.list_feedback(2).expect("list recent");
+        let stamps: Vec<i64> = recent.iter().map(|e| e.timestamp_ms).collect();
+        assert_eq!(stamps, [200, 300]);
+    }
+
     /// A corrupt settings blob loads as defaults (launch must not fail),
     /// but the raw payload is preserved under a timestamped key instead
     /// of being destroyed by the next save.
