@@ -378,9 +378,12 @@ unavailable, the app falls back to shared mode **and says so**. See
 | macOS | `~/Library/Application Support/shadowplayer/library.db` |
 | Windows | `%LOCALAPPDATA%\shadowplayer\library.db` |
 
-The database is an ordinary SQLite file. There is no automatic backup: copy it
-if it matters to you. Scans never delete audio files, only rows whose file is
-gone.
+The database is an ordinary SQLite file. **Settings → Library → Library backup**
+writes a validated, portable copy of the whole library (tracks, playlists,
+ratings, history, settings) anywhere you like, and **Restore library** stages a
+backup to take effect on the next launch — the current database is kept as
+`library.db.pre-restore-<timestamp>` beside it, so a bad restore is itself
+recoverable. Scans never delete audio files, only rows whose file is gone.
 
 ---
 

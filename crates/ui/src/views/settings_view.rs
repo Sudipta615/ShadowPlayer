@@ -19,6 +19,10 @@ pub struct SettingsViewActions {
     pub cancel_loudness_scan: bool,
     /// Open the duplicate-track finder.
     pub find_duplicates: bool,
+    /// Back the whole library up to a file the user picks.
+    pub backup_library: bool,
+    /// Pick a backup to restore (staged; applied on next launch).
+    pub restore_library: bool,
     /// The interface language changed. `None` means "follow the environment".
     pub locale_changed: Option<String>,
     pub preview_theme: Option<String>,
@@ -214,6 +218,12 @@ pub fn render_settings_view(
         }
         if s_actions.find_duplicates {
             view_actions.find_duplicates = true;
+        }
+        if s_actions.backup_library {
+            view_actions.backup_library = true;
+        }
+        if s_actions.restore_library {
+            view_actions.restore_library = true;
         }
         if s_actions.scan_loudness_library {
             view_actions.start_loudness_scan = true;

@@ -29,6 +29,8 @@ pub enum ConfirmAction {
     DeletePlaylist(PlaylistId),
     DeleteSmartPlaylist(PlaylistId),
     ClearQueue,
+    /// Stage a picked backup as the pending restore for the next launch.
+    RestoreStaged(std::path::PathBuf),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

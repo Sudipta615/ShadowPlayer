@@ -102,6 +102,38 @@ impl ShadowPlayerApp {
                     )),
                     None => self.toasts.success(success_message),
                 },
+                FileTaskEvent::LibraryBackedUp(result) => match result {
+                    Ok(Some(path)) => self
+                        .toasts
+                        .success(format!("Library backed up to {}", path.display())),
+                    Ok(None) => {}
+                    Err(error) => self.toasts.error(error),
+                },
+                FileTaskEvent::RestoreBackupPicked(result) => match result {
+                    Ok(Some(path)) => {
+                        self.app_state.pending_confirm =
+                            Some(crate::state::app_state::ConfirmRequest {
+                                title: "Restore library".to_string(),
+                                message: format!(
+                                    "Restore the library from \"{}\"?\n\n\
+                                     The current library is kept as a pre-restore copy, \
+                                     and the restore takes effect the next time \
+                                     ShadowPlayer starts.",
+                                    path.display()
+                                ),
+                                confirm_label: "Restore".to_string(),
+                                action: crate::state::app_state::ConfirmAction::RestoreStaged(path),
+                            });
+                    }
+                    Ok(None) => {}
+                    Err(error) => self.toasts.error(error),
+                },
+                FileTaskEvent::LibraryRestoreStaged(result) => match result {
+                    Ok(()) => self
+                        .toasts
+                        .success("Restore staged — restart ShadowPlayer to apply it"),
+                    Err(error) => self.toasts.error(error),
+                },
                 FileTaskEvent::HistoryExported(result) => match result {
                     Ok(Some(path)) => self.toasts.success(tr_args!(
                         "Exported the listening history to {path}",

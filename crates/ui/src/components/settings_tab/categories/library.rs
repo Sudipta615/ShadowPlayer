@@ -528,6 +528,50 @@ pub(in crate::components::settings_tab) fn render_library_category(
         }
     });
 
+    // Library backup & restore: one portable file for the whole library
+    // (tracks, playlists, ratings, history, settings), staged restores
+    // applied at the next launch with the current database kept aside.
+    setting_card(ui, theme, |ui| {
+        card_header(
+            ui,
+            crate::components::icons::draw_logo,
+            &tr!("Library backup"),
+            &tr!("One portable file holding the whole library, and a restore that takes effect on the next launch"),
+            None,
+            theme,
+        );
+
+        setting_item(
+            ui,
+            &tr!("Back up library"),
+            &tr!("Copy tracks, playlists, ratings, history and settings into one portable file."),
+            theme,
+            |ui| {
+                if ui
+                    .add(pill_btn(tr!("Back up library"), false, theme))
+                    .clicked()
+                {
+                    actions.backup_library = true;
+                }
+            },
+        );
+
+        setting_item(
+            ui,
+            &tr!("Restore library"),
+            &tr!("Restart to apply a backup; the current library is kept as a pre-restore copy."),
+            theme,
+            |ui| {
+                if ui
+                    .add(pill_btn(tr!("Restore library"), false, theme))
+                    .clicked()
+                {
+                    actions.restore_library = true;
+                }
+            },
+        );
+    });
+
     // Card 5: Organize Files
     setting_card(ui, theme, |ui| {
         card_header(

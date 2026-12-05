@@ -580,6 +580,10 @@ pub struct SettingsTabActions {
     pub import_playlist: bool,
     /// User pressed "Find Duplicates" — open the duplicate finder.
     pub find_duplicates: bool,
+    /// Back the whole library up to a file the user picks.
+    pub backup_library: bool,
+    /// Pick a backup to restore (staged; applied on next launch).
+    pub restore_library: bool,
     /// User pressed "Fetch Missing Artwork".
     pub open_artwork_fetch: bool,
 

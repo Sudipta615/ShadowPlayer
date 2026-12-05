@@ -386,6 +386,22 @@ impl ShadowPlayerApp {
                         if sv_actions.find_duplicates {
                             self.scan_duplicates();
                         }
+                        if sv_actions.backup_library {
+                            if self.file_tasks.is_busy() {
+                                self.toasts.info(tr!("Another file task is still running"));
+                            } else if !self.file_tasks.submit(FileTask::BackupLibrary) {
+                                self.toasts
+                                    .warning(tr!("Could not start the background task"));
+                            }
+                        }
+                        if sv_actions.restore_library {
+                            if self.file_tasks.is_busy() {
+                                self.toasts.info(tr!("Another file task is still running"));
+                            } else if !self.file_tasks.submit(FileTask::PickRestoreBackup) {
+                                self.toasts
+                                    .warning(tr!("Could not start the background task"));
+                            }
+                        }
                         if let Some(locale) = sv_actions.locale_changed {
                             self.set_locale(locale);
                         }

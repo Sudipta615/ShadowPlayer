@@ -121,6 +121,13 @@ impl ShadowPlayerApp {
                 self.coordinator.clear_queue();
                 self.toasts.info("Queue cleared");
             }
+            ConfirmAction::RestoreStaged(src) => {
+                if self.file_tasks.is_busy() {
+                    self.toasts.info("Another file task is still running");
+                } else if !self.file_tasks.submit(FileTask::StageRestore(src)) {
+                    self.toasts.warning("Could not start the background task");
+                }
+            }
         }
     }
 

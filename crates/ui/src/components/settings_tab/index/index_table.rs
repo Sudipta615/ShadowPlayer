@@ -2,7 +2,7 @@
 //! settings categories. Data only; the scoring lives in `mod.rs`.
 use super::{SettingsCategory, SettingsEntry};
 
-pub static SETTINGS_INDEX: [SettingsEntry; 120] = [
+pub static SETTINGS_INDEX: [SettingsEntry; 122] = [
     SettingsEntry {
         category: SettingsCategory::Playback,
         card: "Playback Speed & Pitch Transposition",
@@ -596,6 +596,18 @@ pub static SETTINGS_INDEX: [SettingsEntry; 120] = [
         card: "Music Library Storage & Directories",
         label: "Or Type a Directory",
         description: "Advanced: index a folder by typing its absolute path",
+    },
+    SettingsEntry {
+        category: SettingsCategory::Library,
+        card: "Library backup",
+        label: "Back up library",
+        description: "Copy tracks, playlists, ratings, history and settings into one portable file",
+    },
+    SettingsEntry {
+        category: SettingsCategory::Library,
+        card: "Library backup",
+        label: "Restore library",
+        description: "Restart to apply a backup; the current library is kept as a pre-restore copy",
     },
     SettingsEntry {
         category: SettingsCategory::Library,

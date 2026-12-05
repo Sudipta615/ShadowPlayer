@@ -62,6 +62,13 @@ pub enum FileTask {
     },
     /// Ask for a destination and write the listening history there.
     ExportHistory(ExportFormat),
+    /// Back the whole library database up to a file the user picks.
+    BackupLibrary,
+    /// Ask for a backup file to restore from (validated, not yet staged;
+    /// the app parks a confirmation before staging it).
+    PickRestoreBackup,
+    /// Stage a picked backup as the pending restore for the next launch.
+    StageRestore(PathBuf),
 }
 
 /// What the worker finished.
@@ -98,6 +105,13 @@ pub enum FileTaskEvent {
     },
     /// `Ok(None)` means the user dismissed the save dialog.
     HistoryExported(Result<Option<PathBuf>, String>),
+    /// `Ok(None)` means the backup picker was dismissed.
+    LibraryBackedUp(Result<Option<PathBuf>, String>),
+    /// `Ok(None)` means the restore picker was dismissed; `Err` is a
+    /// picked file that is not a valid library backup.
+    RestoreBackupPicked(Result<Option<PathBuf>, String>),
+    /// A restore was staged (or not) for the next launch.
+    LibraryRestoreStaged(Result<(), String>),
 }
 
 /// Owns the worker thread and both ends of its channels.
@@ -195,9 +209,10 @@ impl FileTaskService {
         let ctx = self.wake.clone();
         let track_repo = TrackRepo::new(self.db.clone());
         let scrobble_repo = ScrobbleRepo::new(self.db.clone());
+        let db = self.db.clone();
         let spawned = std::thread::Builder::new()
             .name("shadow-file-tasks".into())
-            .spawn(move || run(task_rx, event_tx, ctx, track_repo, scrobble_repo));
+            .spawn(move || run(task_rx, event_tx, ctx, track_repo, scrobble_repo, db));
         match spawned {
             Ok(_) => {
                 self.rx = event_rx;
@@ -218,11 +233,12 @@ fn run(
     ctx: eframe::egui::Context,
     track_repo: TrackRepo,
     scrobble_repo: ScrobbleRepo,
+    db: Database,
 ) {
     // `recv` returns Err once every sender is gone, which is how the thread
     // learns the app is shutting down.
     while let Ok(task) = rx.recv() {
-        let event = execute(task, &track_repo, &scrobble_repo);
+        let event = execute(task, &track_repo, &scrobble_repo, &db);
         if tx.send(event).is_err() {
             break;
         }
@@ -231,7 +247,12 @@ fn run(
     }
 }
 
-fn execute(task: FileTask, track_repo: &TrackRepo, scrobble_repo: &ScrobbleRepo) -> FileTaskEvent {
+fn execute(
+    task: FileTask,
+    track_repo: &TrackRepo,
+    scrobble_repo: &ScrobbleRepo,
+    db: &Database,
+) -> FileTaskEvent {
     match task {
         FileTask::WriteTags {
             path,
@@ -353,6 +374,37 @@ fn execute(task: FileTask, track_repo: &TrackRepo, scrobble_repo: &ScrobbleRepo)
         FileTask::ExportHistory(format) => FileTaskEvent::HistoryExported(
             crate::modals::listening_modal::export_with_dialog(scrobble_repo, format),
         ),
+        FileTask::BackupLibrary => {
+            let picked = rfd::FileDialog::new()
+                .set_title("Back up library")
+                .set_file_name("shadowplayer-backup.db")
+                .add_filter("ShadowPlayer library backup", &["db"])
+                .save_file();
+            FileTaskEvent::LibraryBackedUp(match picked {
+                None => Ok(None),
+                Some(dest) => db
+                    .backup_to(&dest)
+                    .map(|()| Some(dest))
+                    .map_err(|e| format!("Could not write the backup: {e}")),
+            })
+        }
+        FileTask::PickRestoreBackup => {
+            let picked = rfd::FileDialog::new()
+                .set_title("Restore library")
+                .add_filter("ShadowPlayer library backup", &["db"])
+                .pick_file();
+            FileTaskEvent::RestoreBackupPicked(match picked {
+                None => Ok(None),
+                Some(src) => database::validate_backup_file(&src).map(|()| Some(src)),
+            })
+        }
+        FileTask::StageRestore(src) => {
+            let result = db
+                .path()
+                .ok_or_else(|| "This library has no on-disk file to restore over".to_string())
+                .and_then(|db_path| database::stage_restore(db_path, &src));
+            FileTaskEvent::LibraryRestoreStaged(result)
+        }
     }
 }
 
@@ -428,6 +480,7 @@ mod tests {
             },
             &repo,
             &ScrobbleRepo::new(db.clone()),
+            &db,
         );
 
         match event {
@@ -467,6 +520,7 @@ mod tests {
             },
             &repo,
             &ScrobbleRepo::new(db.clone()),
+            &db,
         );
 
         match event {
@@ -499,6 +553,7 @@ mod tests {
             FileTask::ApplyOrganize(plan),
             &repo,
             &ScrobbleRepo::new(db.clone()),
+            &db,
         );
 
         let new_path = dir.join("Task.flac");
@@ -525,14 +580,16 @@ mod tests {
     fn a_text_write_reports_the_destination() {
         let dir = scratch("text");
         let path = dir.join("playlist.m3u8");
+        let db = Database::in_memory().expect("db");
         let event = execute(
             FileTask::WriteText {
                 path: path.clone(),
                 contents: "#EXTM3U\n".to_string(),
                 success_message: "Exported".to_string(),
             },
-            &TrackRepo::new(Database::in_memory().expect("db")),
-            &ScrobbleRepo::new(Database::in_memory().expect("db")),
+            &TrackRepo::new(db.clone()),
+            &ScrobbleRepo::new(db.clone()),
+            &db,
         );
         match event {
             FileTaskEvent::TextWritten {
