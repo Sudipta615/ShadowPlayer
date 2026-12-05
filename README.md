@@ -70,6 +70,9 @@ its own README, test matrix, and C ABI.
 - **Podcasts and local radio.** RSS/Atom subscriptions with per-episode
   downloads and resume, plus smart radio seeded from a track's genre, BPM, and
   rating.
+- **Internet radio streams.** Paste any stream URL in Settings and it
+  joins the library like a track — played through the engine's stream
+  source, with gapless preload when a stream follows a file.
 - **An on-device For You mix.** A local recommendation engine ranks your own
   library from audio features and the plays, skips, likes, and ratings you
   already produce. It starts with a small batch, refills as you listen, and

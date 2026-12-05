@@ -21,6 +21,8 @@ pub struct SettingsViewActions {
     pub find_duplicates: bool,
     /// Back the whole library up to a file the user picks.
     pub backup_library: bool,
+    /// Add an internet stream URL (name, url) as a library track.
+    pub add_stream_url: Option<(String, String)>,
     /// Pick a backup to restore (staged; applied on next launch).
     pub restore_library: bool,
     /// The interface language changed. `None` means "follow the environment".
@@ -221,6 +223,9 @@ pub fn render_settings_view(
         }
         if s_actions.backup_library {
             view_actions.backup_library = true;
+        }
+        if let Some(stream) = s_actions.add_stream_url.clone() {
+            view_actions.add_stream_url = Some(stream);
         }
         if s_actions.restore_library {
             view_actions.restore_library = true;

@@ -439,6 +439,11 @@ impl PlaybackCoordinator {
             let next_idx = curr + 1;
             if next_idx < self.queue.len() {
                 let next_track = &self.queue[next_idx];
+                if let Some(url) = super::stream_url_for_path(&next_track.path) {
+                    self.session
+                        .prepare_next_source(audio_session::engine::AudioSource::Uri(url));
+                    return;
+                }
                 // A CUE row's stored path is a virtual `#cue:n#sheet` path
                 // no decoder can open. Resolve it the same way
                 // `open_and_play_track` does and prepare the track's

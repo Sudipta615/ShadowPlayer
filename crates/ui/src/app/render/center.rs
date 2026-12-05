@@ -386,6 +386,9 @@ impl ShadowPlayerApp {
                         if sv_actions.find_duplicates {
                             self.scan_duplicates();
                         }
+                        if let Some((name, url)) = sv_actions.add_stream_url.clone() {
+                            self.add_stream_track(&url, &name);
+                        }
                         if sv_actions.backup_library {
                             if self.file_tasks.is_busy() {
                                 self.toasts.info(tr!("Another file task is still running"));

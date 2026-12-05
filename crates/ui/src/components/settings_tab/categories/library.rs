@@ -442,6 +442,37 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
+            &tr!("Add a stream URL"),
+            &tr!("Play an internet radio or stream URL directly, without importing a file."),
+            theme,
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut state.stream_url_draft)
+                            .hint_text("https://radio.example.com/stream")
+                            .desired_width(220.0)
+                            .font(crate::theme::font(12.0)),
+                    );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut state.stream_name_draft)
+                            .hint_text(tr!("Stream name (optional)"))
+                            .desired_width(140.0)
+                            .font(crate::theme::font(12.0)),
+                    );
+                    if ui.add(pill_btn(tr!("Add stream"), false, theme)).clicked() {
+                        let url = state.stream_url_draft.trim().to_string();
+                        if !url.is_empty() {
+                            actions.add_stream_url = Some((state.stream_name_draft.clone(), url));
+                            state.stream_url_draft.clear();
+                            state.stream_name_draft.clear();
+                        }
+                    }
+                });
+            },
+        );
+
+        setting_item(
+            ui,
             &tr!("Or Type a Directory"),
             &tr!("Advanced: index a folder by typing its absolute path"),
             theme,

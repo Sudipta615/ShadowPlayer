@@ -206,6 +206,15 @@ impl ShadowPlayerApp {
             "",
             PaletteAction::FocusSearch,
         ));
+        entries.push(PaletteEntry::new(
+            "Library",
+            "Add a stream URL",
+            "internet radio",
+            PaletteAction::JumpToSetting(
+                crate::components::settings_tab::SettingsCategory::Library,
+                "Add a stream URL",
+            ),
+        ));
 
         // ── Settings ───────────────────────────────────────────────────────
         // The same static index the Settings page searches, so a command

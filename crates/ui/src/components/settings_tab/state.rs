@@ -96,6 +96,12 @@ pub struct SettingsTabState {
     #[serde(skip)]
     pub search_query: String,
 
+    /// Stream-URL form drafts (scratch, like the search box).
+    #[serde(skip)]
+    pub stream_url_draft: String,
+    #[serde(skip)]
+    pub stream_name_draft: String,
+
     // Playback
     pub speed: f32,
     pub pitch_semitones: f32,
@@ -337,6 +343,8 @@ impl Default for SettingsTabState {
             active_category: SettingsCategory::Playback,
             view_mode: SettingsViewMode::Standard,
             search_query: String::new(),
+            stream_url_draft: String::new(),
+            stream_name_draft: String::new(),
 
             speed: 1.0,
             pitch_semitones: 0.0,
@@ -582,6 +590,8 @@ pub struct SettingsTabActions {
     pub find_duplicates: bool,
     /// Back the whole library up to a file the user picks.
     pub backup_library: bool,
+    /// Add an internet stream URL (name, url) as a library track.
+    pub add_stream_url: Option<(String, String)>,
     /// Pick a backup to restore (staged; applied on next launch).
     pub restore_library: bool,
     /// User pressed "Fetch Missing Artwork".

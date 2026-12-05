@@ -6,7 +6,9 @@ use log::{info, warn};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{sibling_cue_candidates, PlaybackCoordinator, RESTART_SEEK_THRESHOLD_SECS};
+use super::{
+    sibling_cue_candidates, stream_url_for_path, PlaybackCoordinator, RESTART_SEEK_THRESHOLD_SECS,
+};
 
 impl PlaybackCoordinator {
     pub fn new(session: Arc<AudioSession>, db: Database) -> Self {
@@ -150,6 +152,15 @@ impl PlaybackCoordinator {
     }
 
     fn open_and_play_track(&self, track: &Track) {
+        // Internet streams are stored as tracks whose path is the URL.
+        // They open through the engine's remote-stream source, not the
+        // filesystem decoder (which would fail on the "path").
+        if let Some(url) = stream_url_for_path(&track.path) {
+            self.session
+                .open_source(audio_session::engine::AudioSource::Uri(url));
+            self.session.play();
+            return;
+        }
         let path_str = track.path.to_string_lossy();
         let Some(cue) = domain::cue::parse_cue_virtual_path(&path_str) else {
             self.session.open_file(&track.path);

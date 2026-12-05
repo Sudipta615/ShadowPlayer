@@ -123,6 +123,17 @@ fn credited_listen_secs(last_position: f32, pos: f32) -> f32 {
     }
 }
 
+/// The stream URL for a track stored as an internet stream, if it is one.
+///
+/// Stream tracks keep their URL as their "path" (the one identity the
+/// library model has), so this recogniser is the single place that
+/// decides filesystem-path vs remote-URL routing for playback and
+/// gapless preload. Only http/https count — anything else is a path.
+pub(crate) fn stream_url_for_path(path: &std::path::Path) -> Option<String> {
+    let s = path.to_str()?;
+    (s.starts_with("http://") || s.starts_with("https://")).then(|| s.to_string())
+}
+
 pub(crate) fn sibling_cue_candidates(real_path: &std::path::Path) -> [std::path::PathBuf; 3] {
     let stem = real_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     let parent = real_path.parent().unwrap_or(std::path::Path::new("."));
@@ -135,6 +146,20 @@ pub(crate) fn sibling_cue_candidates(real_path: &std::path::Path) -> [std::path:
 #[cfg(test)]
 mod coordinator_unit_tests {
     use super::{credited_listen_secs, play_threshold_secs, PLAY_THRESHOLD_SECS};
+
+    #[test]
+    fn only_http_urls_are_treated_as_streams() {
+        use super::stream_url_for_path;
+        use std::path::Path;
+        assert_eq!(
+            stream_url_for_path(Path::new("https://radio.example.com/stream")),
+            Some("https://radio.example.com/stream".to_string())
+        );
+        assert!(stream_url_for_path(Path::new("http://example.com/aac")).is_some());
+        assert!(stream_url_for_path(Path::new("/music/song.flac")).is_none());
+        assert!(stream_url_for_path(Path::new("ftp://example.com/x")).is_none());
+        assert!(stream_url_for_path(Path::new("C:\\music\\song.flac")).is_none());
+    }
 
     /// An unknown duration must not collapse the play bar to zero.
     #[test]

@@ -2,7 +2,7 @@
 //! settings categories. Data only; the scoring lives in `mod.rs`.
 use super::{SettingsCategory, SettingsEntry};
 
-pub static SETTINGS_INDEX: [SettingsEntry; 122] = [
+pub static SETTINGS_INDEX: [SettingsEntry; 123] = [
     SettingsEntry {
         category: SettingsCategory::Playback,
         card: "Playback Speed & Pitch Transposition",
@@ -596,6 +596,12 @@ pub static SETTINGS_INDEX: [SettingsEntry; 122] = [
         card: "Music Library Storage & Directories",
         label: "Or Type a Directory",
         description: "Advanced: index a folder by typing its absolute path",
+    },
+    SettingsEntry {
+        category: SettingsCategory::Library,
+        card: "Music Library Storage & Directories",
+        label: "Add a stream URL",
+        description: "Play an internet radio or stream URL directly, without importing a file",
     },
     SettingsEntry {
         category: SettingsCategory::Library,

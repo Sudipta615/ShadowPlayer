@@ -263,6 +263,86 @@ impl ShadowPlayerApp {
 }
 
 impl ShadowPlayerApp {
+    /// Add an internet stream (radio URL) as a library track.
+    ///
+    /// The URL becomes the track's identity and path; duration/rate
+    /// stay at the 0 = unknown sentinels and playback routes through
+    /// the engine's remote-stream source. Re-adding the same URL
+    /// replaces its title (same deterministic id).
+    pub(super) fn add_stream_track(&mut self, url_raw: &str, name_raw: &str) {
+        let url = url_raw.trim();
+        let host = url
+            .split("://")
+            .nth(1)
+            .and_then(|rest| rest.split('/').next())
+            .unwrap_or("");
+        let valid = (url.starts_with("http://") || url.starts_with("https://"))
+            && !url.chars().any(|c| c.is_whitespace())
+            && host.contains('.');
+        if !valid {
+            self.toasts.error(format!("Not a valid stream URL: {url}"));
+            return;
+        }
+        let name = name_raw.trim();
+        let title = if name.is_empty() {
+            host.to_string()
+        } else {
+            name.to_string()
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let path = PathBuf::from(url);
+        let track = Track {
+            id: domain::ids::TrackId::from_canonical_path(&path),
+            path,
+            title,
+            artist: "Internet radio".to_string(),
+            album: host.to_string(),
+            genre: None,
+            year: None,
+            track_number: None,
+            disc_number: None,
+            duration_secs: 0.0,
+            bpm: None,
+            sample_rate: 0,
+            channels: 0,
+            format: "Stream".to_string(),
+            bitrate_kbps: None,
+            bit_depth: None,
+            is_lossless: false,
+            replaygain_track_db: None,
+            replaygain_track_peak: None,
+            replaygain_album_db: None,
+            replaygain_album_peak: None,
+            r128_loudness_lufs: None,
+            file_size_bytes: 0,
+            mtime_unix_secs: now,
+            mtime_nanos: 0,
+            content_hash: None,
+            file_id: None,
+            is_favorite: false,
+            rating: 0,
+            has_lyrics: false,
+            play_count: 0,
+            skip_count: 0,
+            last_played_at: None,
+            added_at: now,
+        };
+        let title = track.title.clone();
+        match self.track_repo.upsert(&track) {
+            Ok(()) => {
+                self.toasts.success(format!("Added stream “{title}”"));
+                self.reload_library();
+            }
+            Err(e) => {
+                log::warn!("Could not add stream {url}: {e}");
+                self.toasts.error(format!("Could not add the stream: {e}"));
+            }
+        }
+    }
+
     pub(super) fn handle_dropped_files(&mut self, ctx: &egui::Context) {
         // 5. Drag & Drop File / Folder Ingestion
         // Hover feedback first: while files hang over the window, say
