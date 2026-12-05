@@ -341,7 +341,7 @@ pub(crate) fn render_list(
 
                 let title_galley = truncated_galley(
                     &painter,
-                    track.title.clone(),
+                    &track.title,
                     crate::theme::font(13.8),
                     active_text,
                     cols.title_text_w,

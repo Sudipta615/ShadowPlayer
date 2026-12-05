@@ -288,7 +288,7 @@ impl<'a> TrackCollection<'a> {
                     let text_w = (vis_rect.max.x - 96.0 - text_x).max(40.0);
                     let title_g = truncated_galley(
                         &painter,
-                        track.title.clone(),
+                        &track.title,
                         crate::theme::font(13.0),
                         if is_active {
                             theme.accent
@@ -477,7 +477,7 @@ impl<'a> TrackCollection<'a> {
 
                             let title_g = truncated_galley(
                                 &p,
-                                track.title.clone(),
+                                &track.title,
                                 crate::theme::font(12.8),
                                 theme.text_primary,
                                 rect.width() - 16.0,

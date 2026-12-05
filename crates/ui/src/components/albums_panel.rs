@@ -370,7 +370,7 @@ impl<'a> AlbumsView<'a> {
                                     // Title & Artist
                                     let title_galley = truncated_galley(
                                         &p,
-                                        album.title.clone(),
+                                        &album.title,
                                         crate::theme::font(13.0),
                                         self.theme.text_primary,
                                         rect.width() - 16.0,
@@ -383,7 +383,7 @@ impl<'a> AlbumsView<'a> {
 
                                     let artist_galley = truncated_galley(
                                         &p,
-                                        album.artist.clone(),
+                                        &album.artist,
                                         crate::theme::font(11.5),
                                         self.theme.text_muted,
                                         rect.width() - 16.0,

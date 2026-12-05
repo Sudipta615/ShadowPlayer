@@ -21,12 +21,12 @@ use std::sync::Arc;
 /// ellipsis), so callers do not have to special-case a collapsed column.
 pub fn truncated_galley(
     painter: &Painter,
-    text: impl Into<String>,
+    text: impl AsRef<str>,
     font: FontId,
     color: Color32,
     max_width: f32,
 ) -> Arc<egui::Galley> {
-    let mut job = LayoutJob::simple_singleline(text.into(), font, color);
+    let mut job = LayoutJob::simple_singleline(text.as_ref().to_string(), font, color);
     // `truncate_at_width` keeps the text on one row and elides it, where
     // setting `max_width` alone would wrap it onto a second row.
     job.wrap = egui::text::TextWrapping::truncate_at_width(max_width.max(0.0));
@@ -37,12 +37,7 @@ pub fn truncated_galley(
 ///
 /// Useful where the string is fed to a widget rather than painted directly.
 /// For painting, prefer [`truncated_galley`]: it lays the text out once.
-pub fn ellipsize(
-    painter: &Painter,
-    text: impl Into<String>,
-    font: FontId,
-    max_width: f32,
-) -> String {
+pub fn ellipsize(painter: &Painter, text: impl AsRef<str>, font: FontId, max_width: f32) -> String {
     let galley = truncated_galley(painter, text, font, Color32::WHITE, max_width);
     galley
         .rows

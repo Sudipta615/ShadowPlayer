@@ -96,30 +96,44 @@ impl SongColumn {
 
     /// The cell text for a track. Empty values become an em dash so the row
     /// does not look like it is missing a column.
-    pub fn value(self, track: &Track) -> String {
-        let value = match self {
-            SongColumn::Title => track.title.clone(),
-            SongColumn::Artist => track.artist.clone(),
-            SongColumn::Album => track.album.clone(),
-            SongColumn::Year => track.year.map(|year| year.to_string()).unwrap_or_default(),
-            SongColumn::Genre => track.genre.clone().unwrap_or_default(),
+    ///
+    /// Borrowed wherever the cell is a plain tag field: this runs once
+    /// per visible row per frame, and cloning three strings per row was
+    /// a measurable slice of the frame budget for zero benefit.
+    pub fn value<'a>(self, track: &'a Track) -> std::borrow::Cow<'a, str> {
+        use std::borrow::Cow;
+        let value: Cow<'a, str> = match self {
+            SongColumn::Title => Cow::Borrowed(&track.title),
+            SongColumn::Artist => Cow::Borrowed(&track.artist),
+            SongColumn::Album => Cow::Borrowed(&track.album),
+            SongColumn::Year => track
+                .year
+                .map(|year| Cow::Owned(year.to_string()))
+                .unwrap_or(Cow::Borrowed("")),
+            SongColumn::Genre => track
+                .genre
+                .as_deref()
+                .map_or(Cow::Borrowed(""), Cow::Borrowed),
             SongColumn::BitDepth => track
                 .bit_depth
-                .map(|bits| format!("{bits}-bit"))
-                .unwrap_or_default(),
+                .map(|bits| Cow::Owned(format!("{bits}-bit")))
+                .unwrap_or(Cow::Borrowed("")),
             SongColumn::SampleRate => {
                 if track.sample_rate == 0 {
-                    String::new()
+                    Cow::Borrowed("")
                 } else {
-                    format!("{:.1} kHz", track.sample_rate as f32 / 1000.0)
+                    Cow::Owned(format!("{:.1} kHz", track.sample_rate as f32 / 1000.0))
                 }
             }
-            SongColumn::Codec => track.format.clone(),
-            SongColumn::Bpm => track.bpm.map(|bpm| bpm.to_string()).unwrap_or_default(),
-            SongColumn::PlayCount => track.play_count.to_string(),
+            SongColumn::Codec => Cow::Borrowed(&track.format),
+            SongColumn::Bpm => track
+                .bpm
+                .map(|bpm| Cow::Owned(bpm.to_string()))
+                .unwrap_or(Cow::Borrowed("")),
+            SongColumn::PlayCount => Cow::Owned(track.play_count.to_string()),
         };
         if value.trim().is_empty() {
-            "—".to_string()
+            Cow::Borrowed("—")
         } else {
             value
         }

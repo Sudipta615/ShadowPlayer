@@ -240,7 +240,7 @@ impl<'a> RightPanel<'a> {
                     let text_w = (rect.max.x - 80.0 - text_left).max(0.0);
                     let title_g = truncated_galley(
                         &painter,
-                        track.title.clone(),
+                        &track.title,
                         crate::theme::font(12.8),
                         theme.text_primary,
                         text_w,
@@ -252,7 +252,7 @@ impl<'a> RightPanel<'a> {
                     );
                     let artist_g = truncated_galley(
                         &painter,
-                        track.artist.clone(),
+                        &track.artist,
                         crate::theme::font(11.2),
                         theme.text_muted,
                         text_w,

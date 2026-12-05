@@ -370,7 +370,7 @@ fn render_grid_card(
 
     let title_g = truncated_galley(
         &p,
-        track.title.clone(),
+        &track.title,
         crate::theme::font(12.8),
         theme.text_primary,
         rect.width() - 16.0,
@@ -383,7 +383,7 @@ fn render_grid_card(
 
     let artist_g = truncated_galley(
         &p,
-        track.artist.clone(),
+        &track.artist,
         crate::theme::font(11.2),
         theme.text_muted,
         rect.width() - 16.0,
