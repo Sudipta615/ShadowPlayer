@@ -56,60 +56,73 @@ fn render_empty_state(
     quick_filter: QuickFilter,
     recommendations_enabled: bool,
     recommendation_loading: bool,
+    scanning: bool,
     action: &mut SongsTableAction,
 ) {
-    let (headline, body, cta): (String, String, Option<(String, EmptyStateAction)>) =
-        if library_track_count == 0 {
-            (
-                tr!("Your library is empty"),
+    let (headline, body, cta): (String, String, Option<(String, EmptyStateAction)>) = if scanning
+        && library_track_count == 0
+    {
+        // Mid-first-scan the library is not "empty" — it is arriving.
+        // Saying so (with the Add-folder call to action hidden) avoids
+        // telling the user to add the very folder being scanned.
+        (
+                tr!("Scanning your music"),
                 tr!(
-                    "Add a music folder and ShadowPlayer will scan it, read the tags \
-                     and build your library."
+                    "ShadowPlayer is reading tags and building your library. Tracks appear here as they are found."
                 ),
-                Some((tr!("Add a music folder"), EmptyStateAction::OpenFolders)),
+                None,
             )
-        } else if quick_filter == QuickFilter::ForYou
-            && recommendations_enabled
-            && search_query.trim().is_empty()
-        {
-            if recommendation_loading {
-                (
-                    tr!("Building your For You mix"),
-                    tr!(
-                        "The recommendation engine is ranking your library. This stays off the \
-                         audio thread, so playback keeps running."
-                    ),
-                    None,
-                )
-            } else {
-                (
-                    tr!("No recommendations yet"),
-                    tr!(
-                        "Play a few songs so the engine can learn your taste, or analyze the \
-                         library to give it audio features to work with."
-                    ),
-                    Some((
-                        tr!("Analyze library"),
-                        EmptyStateAction::AnalyzeRecommendations,
-                    )),
-                )
-            }
-        } else if !search_query.trim().is_empty() {
+    } else if library_track_count == 0 {
+        (
+            tr!("Your library is empty"),
+            tr!(
+                "Add a music folder and ShadowPlayer will scan it, read the tags \
+                     and build your library."
+            ),
+            Some((tr!("Add a music folder"), EmptyStateAction::OpenFolders)),
+        )
+    } else if quick_filter == QuickFilter::ForYou
+        && recommendations_enabled
+        && search_query.trim().is_empty()
+    {
+        if recommendation_loading {
             (
-                tr!("Nothing matched your search"),
-                tr_args!(
-                    "No tracks, albums, artists or playlists match “{search_query}”.",
-                    "search_query" => search_query
+                tr!("Building your For You mix"),
+                tr!(
+                    "The recommendation engine is ranking your library. This stays off the \
+                         audio thread, so playback keeps running."
                 ),
-                Some((tr!("Clear search"), EmptyStateAction::ClearSearch)),
+                None,
             )
         } else {
             (
-                tr!("No tracks here yet"),
-                tr!("This view is empty. Try another one, or add more music to your library."),
-                None,
+                tr!("No recommendations yet"),
+                tr!(
+                    "Play a few songs so the engine can learn your taste, or analyze the \
+                         library to give it audio features to work with."
+                ),
+                Some((
+                    tr!("Analyze library"),
+                    EmptyStateAction::AnalyzeRecommendations,
+                )),
             )
-        };
+        }
+    } else if !search_query.trim().is_empty() {
+        (
+            tr!("Nothing matched your search"),
+            tr_args!(
+                "No tracks, albums, artists or playlists match “{search_query}”.",
+                "search_query" => search_query
+            ),
+            Some((tr!("Clear search"), EmptyStateAction::ClearSearch)),
+        )
+    } else {
+        (
+            tr!("No tracks here yet"),
+            tr!("This view is empty. Try another one, or add more music to your library."),
+            None,
+        )
+    };
 
     // In a short window the illustration and the explanation are dropped, so
     // the message and its button still fit. The empty state used to be cut
@@ -124,8 +137,12 @@ fn render_empty_state(
     ui.add_space(top_space);
     ui.vertical_centered(|ui| {
         if !tight {
-            let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-            crate::components::icons::draw_music_note(ui, icon_rect, theme.text_dim);
+            if scanning {
+                ui.spinner();
+            } else {
+                let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
+                crate::components::icons::draw_music_note(ui, icon_rect, theme.text_dim);
+            }
             ui.add_space(10.0);
         }
         ui.label(
@@ -286,6 +303,9 @@ pub struct SongsTable<'a> {
     pub recommendations_enabled: bool,
     /// A ranking request is in flight; the For You empty state says so.
     pub recommendation_loading: bool,
+    /// A library scan is running; the empty state says "scanning"
+    /// instead of claiming the library is empty.
+    pub scanning: bool,
 }
 
 impl<'a> SongsTable<'a> {
@@ -359,6 +379,7 @@ impl<'a> SongsTable<'a> {
             library_track_count,
             recommendations_enabled,
             recommendation_loading,
+            scanning,
         } = self;
 
         let ctx = ui.ctx().clone();
@@ -401,6 +422,7 @@ impl<'a> SongsTable<'a> {
                 quick_filter,
                 recommendations_enabled,
                 recommendation_loading,
+                scanning,
                 &mut action,
             );
             return action;

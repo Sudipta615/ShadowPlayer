@@ -464,6 +464,7 @@ fn the_table_renders_a_hundred_thousand_tracks_inside_a_frame() {
                     library_track_count: LIBRARY_SIZE,
                     recommendations_enabled: false,
                     recommendation_loading: false,
+                    scanning: false,
                 };
                 let _ = table.show(ui);
             });

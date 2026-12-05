@@ -62,6 +62,7 @@ pub fn render_main_playback_view(
     favorites_repo: &FavoritesRepo,
     recommendations_enabled: bool,
     recommendation_loading: bool,
+    scanning: bool,
 ) -> MainViewAction {
     let mut view_action = MainViewAction::default();
 
@@ -280,6 +281,7 @@ pub fn render_main_playback_view(
         library_track_count: library_state.all_tracks.len(),
         recommendations_enabled,
         recommendation_loading,
+        scanning,
     }
     .show(ui);
 

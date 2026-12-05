@@ -638,6 +638,7 @@ impl ShadowPlayerApp {
                             &self.favorites_repo,
                             self.dsp_state.settings_tab.recommendation_enabled,
                             self.recommendation_state.loading,
+                            self.scanner_service.is_scanning(),
                         );
                         if view_action.start_recommendations {
                             self.start_recommendation_feed();
