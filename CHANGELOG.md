@@ -6,6 +6,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+*Development branch `experiment`: a full correctness, performance, and UX
+pass over the player (engine untouched). Not yet released.*
+
+### Added
+- **Library backup & restore** (Settings → Library): validated,
+  WAL-consistent backup files via SQLite's online backup API; restores
+  are staged and swapped in at the next launch, keeping the previous
+  database as `library.db.pre-restore-<timestamp>`.
+- **Internet radio streams**: paste any stream URL and it joins the
+  library as a track, played through the engine's stream source with
+  gapless preload.
+- **Keyboard navigation** in the track list: a plain click now selects
+  (double-click plays), and while a row holds focus the arrow keys,
+  Home/End/PgUp/PgDn move the selection (Shift extends), Enter plays,
+  Delete parks a guarded removal, and Ctrl+A selects the visible list.
+  Ctrl+K also opens the command palette.
+- **Queue powers**: filter field, shuffle-upcoming, remove-played, and
+  save-queue-as-playlist.
+- **Lyrics**: click a synced line to seek to it, plus a per-track
+  ±0.5 s sync offset.
+- **Sortable columns**: Year, Genre, Plays, BPM, Bit Depth, and Sample
+  Rate now sort in the menu and by column header.
+- **Search**: diacritic folding (`beyonce` finds Beyoncé), `field:value`
+  terms (`artist:`, `album:`, `genre:`, `folder:`, `year:`), and ranked
+  results (title prefix > title > artist > album > genre).
+- **Destructive-action confirmations** for library removal, playlist
+  deletes, and clearing the queue; failures of user actions surface as
+  error toasts instead of log-only silence.
+- **Drop feedback**: hover overlay for dropped files, toasts for
+  ignored/failed imports; toasts are dismissable, hover-paused, and
+  their text is selectable.
+
+### Changed
+- Artists/Genres grids are virtualized like Albums; row text is no
+  longer cloned per visible row (`Cow` column values, borrowed galleys).
+- Transcode streams decode → downmix → resample → encode in chunks
+  (bounded memory) and installs outputs atomically without clobbering;
+  CD rips use unique intermediates and `create_new` semantics.
+- The playlist editor searches through the shared library index.
+- Track context menu acts on the whole selection when invoked on a
+  selected track, and always offers "Create new playlist…".
+
+### Fixed
+- Playback accounting no longer registers phantom plays (zero-duration
+  files) or phantom skips (Next at queue end, Previous-restart).
+- Gapless preload now resolves CUE sheets and starts at the track's
+  offset instead of failing on the virtual path.
+- Zone-switch rules: unparseable or unknown values no longer match
+  (a "BitDepth = 16" zone captured every MP3); rules validate on save.
+- Organize: a slash inside a tag (`AC/DC`) sanitizes to `AC_DC`
+  instead of creating a folder level.
+- Metadata no longer invents 44.1 kHz/stereo for unprobeable files
+  (0 = unknown everywhere, rendered honestly in UI and stats).
+- CUE sheets: `FILE` paths cannot escape the sheet's folder, and
+  multi-file sheets resolve each track against its own file.
+  Virtual paths escape `#`/`%` so real file names round-trip.
+- Playlist link resolution is linear on diamond graphs (each playlist
+  contributes once, first visit); playlist renumbering and queue
+  persistence are diff-based range updates instead of full rewrites.
+- Fingerprint relinks require duration/tag corroboration before a
+  moved file inherits another row's history.
+- Corrupt settings payloads are preserved under a timestamped key
+  before defaults are used; oversized logs rotate at startup; the
+  evaluation-fixture purge is one-shot and fixture-shaped only.
+- Shift-JIS/GB18030 sidecars decode correctly; the UTF-8 BOM branch
+  falls back instead of lossy-replacing.
+- Update downloads are host-allowlisted (HTTPS GitHub only) and
+  size-bounded (text cap, asset-size-aware download abort).
+- Most database reads now run on the WAL reader connection instead of
+  serializing against the writer; the scanner indexes lyric sidecars
+  per folder (no more O(tracks²) directory walks) and bounds artwork
+  reads by file size before reading.
+
 ## [0.33.0] - 2026-11-26
 
 *Released with audio-engine 1.15.0. The player and the engine are versioned separately and released
