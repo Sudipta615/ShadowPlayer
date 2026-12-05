@@ -470,7 +470,6 @@ mod unit {
         let _ = ScanRootsRepo::new(db.clone()).list().expect("scan roots");
         let albums = AlbumRepo::new(db.clone());
         let _ = albums.list().expect("albums");
-        let _ = albums.search("Reader", 5).expect("album search");
         let _ = albums
             .get_tracks_by_album("Reader Album", "Reader Artist")
             .expect("tracks by album");
@@ -479,7 +478,6 @@ mod unit {
         let _ = notes.ids_with_notes().expect("ids with notes");
         let artists = ArtistRepo::new(db.clone());
         let _ = artists.list().expect("artists");
-        let _ = artists.search("Reader", 5).expect("artist search");
         let _ = artists
             .get_tracks_by_artist("Reader Artist")
             .expect("tracks by artist");

@@ -7,7 +7,7 @@ use domain::paths::{decode_path_key, encode_path_key};
 use rusqlite::{params, OptionalExtension, Result, Row};
 use std::path::Path;
 
-use super::common::{like_substring, map_track, now_secs, parse_id};
+use super::common::{map_track, now_secs, parse_id};
 
 pub struct ScanRootsRepo {
     db: Database,
@@ -133,33 +133,6 @@ impl AlbumRepo {
                     artwork_path: None,
                 })
             })?;
-            let mut albums = Vec::new();
-            for a in iter {
-                albums.push(a?);
-            }
-            Ok(albums)
-        })
-    }
-
-    /// Albums whose title matches `query`, most tracks first.
-    ///
-    /// Same reason as `ArtistRepo::search`: albums were derived from the
-    /// truncated track page and quietly missed everything past the limit. The
-    /// old shape also deduplicated titles (two artists can share an album
-    /// name), so the grouping keeps that.
-    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<String>> {
-        let like = like_substring(query);
-        self.db.with_read_conn(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT album, COUNT(*) as cnt
-                 FROM tracks
-                 WHERE album IS NOT NULL AND album != '' AND album LIKE ?1 ESCAPE '\\'
-                 GROUP BY album
-                 ORDER BY cnt DESC, album COLLATE NOCASE ASC
-                 LIMIT ?2;",
-            )?;
-            let iter =
-                stmt.query_map(params![like, limit as i64], |row| row.get::<_, String>(0))?;
             let mut albums = Vec::new();
             for a in iter {
                 albums.push(a?);
@@ -326,31 +299,6 @@ pub struct ArtistRepo {
 impl ArtistRepo {
     pub fn new(db: Database) -> Self {
         Self { db }
-    }
-
-    /// Artists whose name matches `query`, most-tracks first.
-    ///
-    /// The search box used to derive artists from the already-truncated track
-    /// page, so an artist whose tracks ranked past the limit never appeared.
-    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<String>> {
-        let like = like_substring(query);
-        self.db.with_read_conn(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT artist, COUNT(*) as trk_cnt
-                 FROM tracks
-                 WHERE artist IS NOT NULL AND artist != '' AND artist LIKE ?1 ESCAPE '\\'
-                 GROUP BY artist
-                 ORDER BY trk_cnt DESC, artist COLLATE NOCASE ASC
-                 LIMIT ?2;",
-            )?;
-            let iter =
-                stmt.query_map(params![like, limit as i64], |row| row.get::<_, String>(0))?;
-            let mut artists = Vec::new();
-            for a in iter {
-                artists.push(a?);
-            }
-            Ok(artists)
-        })
     }
 
     pub fn list(&self) -> Result<Vec<Artist>> {
