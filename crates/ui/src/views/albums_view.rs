@@ -19,7 +19,7 @@ pub fn render_albums_view(
     theme: &Theme,
     album_repo: &AlbumRepo,
     favorites_repo: &FavoritesRepo,
-) {
+) -> bool {
     if let Some((ref title, ref artist)) = library_state.selected_album {
         let is_mismatched = library_state.album_tracks.is_empty()
             || library_state
@@ -70,6 +70,7 @@ pub fn render_albums_view(
     if let Some(view) = alb_action.view_changed {
         library_state.collection_view = view;
     }
+    let open_folders = alb_action.open_folders;
 
     if let Some((title, artist)) = alb_action.play_album {
         let tracks = album_repo
@@ -100,4 +101,5 @@ pub fn render_albums_view(
     if let Some(fav_id) = alb_action.toggle_favorite {
         library_state.toggle_favorite(favorites_repo, fav_id);
     }
+    open_folders
 }

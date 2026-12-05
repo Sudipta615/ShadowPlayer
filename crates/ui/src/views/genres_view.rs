@@ -19,7 +19,7 @@ pub fn render_genres_view(
     theme: &Theme,
     genre_repo: &GenreRepo,
     favorites_repo: &FavoritesRepo,
-) {
+) -> bool {
     if let Some(ref genre) = library_state.selected_genre {
         let is_mismatched = library_state.genre_tracks.is_empty()
             || library_state
@@ -65,6 +65,7 @@ pub fn render_genres_view(
         }
     }
 
+    let open_folders = gnr_action.open_folders;
     if let Some(genre) = gnr_action.play_genre {
         let tracks = genre_repo.get_tracks_by_genre(&genre).unwrap_or_default();
         if let Some(first) = tracks.first().cloned() {
@@ -90,4 +91,5 @@ pub fn render_genres_view(
     if let Some(fav_id) = gnr_action.toggle_favorite {
         library_state.toggle_favorite(favorites_repo, fav_id);
     }
+    open_folders
 }

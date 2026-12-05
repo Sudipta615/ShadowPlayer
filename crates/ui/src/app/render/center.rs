@@ -229,7 +229,7 @@ impl ShadowPlayerApp {
                 let collection_view_before = self.library_state.collection_view;
                 match self.app_state.active_nav {
                     NavItem::Albums => {
-                        render_albums_view(
+                        let open_folders = render_albums_view(
                             ui,
                             &mut self.library_state,
                             &mut self.coordinator,
@@ -240,9 +240,12 @@ impl ShadowPlayerApp {
                             &self.album_repo,
                             &self.favorites_repo,
                         );
+                        if open_folders {
+                            self.app_state.active_nav = NavItem::Folders;
+                        }
                     }
                     NavItem::Artists => {
-                        render_artists_view(
+                        let open_folders = render_artists_view(
                             ui,
                             &mut self.library_state,
                             &mut self.coordinator,
@@ -253,9 +256,12 @@ impl ShadowPlayerApp {
                             &self.artist_repo,
                             &self.favorites_repo,
                         );
+                        if open_folders {
+                            self.app_state.active_nav = NavItem::Folders;
+                        }
                     }
                     NavItem::Genres => {
-                        render_genres_view(
+                        let open_folders = render_genres_view(
                             ui,
                             &mut self.library_state,
                             &mut self.coordinator,
@@ -266,6 +272,9 @@ impl ShadowPlayerApp {
                             &self.genre_repo,
                             &self.favorites_repo,
                         );
+                        if open_folders {
+                            self.app_state.active_nav = NavItem::Folders;
+                        }
                     }
                     NavItem::Folders => {
                         let mut scan_to_start = None;

@@ -12,6 +12,8 @@ pub struct GenresViewAction {
     pub toggle_favorite: Option<TrackId>,
     /// The user switched the detail page between list and grid.
     pub view_changed: Option<ViewMode>,
+    /// The empty state asked to open the folder manager.
+    pub open_folders: bool,
 }
 
 pub struct GenresView<'a> {
@@ -36,6 +38,7 @@ impl<'a> GenresView<'a> {
             play_track: None,
             toggle_favorite: None,
             view_changed: None,
+            open_folders: false,
         };
 
         if let Some(sel_name) = self.selected_genre.clone() {
@@ -203,6 +206,18 @@ impl<'a> GenresView<'a> {
                             .font(crate::theme::font(15.0))
                             .color(self.theme.text_muted),
                     );
+                    ui.add_space(12.0);
+                    let cta = egui::Button::new(
+                        egui::RichText::new(tr!("Add a music folder"))
+                            .font(crate::theme::font(13.0))
+                            .color(eframe::egui::Color32::WHITE),
+                    )
+                    .fill(self.theme.accent)
+                    .corner_radius(eframe::egui::CornerRadius::same(self.theme.radius_md))
+                    .min_size(eframe::egui::Vec2::new(158.0, 32.0));
+                    if ui.add(cta).clicked() {
+                        action.open_folders = true;
+                    }
                 });
             } else {
                 // Virtualized like the albums grid: only visible rows

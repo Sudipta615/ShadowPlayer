@@ -17,6 +17,8 @@ pub struct AlbumsViewAction {
     pub toggle_favorite: Option<TrackId>,
     /// The user switched the detail page between list and grid.
     pub view_changed: Option<ViewMode>,
+    /// The empty state asked to open the folder manager.
+    pub open_folders: bool,
 }
 
 pub struct AlbumsView<'a> {
@@ -46,6 +48,7 @@ impl<'a> AlbumsView<'a> {
             play_track: None,
             toggle_favorite: None,
             view_changed: None,
+            open_folders: false,
         };
 
         if let Some((sel_title, sel_artist)) = self.selected_album.clone() {
@@ -235,6 +238,18 @@ impl<'a> AlbumsView<'a> {
                         .font(crate::theme::font(12.5))
                         .color(self.theme.text_dim),
                     );
+                    ui.add_space(12.0);
+                    let cta = egui::Button::new(
+                        egui::RichText::new(tr!("Add a music folder"))
+                            .font(crate::theme::font(13.0))
+                            .color(Color32::WHITE),
+                    )
+                    .fill(self.theme.accent)
+                    .corner_radius(CornerRadius::same(self.theme.radius_md))
+                    .min_size(Vec2::new(158.0, 32.0));
+                    if ui.add(cta).clicked() {
+                        action.open_folders = true;
+                    }
                 });
             } else {
                 let card_w = self.theme.card_w;
