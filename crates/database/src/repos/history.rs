@@ -18,7 +18,7 @@ impl FavoritesRepo {
     }
 
     pub fn list(&self) -> Result<Vec<Track>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.* FROM tracks t
                  JOIN favorites f ON f.track_id = t.id
@@ -129,7 +129,7 @@ impl HistoryRepo {
     /// Tracks played within the last 7 days, most recent first.
     pub fn list_recently_played(&self, limit: usize) -> Result<Vec<Track>> {
         let cutoff = Self::now_secs() - Self::WINDOW_SECS;
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.* FROM tracks t
                  WHERE t.last_played_at IS NOT NULL AND t.last_played_at >= ?1
@@ -150,7 +150,7 @@ impl HistoryRepo {
     /// A scrobble is a play of at least thirty seconds, or half the track,
     /// whichever comes first — the rule the scrobbling services use.
     pub fn list_scrobbles(&self, limit: usize) -> Result<Vec<(Track, i64, f32)>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.*, h.played_at, h.duration_listened_secs
                    FROM play_history h
@@ -175,7 +175,7 @@ impl HistoryRepo {
 
     /// How many scrobbles there are.
     pub fn count_scrobbles(&self) -> Result<usize> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let n: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM play_history WHERE is_scrobble = 1;",
                 [],
@@ -189,7 +189,7 @@ impl HistoryRepo {
     /// days, ordered by play count.
     pub fn list_most_played(&self, limit: usize) -> Result<Vec<Track>> {
         let cutoff = Self::now_secs() - Self::WINDOW_SECS;
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.* FROM tracks t
                  JOIN (
@@ -268,7 +268,7 @@ impl ScrobbleRepo {
 
     /// The most recent scrobbles, newest first.
     pub fn list(&self, limit: usize) -> Result<Vec<Scrobble>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT track_id, artist, title, album, played_at, duration_secs, listened_secs
                    FROM scrobbles
@@ -286,7 +286,7 @@ impl ScrobbleRepo {
 
     /// Every scrobble, oldest first — what an export walks.
     pub fn list_all(&self) -> Result<Vec<Scrobble>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT track_id, artist, title, album, played_at, duration_secs, listened_secs
                    FROM scrobbles
@@ -329,7 +329,7 @@ impl ScrobbleRepo {
 
     /// How many scrobbles fall inside a period (`None` is all time).
     pub fn count_since(&self, since: Option<i64>) -> Result<usize> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let n: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM scrobbles WHERE (?1 IS NULL OR played_at >= ?1);",
                 params![since],
@@ -341,7 +341,7 @@ impl ScrobbleRepo {
 
     /// Total listening time inside a period, in seconds.
     pub fn total_listened_secs_since(&self, since: Option<i64>) -> Result<f64> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let secs: f64 = conn.query_row(
                 "SELECT COALESCE(SUM(listened_secs), 0) FROM scrobbles
                   WHERE (?1 IS NULL OR played_at >= ?1);",
@@ -354,7 +354,7 @@ impl ScrobbleRepo {
 
     /// The timestamp of the very first scrobble.
     pub fn first_played_at(&self) -> Result<Option<i64>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row("SELECT MIN(played_at) FROM scrobbles;", [], |row| {
                 row.get(0)
             })
@@ -363,7 +363,7 @@ impl ScrobbleRepo {
 
     /// Artists by scrobble count, most played first.
     pub fn top_artists(&self, since: Option<i64>, limit: usize) -> Result<Vec<ScrobbleCount>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT artist, COUNT(*) AS plays
                    FROM scrobbles
@@ -389,7 +389,7 @@ impl ScrobbleRepo {
 
     /// Albums by scrobble count, most played first.
     pub fn top_albums(&self, since: Option<i64>, limit: usize) -> Result<Vec<ScrobbleCount>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT album, artist, COUNT(*) AS plays
                    FROM scrobbles
@@ -415,7 +415,7 @@ impl ScrobbleRepo {
 
     /// Tracks by scrobble count, most played first.
     pub fn top_tracks(&self, since: Option<i64>, limit: usize) -> Result<Vec<ScrobbleCount>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT title, artist, COUNT(*) AS plays
                    FROM scrobbles
@@ -446,7 +446,7 @@ impl ScrobbleRepo {
     /// arithmetic, which is what the streak calculation needs. Pair it with
     /// [`Self::today_day_number`] to place "today".
     pub fn per_day(&self, since: Option<i64>) -> Result<Vec<(i64, usize)>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT CAST(strftime('%s', date(played_at, 'unixepoch', 'localtime')) AS INTEGER) / 86400 AS day,
                         COUNT(*) AS plays
@@ -469,7 +469,7 @@ impl ScrobbleRepo {
     /// Scrobbles per hour of the local day, 0..24.
     pub fn per_hour(&self, since: Option<i64>) -> Result<[usize; 24]> {
         let mut hours = [0usize; 24];
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT CAST(strftime('%H', played_at, 'unixepoch', 'localtime') AS INTEGER) AS hour,
                         COUNT(*) AS plays
@@ -492,7 +492,7 @@ impl ScrobbleRepo {
 
     /// The distinct local days that have a scrobble, ascending.
     pub fn distinct_days(&self) -> Result<Vec<i64>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT DISTINCT
                         CAST(strftime('%s', date(played_at, 'unixepoch', 'localtime')) AS INTEGER) / 86400 AS day
@@ -510,7 +510,7 @@ impl ScrobbleRepo {
 
     /// Today, as the same day number [`Self::per_day`] uses.
     pub fn today_day_number(&self) -> Result<i64> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT CAST(strftime('%s', 'now', 'localtime') AS INTEGER) / 86400;",
                 [],
@@ -570,7 +570,7 @@ impl QueueRepo {
     }
 
     pub fn load_queue(&self) -> Result<Vec<Track>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.* FROM tracks t
                  JOIN saved_queue sq ON sq.track_id = t.id

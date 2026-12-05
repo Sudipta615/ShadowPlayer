@@ -18,7 +18,7 @@ impl ZoneRepo {
 
     /// List all configured audio zones.
     pub fn list_zones(&self) -> Result<Vec<ZoneConfig>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, name, output_device, output_backend, volume, muted, dsp_preset,
                         linked_master_id, timing_offset_ms, clock_drift_pct, is_default, created_at
@@ -36,7 +36,7 @@ impl ZoneRepo {
 
     /// Find an audio zone by its unique id.
     pub fn get_zone(&self, id: ZoneId) -> Result<Option<ZoneConfig>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT id, name, output_device, output_backend, volume, muted, dsp_preset,
                         linked_master_id, timing_offset_ms, clock_drift_pct, is_default, created_at
@@ -50,7 +50,7 @@ impl ZoneRepo {
 
     /// Fetch the designated default primary audio zone.
     pub fn get_default_zone(&self) -> Result<Option<ZoneConfig>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT id, name, output_device, output_backend, volume, muted, dsp_preset,
                         linked_master_id, timing_offset_ms, clock_drift_pct, is_default, created_at
@@ -148,7 +148,7 @@ impl ZoneRepo {
 
     /// List all ZoneSwitch rules ordered by priority descending.
     pub fn list_rules(&self) -> Result<Vec<ZoneSwitchRule>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, name, target_zone_id, conditions_json, priority, enabled, created_at
                  FROM zone_switch_rules

@@ -35,7 +35,7 @@ impl WaveformRepo {
     }
 
     pub fn get(&self, id: &TrackId) -> Result<Option<WaveformPeaks>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT peaks, duration_secs FROM track_waveforms WHERE track_id = ?1;",
                 params![id.to_string()],
@@ -74,7 +74,7 @@ impl WaveformRepo {
     }
 
     pub fn count(&self) -> Result<u32> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row("SELECT COUNT(*) FROM track_waveforms;", [], |r| {
                 r.get::<_, i64>(0).map(|n| n as u32)
             })
@@ -93,7 +93,7 @@ impl BiographyRepo {
     }
 
     pub fn get(&self, kind: &str, name: &str) -> Result<Option<Biography>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT entity_kind, entity_name, body, source, updated_at
                    FROM biographies WHERE entity_kind = ?1 AND entity_name = ?2;",

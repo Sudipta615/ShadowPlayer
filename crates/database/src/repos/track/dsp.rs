@@ -21,7 +21,7 @@ impl TrackDspRepo {
 
     /// The profile for a track, if it has one.
     pub fn get(&self, track_id: &TrackId) -> Result<Option<TrackDspProfile>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt =
                 conn.prepare("SELECT profile FROM track_dsp_profiles WHERE track_id = ?1;")?;
             let row = stmt.query_row(params![track_id.to_string()], |row| row.get::<_, String>(0));
@@ -35,7 +35,7 @@ impl TrackDspRepo {
 
     /// Every track that has a profile.
     pub fn list(&self) -> Result<Vec<(TrackId, TrackDspProfile)>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT track_id, profile FROM track_dsp_profiles ORDER BY updated_at DESC;",
             )?;

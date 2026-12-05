@@ -88,7 +88,7 @@ impl RecommendationRepo {
         track_id: &TrackId,
         schema_version: u32,
     ) -> Result<Option<FeatureVector>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let row: Option<(Vec<u8>, i64)> = conn
                 .query_row(
                     "SELECT features, schema_version FROM track_features WHERE track_id = ?1;",
@@ -124,7 +124,7 @@ impl RecommendationRepo {
 
     /// Number of tracks in the library.
     pub fn track_count(&self) -> Result<usize> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let count: i64 =
                 conn.query_row("SELECT COUNT(*) FROM tracks;", [], |row| row.get(0))?;
             Ok(count.max(0) as usize)
@@ -133,7 +133,7 @@ impl RecommendationRepo {
 
     /// Number of vectors written by the current schema.
     pub fn feature_count(&self, schema_version: u32) -> Result<usize> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let count: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM track_features WHERE schema_version = ?1;",
                 params![i64::from(schema_version)],
@@ -145,7 +145,7 @@ impl RecommendationRepo {
 
     /// Every track with its cached vector, for building a ranking catalog.
     pub fn list_catalog_tracks(&self, schema_version: u32) -> Result<Vec<RecommendationTrackRow>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.id, t.artist, t.album, t.genre, t.duration_secs, t.added_at,
                         t.is_favorite, t.rating, t.play_count, t.skip_count, t.last_played_at,
@@ -191,7 +191,7 @@ impl RecommendationRepo {
         &self,
         schema_version: u32,
     ) -> Result<Vec<RecommendationAnalysisTarget>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.id, t.path, t.duration_secs
                    FROM tracks t
@@ -240,7 +240,7 @@ impl RecommendationRepo {
 
     /// Feedback history, oldest first so the profile can replay it in order.
     pub fn list_feedback(&self, limit: usize) -> Result<Vec<FeedbackEvent>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT track_id, kind, value, timestamp_ms, session_id
                    FROM recommendation_feedback
@@ -279,7 +279,7 @@ impl RecommendationRepo {
     }
 
     pub fn feedback_count(&self) -> Result<usize> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let count: i64 =
                 conn.query_row("SELECT COUNT(*) FROM recommendation_feedback;", [], |row| {
                     row.get(0)

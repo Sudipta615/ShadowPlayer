@@ -56,7 +56,7 @@ impl EqPresetsRepo {
 
     /// Every preset, name-sorted for a stable list.
     pub fn list(&self) -> Result<Vec<EqPresetRecord>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, name, source, curve_json, output_pattern, is_default,
                         created_at, updated_at
@@ -69,7 +69,7 @@ impl EqPresetsRepo {
     }
 
     pub fn get(&self, id: &str) -> Result<Option<EqPresetRecord>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT id, name, source, curve_json, output_pattern, is_default,
                         created_at, updated_at
@@ -224,7 +224,7 @@ impl EqPresetsRepo {
     }
 
     pub fn default_preset(&self) -> Result<Option<EqPresetRecord>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT id, name, source, curve_json, output_pattern, is_default,
                         created_at, updated_at
@@ -246,7 +246,7 @@ impl EqPresetsRepo {
         if device_name.trim().is_empty() {
             return Ok(None);
         }
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT id, name, source, curve_json, output_pattern, is_default,
                         created_at, updated_at
@@ -287,7 +287,7 @@ impl EqPresetsRepo {
 
     /// The preset bound to a track, if the binding still resolves.
     pub fn preset_for_track(&self, track_id: &str) -> Result<Option<EqPresetRecord>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT p.id, p.name, p.source, p.curve_json, p.output_pattern,
                         p.is_default, p.created_at, p.updated_at

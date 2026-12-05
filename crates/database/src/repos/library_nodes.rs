@@ -19,7 +19,7 @@ impl ScanRootsRepo {
     }
 
     pub fn list(&self) -> Result<Vec<ScanRoot>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt =
                 conn.prepare("SELECT id, path, watch_enabled, last_scanned_at FROM scan_roots;")?;
             let iter = stmt.query_map([], |row| {
@@ -107,7 +107,7 @@ impl AlbumRepo {
     }
 
     pub fn list(&self) -> Result<Vec<Album>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             // `MIN(year)`, not `year`: with a bare column in a GROUP BY, SQLite
             // picks the value from an arbitrary row of the group, so an album
             // whose tracks disagree about the year (reissues, compilations,
@@ -149,7 +149,7 @@ impl AlbumRepo {
     /// name), so the grouping keeps that.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<String>> {
         let like = like_substring(query);
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT album, COUNT(*) as cnt
                  FROM tracks
@@ -169,7 +169,7 @@ impl AlbumRepo {
     }
 
     pub fn get_tracks_by_album(&self, title: &str, artist: &str) -> Result<Vec<Track>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT * FROM tracks
                  WHERE album = ?1 AND artist = ?2
@@ -202,7 +202,7 @@ impl AlbumNotesRepo {
 
     /// Load an album's notes, or `None` when it has not been written yet.
     pub fn get(&self, album_id: &AlbumId) -> Result<Option<AlbumNote>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT album_id, title, artist, notes_markdown, updated_at
                  FROM album_notes WHERE album_id = ?1;",
@@ -278,7 +278,7 @@ impl AlbumNotesRepo {
     /// Notes that have been written, newest edit first. This drives export and
     /// the "albums with notes" view without scanning the whole library.
     pub fn list(&self) -> Result<Vec<AlbumNote>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT album_id, title, artist, notes_markdown, updated_at
                  FROM album_notes
@@ -296,7 +296,7 @@ impl AlbumNotesRepo {
     /// Every album that has notes. Used by the UI to mark which albums in the
     /// current page have notes without loading every note's text.
     pub fn ids_with_notes(&self) -> Result<Vec<AlbumId>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare("SELECT album_id FROM album_notes;")?;
             let iter = stmt.query_map([], |row| row.get::<_, String>(0))?;
             let mut ids = Vec::new();
@@ -334,7 +334,7 @@ impl ArtistRepo {
     /// page, so an artist whose tracks ranked past the limit never appeared.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<String>> {
         let like = like_substring(query);
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT artist, COUNT(*) as trk_cnt
                  FROM tracks
@@ -354,7 +354,7 @@ impl ArtistRepo {
     }
 
     pub fn list(&self) -> Result<Vec<Artist>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT artist, COUNT(DISTINCT album) as alb_cnt, COUNT(*) as trk_cnt
                  FROM tracks
@@ -382,7 +382,7 @@ impl ArtistRepo {
     }
 
     pub fn get_tracks_by_artist(&self, artist: &str) -> Result<Vec<Track>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT * FROM tracks
                  WHERE artist = ?1
@@ -408,7 +408,7 @@ impl GenreRepo {
     }
 
     pub fn list(&self) -> Result<Vec<Genre>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT genre, COUNT(*) as trk_cnt
                  FROM tracks
@@ -430,7 +430,7 @@ impl GenreRepo {
     }
 
     pub fn get_tracks_by_genre(&self, genre: &str) -> Result<Vec<Track>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT * FROM tracks
                  WHERE genre = ?1

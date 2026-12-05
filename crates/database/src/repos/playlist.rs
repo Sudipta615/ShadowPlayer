@@ -51,7 +51,7 @@ impl PlaylistRepo {
     /// Playlists whose name matches `query`.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Playlist>> {
         let like = like_substring(query);
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT p.id, p.name, p.description, p.created_at, p.updated_at,
                         COUNT(pt.track_id) as track_count
@@ -82,7 +82,7 @@ impl PlaylistRepo {
     }
 
     pub fn list(&self) -> Result<Vec<Playlist>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT p.id, p.name, p.description, p.created_at, p.updated_at,
                         COUNT(pt.track_id) as track_count
@@ -185,7 +185,7 @@ impl PlaylistRepo {
     }
 
     pub fn get_tracks(&self, playlist_id: &PlaylistId) -> Result<Vec<Track>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.* FROM tracks t
                  JOIN playlist_tracks pt ON pt.track_id = t.id
@@ -233,7 +233,7 @@ impl PlaylistRepo {
 
     /// Playlists directly referenced by `playlist_id`, in link order.
     pub fn links(&self, playlist_id: &PlaylistId) -> Result<Vec<PlaylistId>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT linked_playlist_id FROM playlist_links
                  WHERE playlist_id = ?1
@@ -593,7 +593,7 @@ impl SmartPlaylistRepo {
     }
 
     pub fn list(&self) -> Result<Vec<SmartPlaylist>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, name, rules_json, match_all, limit_count, sort_by, sort_desc,
                         created_at, updated_at
@@ -610,7 +610,7 @@ impl SmartPlaylistRepo {
     }
 
     pub fn get(&self, id: &PlaylistId) -> Result<Option<SmartPlaylist>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             conn.query_row(
                 "SELECT id, name, rules_json, match_all, limit_count, sort_by, sort_desc,
                         created_at, updated_at
@@ -684,7 +684,7 @@ impl SmartPlaylistRepo {
     pub fn evaluate(&self, sp: &SmartPlaylist) -> Result<Vec<Track>> {
         let (tail, vals) = build_smart_query(sp);
         let sql = format!("SELECT * FROM tracks{tail};");
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(&sql)?;
             let iter = stmt.query_map(params_from_iter(vals.iter()), map_track)?;
             let mut out = Vec::new();

@@ -14,7 +14,7 @@ impl SettingsRepo {
     }
 
     pub fn load(&self) -> Result<AppSettings> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let json: Option<String> = conn
                 .query_row(
                     "SELECT value FROM settings WHERE key = 'app_settings';",
@@ -61,7 +61,7 @@ impl SettingsRepo {
     }
 
     pub fn get_value(&self, key: &str) -> Result<Option<String>> {
-        self.db.with_conn(|conn| {
+        self.db.with_read_conn(|conn| {
             let val: Option<String> = conn
                 .query_row(
                     "SELECT value FROM settings WHERE key = ?1;",

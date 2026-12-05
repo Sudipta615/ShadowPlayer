@@ -368,4 +368,132 @@ mod unit {
         let _ = std::fs::remove_file(format!("{}-wal", temp_path.display()));
         let _ = std::fs::remove_file(format!("{}-shm", temp_path.display()));
     }
+
+    /// Regression guard for the read-connection split: on a file-backed
+    /// database the reader connection is READ_ONLY, so any repo method
+    /// switched to it that secretly writes fails loudly here. (In-memory
+    /// databases share one connection and cannot catch that mistake.)
+    /// Every read method across the repos must succeed against the
+    /// read-only connection.
+    #[test]
+    fn every_switched_reader_runs_on_the_read_only_connection() {
+        let temp_path = std::env::temp_dir().join(format!(
+            "shadowplayer_reader_repos_{}.db",
+            std::process::id()
+        ));
+        let db = Database::open(&temp_path).expect("file DB");
+        let track = sample_track(
+            TrackId::from_u128(42),
+            "/music/reader/01.flac",
+            "Reader Song",
+            "Reader Artist",
+            "Reader Album",
+        );
+        TrackRepo::new(db.clone())
+            .upsert(&track)
+            .expect("seed track");
+
+        // Playlist reads.
+        let playlists = PlaylistRepo::new(db.clone());
+        playlists.create("Mix", None).expect("seed playlist");
+        assert!(!playlists.list().expect("list").is_empty());
+        assert!(!playlists.search("Mix", 5).expect("search").is_empty());
+        let pl_id = playlists.list().expect("list again")[0].id;
+        let _ = playlists.get_tracks(&pl_id).expect("get_tracks");
+        let _ = playlists.get_tracks_resolved(&pl_id).expect("resolved");
+        let _ = playlists.links(&pl_id).expect("links");
+
+        // Smart playlist reads.
+        let smart = SmartPlaylistRepo::new(db.clone());
+        let _ = smart.list().expect("smart list");
+        let _ = smart.get(&pl_id).expect("smart get");
+        let sp = domain::smart::SmartPlaylist {
+            id: pl_id,
+            name: "Smart".to_string(),
+            match_all: true,
+            rules: Vec::new(),
+            limit_count: None,
+            sort_by: None,
+            sort_desc: false,
+            created_at: 0,
+            updated_at: 0,
+            rules_unreadable: false,
+        };
+        let _ = smart.evaluate(&sp).expect("smart evaluate");
+
+        // History / queue reads.
+        let history = HistoryRepo::new(db.clone());
+        let _ = history.list_recently_played(5).expect("recently played");
+        let _ = history.list_most_played(5).expect("most played");
+        let _ = history.list_scrobbles(5).expect("scrobbles");
+        assert_eq!(history.count_scrobbles().expect("scrobble count"), 0);
+        let queue = QueueRepo::new(db.clone());
+        let _ = queue.load_queue().expect("load queue");
+
+        // Library node reads.
+        let _ = ScanRootsRepo::new(db.clone()).list().expect("scan roots");
+        let albums = AlbumRepo::new(db.clone());
+        let _ = albums.list().expect("albums");
+        let _ = albums.search("Reader", 5).expect("album search");
+        let _ = albums
+            .get_tracks_by_album("Reader Album", "Reader Artist")
+            .expect("tracks by album");
+        let notes = AlbumNotesRepo::new(db.clone());
+        let _ = notes.list().expect("notes");
+        let _ = notes.ids_with_notes().expect("ids with notes");
+        let artists = ArtistRepo::new(db.clone());
+        let _ = artists.list().expect("artists");
+        let _ = artists.search("Reader", 5).expect("artist search");
+        let _ = artists
+            .get_tracks_by_artist("Reader Artist")
+            .expect("tracks by artist");
+        let genres = GenreRepo::new(db.clone());
+        let _ = genres.list().expect("genres");
+        let _ = genres
+            .get_tracks_by_genre("Synthwave")
+            .expect("tracks by genre");
+
+        // Recommendation reads.
+        let rec = RecommendationRepo::new(db.clone());
+        let _ = rec.track_count().expect("track count");
+        let _ = rec.feature_count(1).expect("feature count");
+        let _ = rec.list_catalog_tracks(1).expect("catalog");
+        let _ = rec.list_tracks_missing_features(1).expect("missing");
+        let _ = rec.list_feedback(5).expect("feedback");
+        assert_eq!(rec.feedback_count().expect("feedback count"), 0);
+
+        // Settings, EQ presets, zones, media, DSP profile reads.
+        let settings = SettingsRepo::new(db.clone());
+        let _ = settings.load().expect("settings load");
+        let _ = settings.get_value("nope").expect("settings get");
+        let eq = EqPresetsRepo::new(db.clone());
+        let _ = eq.list().expect("eq list");
+        let _ = eq.get("nope").expect("eq get");
+        let _ = eq.default_preset().expect("eq default");
+        let _ = eq.find_for_output("nope").expect("eq for output");
+        let zone = ZoneRepo::new(db.clone());
+        let _ = zone.list_zones().expect("zones");
+        let _ = zone.list_rules().expect("rules");
+        let _ = WaveformRepo::new(db.clone())
+            .get(&track.id)
+            .expect("waveform get");
+        assert_eq!(
+            WaveformRepo::new(db.clone())
+                .count()
+                .expect("waveform count"),
+            0
+        );
+        let _ = BiographyRepo::new(db.clone())
+            .get("artist", "Reader Artist")
+            .expect("biography get");
+        let _ = TrackDspRepo::new(db.clone())
+            .get(&track.id)
+            .expect("dsp get");
+        let _ = TrackDspRepo::new(db.clone()).list().expect("dsp list");
+
+        drop(db);
+        let _ = std::fs::remove_file(&temp_path);
+        let _ = std::fs::remove_file(format!("{}-wal", temp_path.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", temp_path.display()));
+    }
 }
