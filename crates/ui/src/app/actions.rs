@@ -290,17 +290,27 @@ impl ShadowPlayerApp {
                             preset.curve.apply(&mut self.dsp_state.eq_panel);
                             self.dsp_state.push_imported_eq(&self.session);
                         }
-                        Err(e) => log::warn!(
-                            "EQ preset {} bound to {} could not be decoded: {e}",
-                            record.name,
-                            track.title
-                        ),
+                        Err(e) => {
+                            log::warn!(
+                                "EQ preset {} bound to {} could not be decoded: {e}",
+                                record.name,
+                                track.title
+                            );
+                            self.toasts.warning(format!(
+                                "Could not apply the EQ preset bound to {}: {e}",
+                                track.title
+                            ));
+                        }
                     }
                 }
                 return;
             }
             Err(e) => {
                 log::warn!("Could not read the DSP profile for {}: {e}", track.title);
+                self.toasts.warning(format!(
+                    "Could not read the DSP profile for {}: {e}",
+                    track.title
+                ));
                 return;
             }
         };
@@ -337,6 +347,10 @@ impl ShadowPlayerApp {
                 "The DSP profile for {} does not fit the current chain; leaving the global chain",
                 track.title
             );
+            self.toasts.warning(format!(
+                "The DSP profile for {} does not fit the current chain; playing with the global chain",
+                track.title
+            ));
             self.restore_global_chain();
             return;
         };

@@ -156,8 +156,16 @@ impl ShadowPlayerApp {
                         log::warn!("Could not add a queue track to the saved playlist");
                     }
                 }
-                self.toasts
-                    .success(format!("Saved {added} tracks as “{name}”"));
+                if added == ids.len() {
+                    self.toasts
+                        .success(format!("Saved {added} tracks as “{name}”"));
+                } else {
+                    self.toasts.warning(format!(
+                        "Saved {added} of {} tracks as “{name}” ({} failed)",
+                        ids.len(),
+                        ids.len() - added
+                    ));
+                }
                 self.reload_library();
             }
             Err(e) => {
