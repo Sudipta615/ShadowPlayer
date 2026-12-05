@@ -65,7 +65,7 @@ impl DecoderWindowSource {
         })
     }
 
-    fn open_cue(virtual_path: &Path, cue: domain::cue::CueVirtualPath<'_>) -> Result<Self> {
+    fn open_cue(virtual_path: &Path, cue: domain::cue::CueVirtualPath) -> Result<Self> {
         let audio_path = cue.audio_path();
         let sheet_path = cue.sheet_path().ok_or_else(|| {
             MediaError::InvalidInput(format!(
