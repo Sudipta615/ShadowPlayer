@@ -149,26 +149,85 @@ fn purge_legacy_demo_data(db: &Database, data_dir: &std::path::Path) {
 
 /// Remove synthetic rows written by the screenshot/evaluation fixtures.
 ///
-/// These rows describe `/eval/track_*.flac` files that never existed. They
-/// were written straight through `TrackRepo` by older eval builds, so a
-/// screenshot run against the real profile left unplayable songs in the
-/// library. The purge runs on every launch and is idempotent: it touches only
-/// rows under the reserved `/eval` prefix, keeps real imports untouched, and
-/// removes the queue entries and scrobbles that point at those rows before the
-/// tracks (and their cascades) disappear.
+/// These rows describe `/eval/track_*.flac` and `/eval/scrobble_*.flac`
+/// files that never existed. They were written straight through
+/// `TrackRepo` by older eval builds, so a screenshot run against the
+/// real profile left unplayable songs in the library. The purge runs
+/// once (recorded like the demo purge): running it on every launch
+/// would keep deleting rows under `/eval` — including a real library a
+/// user mounted there. The prefixes stay narrowed to the exact fixture
+/// shapes the eval hooks write, never the whole `/eval` tree.
 fn purge_eval_fixture_data(db: &Database) {
-    let prefix = std::path::Path::new("/eval");
+    const KEY: &str = "eval_fixture_data_purged_v1";
 
-    if let Err(e) = QueueRepo::new(db.clone()).purge_path_prefix(prefix) {
-        log::warn!("Could not purge evaluation queue entries: {e}");
+    let settings = SettingsRepo::new(db.clone());
+    if matches!(settings.get_value(KEY), Ok(Some(_))) {
+        return;
     }
-    if let Err(e) = ScrobbleRepo::new(db.clone()).purge_track_path_prefix(prefix) {
-        log::warn!("Could not purge evaluation scrobbles: {e}");
+
+    // Select by fixture file shape, not by raw path prefix: the LIKE
+    // prefix helper appends a separator (directory semantics), which
+    // cannot express "track_*" file names, and a blanket /eval purge
+    // would also take a real library mounted there.
+    let tracks = TrackRepo::new(db.clone());
+    let fixture_ids: Vec<domain::ids::TrackId> =
+        match tracks.list_paths_under_prefix(std::path::Path::new("/eval")) {
+            Ok(pairs) => pairs
+                .into_iter()
+                .filter(|(_, p)| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("track_") || n.starts_with("scrobble_"))
+                })
+                .map(|(id, _)| id)
+                .collect(),
+            Err(e) => {
+                log::warn!("Could not list evaluation fixture tracks: {e}");
+                Vec::new()
+            }
+        };
+
+    if !fixture_ids.is_empty() {
+        // Queue entries first (mirroring the old order), then scrobbles,
+        // then the tracks themselves.
+        let queue = QueueRepo::new(db.clone());
+        match queue.load_queue() {
+            Ok(loaded) => {
+                let keep: Vec<domain::ids::TrackId> = loaded
+                    .iter()
+                    .map(|t| t.id)
+                    .filter(|id| !fixture_ids.contains(id))
+                    .collect();
+                if keep.len() != loaded.len() {
+                    if let Err(e) = queue.save_queue(&keep) {
+                        log::warn!("Could not purge evaluation queue entries: {e}");
+                    }
+                }
+            }
+            Err(e) => log::warn!("Could not read the queue to purge fixtures: {e}"),
+        }
+
+        let scrobbles = ScrobbleRepo::new(db.clone());
+        for id in &fixture_ids {
+            if let Err(e) = scrobbles.delete_by_track_id(id) {
+                log::warn!("Could not purge evaluation scrobbles: {e}");
+            }
+        }
+
+        let mut removed = 0usize;
+        for id in &fixture_ids {
+            match tracks.delete(id) {
+                Ok(()) => removed += 1,
+                Err(e) => log::warn!("Could not purge evaluation fixture track: {e}"),
+            }
+        }
+        if removed > 0 {
+            info!("Removed {removed} evaluation fixture track(s)");
+        }
     }
-    match TrackRepo::new(db.clone()).delete_by_path_prefix(prefix) {
-        Ok(n) if n > 0 => info!("Removed {n} evaluation fixture track(s)"),
-        Err(e) => log::warn!("Could not purge evaluation fixture tracks: {e}"),
-        _ => {}
+
+    if let Err(e) = settings.set_value(KEY, "1") {
+        log::warn!("Could not record the evaluation fixture purge: {e}");
     }
 }
 
@@ -215,6 +274,24 @@ fn window_icon() -> Option<eframe::egui::IconData> {
 /// The log file's path inside the data directory.
 fn log_file_path(data_dir: &std::path::Path) -> PathBuf {
     data_dir.join("shadowplayer.log")
+}
+
+/// Rotate the log at startup when it has grown past the cap: the
+/// previous file becomes `shadowplayer.log.1` (replacing any older
+/// backup) and the new launch starts a fresh log. Without this a
+/// weeks-long headless run — append-only across launches — filled the
+/// data directory without bound.
+fn rotate_log_if_needed(log_path: &std::path::Path) {
+    const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
+    let Ok(meta) = std::fs::metadata(log_path) else {
+        return;
+    };
+    if meta.len() <= MAX_LOG_BYTES {
+        return;
+    }
+    let backup = sibling_with_suffix(log_path, ".1");
+    let _ = std::fs::remove_file(&backup);
+    let _ = std::fs::rename(log_path, &backup);
 }
 
 /// Command-line options that do not need a window.
@@ -475,6 +552,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging: stderr plus a file in the data directory.
     {
         std::fs::create_dir_all(&data_dir).ok();
+        rotate_log_if_needed(&log_file_path(&data_dir));
         let file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -660,6 +738,34 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An oversized log rotates to `.1` at startup; a small one is
+    /// left untouched for the append.
+    #[test]
+    fn oversized_logs_rotate_at_startup() {
+        let dir = std::env::temp_dir().join(format!("sp_log_rotate_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("shadowplayer.log");
+
+        std::fs::write(&log, b"small").unwrap();
+        rotate_log_if_needed(&log);
+        assert!(log.exists());
+        assert!(!sibling_with_suffix(&log, ".1").exists());
+
+        let big = std::fs::File::create(&log).unwrap();
+        big.set_len(5 * 1024 * 1024 + 1).unwrap();
+        drop(big);
+        rotate_log_if_needed(&log);
+        assert!(!log.exists(), "rotated away");
+        assert_eq!(
+            std::fs::metadata(sibling_with_suffix(&log, ".1"))
+                .unwrap()
+                .len(),
+            5 * 1024 * 1024 + 1
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A staged restore swaps in at startup, keeps the previous
     /// database beside it, and a staged invalid file is quarantined

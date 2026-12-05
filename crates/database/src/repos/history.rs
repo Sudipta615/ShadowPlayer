@@ -266,6 +266,16 @@ impl ScrobbleRepo {
         })
     }
 
+    /// Delete every scrobble recorded for one track.
+    pub fn delete_by_track_id(&self, track_id: &TrackId) -> Result<usize> {
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM scrobbles WHERE track_id = ?1;",
+                params![track_id.to_string()],
+            )
+        })
+    }
+
     /// The most recent scrobbles, newest first.
     pub fn list(&self, limit: usize) -> Result<Vec<Scrobble>> {
         self.db.with_read_conn(|conn| {
