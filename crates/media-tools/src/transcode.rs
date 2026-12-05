@@ -240,17 +240,23 @@ pub fn transcode(
         }
     }
 
-    let (samples, channels, source_rate, duration_secs) = decode_all(input)?;
-    if samples.is_empty() {
+    // Stream decode -> downmix -> resample -> encode in decoder chunks.
+    // The previous whole-buffer pipeline held the decoded track (plus a
+    // downmixed copy, plus a resampled copy) in memory: ~2.7 GB for a
+    // one-hour 192 kHz stereo export. Memory is now O(chunk + kernel),
+    // and validation that used to happen after the full decode (format
+    // support, channel layout) happens before a frame is decoded.
+    let mut decoder = Decoder::open(input).map_err(|error| MediaError::Decode {
+        path: input.to_path_buf(),
+        message: error.to_string(),
+    })?;
+    let info = decoder.info();
+    let (channels, source_rate, duration_secs) =
+        (info.channels, info.sample_rate, info.duration_secs);
+    if channels == 0 || source_rate == 0 {
         return Err(MediaError::Decode {
             path: input.to_path_buf(),
-            message: "the decoder produced no audio".to_string(),
-        });
-    }
-    if channels == 0 {
-        return Err(MediaError::Decode {
-            path: input.to_path_buf(),
-            message: "the decoder reported zero channels".to_string(),
+            message: "the file has no usable audio format".to_string(),
         });
     }
     let target_rate = options
@@ -258,33 +264,90 @@ pub fn transcode(
         .filter(|&r| r > 0)
         .unwrap_or_else(|| options.format.sample_rate(source_rate));
     let resampled = target_rate != source_rate;
-    let (samples, channels) = match options.channels {
-        Some(1) if channels != 1 => (downmix_to_mono(&samples, channels), 1),
-        Some(2) if channels != 2 => (downmix_to_stereo(&samples, channels), 2),
-        _ => (samples, channels),
+    // Refuse an invalid format/depth before touching the decoder output.
+    let _ = options.format.libsndfile_format()?;
+    let out_channels = match options.channels {
+        Some(1) => 1,
+        Some(2) => 2,
+        _ => channels,
     };
     if (options.format == OutputFormat::Opus
         || options.format == OutputFormat::Vorbis
         || options.format == OutputFormat::Mp3)
-        && channels > 2
+        && out_channels > 2
     {
         return Err(MediaError::Unsupported(format!(
             "{} export supports mono and stereo sources; choose FLAC or WAV for multichannel layouts",
             options.format.label()
         )));
     }
-    let samples = if resampled {
-        resample_interleaved(&samples, channels, source_rate, target_rate)
-    } else {
-        samples
-    };
 
     let temp = temporary_sibling(output);
-    let encoded = encode_sndfile(&temp, &samples, channels, target_rate, options.format);
-    if let Err(error) = encoded {
-        let _ = std::fs::remove_file(&temp);
-        return Err(error);
-    }
+    let streamed = (|| -> Result<u64, MediaError> {
+        let mut writer = SndFileWriter::open(&temp, out_channels, target_rate, options.format)?;
+        let mut resampler =
+            resampled.then(|| StreamResampler::new(out_channels, source_rate, target_rate));
+        let mut frames_written: u64 = 0;
+        let mut any_audio = false;
+        loop {
+            match decoder.decode_next(16_384) {
+                Ok(chunk) => {
+                    if chunk.raw_dsd.is_some() {
+                        return Err(MediaError::Unsupported(
+                            "raw DSD transport cannot be exported; decode it to PCM first"
+                                .to_string(),
+                        ));
+                    }
+                    if chunk.samples.is_empty() {
+                        continue;
+                    }
+                    any_audio = true;
+                    // Downmix first, then resample — the same order (and
+                    // therefore the same samples) as the old pipeline.
+                    let converted: std::borrow::Cow<'_, [f32]> = match options.channels {
+                        Some(1) if channels != 1 => {
+                            std::borrow::Cow::Owned(downmix_to_mono(&chunk.samples, channels))
+                        }
+                        Some(2) if channels != 2 => {
+                            std::borrow::Cow::Owned(downmix_to_stereo(&chunk.samples, channels))
+                        }
+                        _ => std::borrow::Cow::Borrowed(&chunk.samples),
+                    };
+                    let out_chunk: std::borrow::Cow<'_, [f32]> = match resampler.as_mut() {
+                        Some(r) => std::borrow::Cow::Owned(r.push(&converted)),
+                        None => converted,
+                    };
+                    frames_written += writer.write_frames(&out_chunk)?;
+                }
+                Err(audio_session::engine::decode::DecodeError::EndOfStream) => break,
+                Err(error) => {
+                    return Err(MediaError::Decode {
+                        path: input.to_path_buf(),
+                        message: error.to_string(),
+                    })
+                }
+            }
+        }
+        if !any_audio {
+            return Err(MediaError::Decode {
+                path: input.to_path_buf(),
+                message: "the decoder produced no audio".to_string(),
+            });
+        }
+        if let Some(r) = resampler.as_mut() {
+            let tail = r.finish();
+            frames_written += writer.write_frames(&tail)?;
+        }
+        writer.finish()?;
+        Ok(frames_written)
+    })();
+    let frames = match streamed {
+        Ok(frames) => frames,
+        Err(error) => {
+            let _ = std::fs::remove_file(&temp);
+            return Err(error);
+        }
+    };
     if !temp.is_file() {
         return Err(MediaError::Encode {
             path: output.to_path_buf(),
@@ -305,14 +368,13 @@ pub fn transcode(
         }
     }
 
-    let frames = (samples.len() / channels) as u64;
     Ok(TranscodeReport {
         input: input.to_path_buf(),
         output: output.to_path_buf(),
         format: options.format.label().to_string(),
         source_sample_rate: source_rate,
         output_sample_rate: target_rate,
-        channels,
+        channels: out_channels,
         frames,
         duration_secs: duration_secs as f64,
         resampled,
@@ -372,51 +434,6 @@ fn downmix_to_mono(samples: &[f32], channels: usize) -> Vec<f32> {
         out.push(sum * scale);
     }
     out
-}
-
-/// Decode every PCM frame into one interleaved buffer.
-///
-/// Export is a control-path operation. Keeping the samples together makes the
-/// resampler's window and the encoder's frame accounting exact, at the cost of
-/// holding the track in memory; this is the same trade-off offline rendering
-/// tools make, and it is never on the playback thread.
-fn decode_all(input: &Path) -> Result<(Vec<f32>, usize, u32, f32), MediaError> {
-    let mut decoder = Decoder::open(input).map_err(|error| MediaError::Decode {
-        path: input.to_path_buf(),
-        message: error.to_string(),
-    })?;
-    let info = decoder.info();
-    let channels = info.channels;
-    let sample_rate = info.sample_rate;
-    let duration_secs = info.duration_secs;
-    if channels == 0 || sample_rate == 0 {
-        return Err(MediaError::Decode {
-            path: input.to_path_buf(),
-            message: "the file has no usable audio format".to_string(),
-        });
-    }
-
-    let mut samples = Vec::new();
-    loop {
-        match decoder.decode_next(16_384) {
-            Ok(chunk) => {
-                if chunk.raw_dsd.is_some() {
-                    return Err(MediaError::Unsupported(
-                        "raw DSD transport cannot be exported; decode it to PCM first".to_string(),
-                    ));
-                }
-                samples.extend_from_slice(&chunk.samples);
-            }
-            Err(audio_session::engine::decode::DecodeError::EndOfStream) => break,
-            Err(error) => {
-                return Err(MediaError::Decode {
-                    path: input.to_path_buf(),
-                    message: error.to_string(),
-                })
-            }
-        }
-    }
-    Ok((samples, channels, sample_rate, duration_secs))
 }
 
 fn copy_editorial_tags(input: &Path, output: &Path) -> Result<bool, String> {
@@ -537,80 +554,117 @@ fn symbol_error(name: &str, error: libloading::Error) -> MediaError {
     }
 }
 
-fn encode_sndfile(
-    path: &Path,
-    samples: &[f32],
+/// Streaming libsndfile writer: open once, write frame chunks as the
+/// decoder produces them, close at the end. Replaces the old
+/// whole-buffer `encode_sndfile`, which forced the entire track into
+/// memory before a single byte was written.
+struct SndFileWriter {
+    api: SndFile,
+    handle: *mut c_void,
     channels: usize,
-    sample_rate: u32,
-    format: OutputFormat,
-) -> Result<(), MediaError> {
-    let api = SndFile::load()?;
-    let format_code = format.libsndfile_format()?;
-    let path_text = path.to_string_lossy().into_owned();
-    let c_path = CString::new(path_text.as_bytes()).map_err(|_| {
-        MediaError::InvalidInput("the output path contains an interior NUL byte".to_string())
-    })?;
-    let mut info = SfInfo {
-        frames: 0,
-        samplerate: sample_rate as i32,
-        channels: channels as i32,
-        format: format_code,
-        sections: 0,
-        seekable: 0,
-    };
-    let supported = unsafe { (api.format_check)(&mut info) };
-    if supported == 0 {
-        return Err(MediaError::Encode {
+    path: PathBuf,
+}
+
+impl SndFileWriter {
+    fn open(
+        path: &Path,
+        channels: usize,
+        sample_rate: u32,
+        format: OutputFormat,
+    ) -> Result<Self, MediaError> {
+        let api = SndFile::load()?;
+        let format_code = format.libsndfile_format()?;
+        let path_text = path.to_string_lossy().into_owned();
+        let c_path = CString::new(path_text.as_bytes()).map_err(|_| {
+            MediaError::InvalidInput("the output path contains an interior NUL byte".to_string())
+        })?;
+        let mut info = SfInfo {
+            frames: 0,
+            samplerate: sample_rate as i32,
+            channels: channels as i32,
+            format: format_code,
+            sections: 0,
+            seekable: 0,
+        };
+        let supported = unsafe { (api.format_check)(&mut info) };
+        if supported == 0 {
+            return Err(MediaError::Encode {
+                path: path.to_path_buf(),
+                message: format!(
+                    "the installed libsndfile cannot write {} at {} Hz with {} channel(s)",
+                    format.label(),
+                    sample_rate,
+                    channels
+                ),
+            });
+        }
+        let handle = unsafe { (api.open)(c_path.as_ptr(), SFM_WRITE, &mut info) };
+        if handle.is_null() {
+            return Err(MediaError::Encode {
+                path: path.to_path_buf(),
+                message: api.error_message(handle),
+            });
+        }
+        Ok(Self {
+            api,
+            handle,
+            channels,
             path: path.to_path_buf(),
-            message: format!(
-                "the installed libsndfile cannot write {} at {} Hz with {} channel(s)",
-                format.label(),
-                sample_rate,
-                channels
-            ),
-        });
-    }
-    let handle = unsafe { (api.open)(c_path.as_ptr(), SFM_WRITE, &mut info) };
-    if handle.is_null() {
-        return Err(MediaError::Encode {
-            path: path.to_path_buf(),
-            message: api.error_message(handle),
-        });
+        })
     }
 
-    let mut written = 0usize;
-    let mut error = None;
-    while written < samples.len() {
-        let frames = ((samples.len() - written) / channels).min(16_384);
-        if frames == 0 {
-            break;
+    /// Write interleaved frames; returns frames accepted.
+    fn write_frames(&mut self, samples: &[f32]) -> Result<u64, MediaError> {
+        let mut written = 0usize;
+        let mut frames_out = 0u64;
+        while written < samples.len() {
+            let frames = ((samples.len() - written) / self.channels).min(16_384);
+            if frames == 0 {
+                break;
+            }
+            let wrote = unsafe {
+                (self.api.writef_float)(self.handle, samples[written..].as_ptr(), frames as i64)
+            };
+            if wrote < 0 {
+                return Err(MediaError::Encode {
+                    path: self.path.clone(),
+                    message: self.api.error_message(self.handle),
+                });
+            }
+            if wrote == 0 {
+                return Err(MediaError::Encode {
+                    path: self.path.clone(),
+                    message: "the encoder accepted no samples".to_string(),
+                });
+            }
+            written += wrote as usize * self.channels;
+            frames_out += wrote as u64;
         }
-        let wrote =
-            unsafe { (api.writef_float)(handle, samples[written..].as_ptr(), frames as i64) };
-        if wrote < 0 {
-            error = Some(api.error_message(handle));
-            break;
+        Ok(frames_out)
+    }
+
+    fn finish(mut self) -> Result<(), MediaError> {
+        let close_result = unsafe { (self.api.close)(self.handle) };
+        self.handle = std::ptr::null_mut();
+        if close_result != 0 {
+            return Err(MediaError::Encode {
+                path: self.path.clone(),
+                message: format!("libsndfile could not finalize the file (code {close_result})"),
+            });
         }
-        if wrote == 0 {
-            error = Some("the encoder accepted no samples".to_string());
-            break;
+        Ok(())
+    }
+}
+
+impl Drop for SndFileWriter {
+    fn drop(&mut self) {
+        if !self.handle.is_null() {
+            unsafe {
+                (self.api.close)(self.handle);
+            }
+            self.handle = std::ptr::null_mut();
         }
-        written += wrote as usize * channels;
     }
-    let close_result = unsafe { (api.close)(handle) };
-    if let Some(message) = error {
-        return Err(MediaError::Encode {
-            path: path.to_path_buf(),
-            message,
-        });
-    }
-    if close_result != 0 {
-        return Err(MediaError::Encode {
-            path: path.to_path_buf(),
-            message: format!("libsndfile could not finalize the file (code {close_result})"),
-        });
-    }
-    Ok(())
 }
 
 /// A unique temporary file beside `output`, so the final rename is atomic on
@@ -634,6 +688,154 @@ fn temporary_sibling(output: &Path) -> PathBuf {
 /// evaluated ahead of time and windowed with Blackman-Harris.
 const RESAMPLE_HALF_TAPS: isize = 24;
 
+/// Kernel weights for one output frame at fractional source `position`,
+/// written into the reused `weights` scratch (normalised to sum to one).
+/// Shared by the batch and streaming resamplers so both produce
+/// bit-identical output.
+fn compute_weights(position: f64, cutoff: f64, weights: &mut Vec<f64>) {
+    let centre = position.floor() as isize;
+    let first = centre - RESAMPLE_HALF_TAPS + 1;
+    let last = centre + RESAMPLE_HALF_TAPS;
+    weights.clear();
+    let mut sum = 0.0f64;
+    for tap in first..=last {
+        let distance = position - tap as f64;
+        if distance.abs() > RESAMPLE_HALF_TAPS as f64 {
+            weights.push(0.0);
+            continue;
+        }
+        let sinc = if distance.abs() < 1e-12 {
+            1.0
+        } else {
+            let x = std::f64::consts::PI * distance * cutoff;
+            x.sin() / x
+        };
+        // Blackman-Harris over the kernel support.
+        let normalised = (distance / RESAMPLE_HALF_TAPS as f64 + 1.0) * 0.5;
+        let window = 0.35875 - 0.48829 * (std::f64::consts::TAU * normalised).cos()
+            + 0.14128 * (2.0 * std::f64::consts::TAU * normalised).cos()
+            - 0.01168 * (3.0 * std::f64::consts::TAU * normalised).cos();
+        let weight = sinc * cutoff * window;
+        weights.push(weight);
+        sum += weight;
+    }
+    if sum.abs() > 1e-12 {
+        for weight in weights.iter_mut() {
+            *weight /= sum;
+        }
+    }
+}
+
+/// Streaming windowed-sinc resampler with the same kernel as
+/// [`resample_interleaved`], fed chunk by chunk.
+///
+/// An output frame needs source taps up to `centre + RESAMPLE_HALF_TAPS`,
+/// so `push` emits every frame whose window has fully arrived and keeps
+/// the rest buffered (bounded by one decoder chunk plus the kernel);
+/// `finish` emits the tail with the batch version's edge clamping.
+/// Memory stays O(chunk), not O(track): a one-hour 192 kHz export no
+/// longer materialises ~2.7 GB of samples (nor a second copy resampled).
+struct StreamResampler {
+    channels: usize,
+    ratio: f64,
+    cutoff: f64,
+    /// Interleaved source samples starting at absolute frame `start_frame`.
+    pending: Vec<f32>,
+    start_frame: u64,
+    next_out: u64,
+    total_frames: u64,
+    weights: Vec<f64>,
+}
+
+impl StreamResampler {
+    fn new(channels: usize, source_rate: u32, target_rate: u32) -> Self {
+        let ratio = target_rate as f64 / source_rate as f64;
+        Self {
+            channels,
+            ratio,
+            cutoff: ratio.min(1.0) * 0.96,
+            pending: Vec::new(),
+            start_frame: 0,
+            next_out: 0,
+            total_frames: 0,
+            weights: Vec::with_capacity((2 * RESAMPLE_HALF_TAPS + 1) as usize),
+        }
+    }
+
+    /// Feed source frames; returns every output frame now computable.
+    fn push(&mut self, samples: &[f32]) -> Vec<f32> {
+        self.pending.extend_from_slice(samples);
+        self.total_frames += (samples.len() / self.channels) as u64;
+        let mut out = Vec::new();
+        self.emit_ready(&mut out, false);
+        self.trim_consumed();
+        out
+    }
+
+    /// Emit the remaining tail (edge-clamped like the batch version).
+    fn finish(&mut self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.emit_ready(&mut out, true);
+        out
+    }
+
+    fn emit_ready(&mut self, out: &mut Vec<f32>, finishing: bool) {
+        if self.total_frames == 0 {
+            return;
+        }
+        let target_total = if finishing {
+            (self.total_frames as f64 * self.ratio).round().max(1.0) as u64
+        } else {
+            u64::MAX
+        };
+        while self.next_out < target_total {
+            let position = self.next_out as f64 / self.ratio;
+            let centre = position.floor() as i64;
+            if !finishing && centre + RESAMPLE_HALF_TAPS as i64 >= self.total_frames as i64 {
+                break;
+            }
+            self.emit_frame(position, out);
+            self.next_out += 1;
+        }
+    }
+
+    fn emit_frame(&mut self, position: f64, out: &mut Vec<f32>) {
+        compute_weights(position, self.cutoff, &mut self.weights);
+        let centre = position.floor() as i64;
+        let first = centre - RESAMPLE_HALF_TAPS as i64 + 1;
+        let last_idx = self.total_frames as i64 - 1;
+        for channel in 0..self.channels {
+            let mut value = 0.0f64;
+            for (index, tap) in (first..=(centre + RESAMPLE_HALF_TAPS as i64)).enumerate() {
+                // Replicate the edge sample instead of dropping the tap
+                // (keeps DC exact at the ends, as the batch version did).
+                let tap = tap.clamp(0, last_idx);
+                let pending_idx =
+                    (tap as u64 - self.start_frame) as usize * self.channels + channel;
+                let sample = self.pending.get(pending_idx).copied().unwrap_or(0.0) as f64;
+                value += sample * self.weights[index];
+            }
+            out.push(value.clamp(-1.0, 1.0) as f32);
+        }
+    }
+
+    /// Drop source frames no future output frame can touch.
+    fn trim_consumed(&mut self) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let next_position = self.next_out as f64 / self.ratio;
+        let keep_from =
+            ((next_position.floor() as i64) - RESAMPLE_HALF_TAPS as i64 + 1).max(0) as u64;
+        if keep_from > self.start_frame {
+            let drop_frames = (keep_from - self.start_frame) as usize;
+            let drop_samples = (drop_frames * self.channels).min(self.pending.len());
+            self.pending.drain(..drop_samples);
+            self.start_frame = keep_from;
+        }
+    }
+}
+
 /// Resample interleaved audio with a windowed-sinc low-pass filter.
 ///
 /// This is not a linear interpolator dressed up as a resampler: every output
@@ -641,7 +843,8 @@ const RESAMPLE_HALF_TAPS: isize = 24;
 /// sinc kernel, scaled to the lower Nyquist frequency when downsampling. A
 /// Blackman-Harris window suppresses the truncation sidelobes. The function is
 /// deterministic and allocation-bounded, and is covered by tests for DC level,
-/// frequency preservation and frame count.
+/// frequency preservation and frame count. Implemented on
+/// [`StreamResampler`] so batch and streaming exports cannot drift apart.
 pub fn resample_interleaved(
     samples: &[f32],
     channels: usize,
@@ -651,64 +854,13 @@ pub fn resample_interleaved(
     if channels == 0 || source_rate == 0 || target_rate == 0 || source_rate == target_rate {
         return samples.to_vec();
     }
-    let source_frames = samples.len() / channels;
-    if source_frames == 0 {
+    if samples.len() / channels == 0 {
         return Vec::new();
     }
-    let ratio = target_rate as f64 / source_rate as f64;
-    let target_frames = (source_frames as f64 * ratio).round().max(1.0) as usize;
-    let cutoff = ratio.min(1.0) * 0.96;
-    let mut output = vec![0.0f32; target_frames * channels];
-
-    for out_frame in 0..target_frames {
-        let position = out_frame as f64 / ratio;
-        let centre = position.floor() as isize;
-        let first = centre - RESAMPLE_HALF_TAPS + 1;
-        let last = centre + RESAMPLE_HALF_TAPS;
-        let mut weights = Vec::with_capacity((last - first + 1) as usize);
-        let mut sum = 0.0f64;
-        for tap in first..=last {
-            let distance = position - tap as f64;
-            if distance.abs() > RESAMPLE_HALF_TAPS as f64 {
-                weights.push(0.0);
-                continue;
-            }
-            let sinc = if distance.abs() < 1e-12 {
-                1.0
-            } else {
-                let x = std::f64::consts::PI * distance * cutoff;
-                x.sin() / x
-            };
-            // Blackman-Harris over the kernel support.
-            let normalised = (distance / RESAMPLE_HALF_TAPS as f64 + 1.0) * 0.5;
-            let window = 0.35875 - 0.48829 * (std::f64::consts::TAU * normalised).cos()
-                + 0.14128 * (2.0 * std::f64::consts::TAU * normalised).cos()
-                - 0.01168 * (3.0 * std::f64::consts::TAU * normalised).cos();
-            let weight = sinc * cutoff * window;
-            weights.push(weight);
-            sum += weight;
-        }
-        if sum.abs() > 1e-12 {
-            for weight in &mut weights {
-                *weight /= sum;
-            }
-        }
-
-        for channel in 0..channels {
-            let mut value = 0.0f64;
-            for (index, tap) in (first..=last).enumerate() {
-                // Replicate the edge sample instead of dropping the tap. The
-                // weights are normalised to sum to one, so dropping edge taps
-                // would make a constant signal fade in and out at the ends of
-                // the file; clamping keeps DC exact.
-                let tap = tap.clamp(0, source_frames as isize - 1);
-                let sample = samples[tap as usize * channels + channel] as f64;
-                value += sample * weights[index];
-            }
-            output[out_frame * channels + channel] = value.clamp(-1.0, 1.0) as f32;
-        }
-    }
-    output
+    let mut resampler = StreamResampler::new(channels, source_rate, target_rate);
+    let mut out = resampler.push(samples);
+    out.extend(resampler.finish());
+    out
 }
 
 #[cfg(test)]
@@ -777,6 +929,43 @@ mod tests {
             OutputFormat::Flac { bit_depth: 24 }.sample_rate(96_000),
             96_000
         );
+    }
+
+    /// The streaming resampler must produce exactly the batch result
+    /// regardless of how the decoder chunks happen to fall — irregular
+    /// chunk sizes, upsampling and downsampling, edges included.
+    #[test]
+    fn streaming_resample_matches_batch_resample() {
+        for (source_rate, target_rate) in [(44_100, 48_000), (96_000, 88_200), (48_000, 44_100)] {
+            let samples = sine(440.0, source_rate, (source_rate / 3) as usize, 2);
+            let batch = resample_interleaved(&samples, 2, source_rate, target_rate);
+
+            let mut streamer = StreamResampler::new(2, source_rate, target_rate);
+            let mut streamed: Vec<f32> = Vec::new();
+            let mut fed = 0usize;
+            // Irregular frame chunks, including single frames.
+            let chunk_frames = [1usize, 7, 1024, 333, 8192, 3];
+            let mut ci = 0;
+            while fed < samples.len() / 2 {
+                let frames = chunk_frames[ci % chunk_frames.len()].min(samples.len() / 2 - fed);
+                ci += 1;
+                streamed.extend(streamer.push(&samples[fed * 2..(fed + frames) * 2]));
+                fed += frames;
+            }
+            streamed.extend(streamer.finish());
+
+            assert_eq!(
+                streamed.len(),
+                batch.len(),
+                "{source_rate}->{target_rate} frame count"
+            );
+            for (i, (a, b)) in streamed.iter().zip(batch.iter()).enumerate() {
+                assert!(
+                    (a - b).abs() < 1e-9,
+                    "{source_rate}->{target_rate} sample {i}: streamed {a} vs batch {b}"
+                );
+            }
+        }
     }
 
     #[test]
