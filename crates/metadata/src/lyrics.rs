@@ -81,6 +81,71 @@ pub fn has_lyrics(path: &Path) -> bool {
     extract_lyrics(path).is_some() || sidecar_lyrics_exists(path)
 }
 
+/// Per-directory index of lyric-sidecar stems, built with one `read_dir`.
+///
+/// The scanner asks "has a sidecar?" for every track it extracts, and the
+/// direct check walks the whole album folder each time — O(tracks²) per
+/// folder on the scan hot path. Building this once per directory (the
+/// scanner keeps one per folder for the duration of a scan) reduces that
+/// to one listing per folder plus a hash lookup per track.
+#[derive(Debug, Default)]
+pub struct SidecarLyricsIndex {
+    dir: std::path::PathBuf,
+    /// Lower-cased (ASCII) stems of `.lrc`/`.txt` files in `dir`.
+    stems: std::collections::HashSet<String>,
+}
+
+impl SidecarLyricsIndex {
+    /// List `dir` once and remember which lyric sidecars live there.
+    pub fn for_dir(dir: &Path) -> Self {
+        let mut stems = std::collections::HashSet::new();
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let is_file = entry.file_type().map(|t| t.is_file()).unwrap_or(false);
+                if !is_file {
+                    continue;
+                }
+                let path = entry.path();
+                let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+                    continue;
+                };
+                if !ext.eq_ignore_ascii_case("lrc") && !ext.eq_ignore_ascii_case("txt") {
+                    continue;
+                }
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    stems.insert(stem.to_ascii_lowercase());
+                }
+            }
+        }
+        Self {
+            dir: dir.to_path_buf(),
+            stems,
+        }
+    }
+
+    /// Whether a sidecar for this song is in the indexed directory.
+    /// A song from any other directory is not answered from this index —
+    /// the caller falls back to the direct check for it.
+    pub fn contains(&self, song_path: &Path) -> bool {
+        if song_path.parent() != Some(self.dir.as_path()) {
+            return false;
+        }
+        match song_path.file_stem().and_then(|s| s.to_str()) {
+            Some(stem) => self.stems.contains(&stem.to_ascii_lowercase()),
+            None => false,
+        }
+    }
+}
+
+/// [`sidecar_lyrics_exists`] answered from a prebuilt per-directory index
+/// when the song lives in that directory; the direct walk otherwise.
+pub fn sidecar_lyrics_exists_indexed(song_path: &Path, index: Option<&SidecarLyricsIndex>) -> bool {
+    match index {
+        Some(index) if song_path.parent() == Some(index.dir.as_path()) => index.contains(song_path),
+        _ => sidecar_lyrics_exists(song_path),
+    }
+}
+
 /// Whether a `.lrc` or `.txt` lyric file with this song's stem exists beside it.
 ///
 /// Case-insensitive, matching `lyrics::find_sidecar_lyrics`: `Song.FLAC` may
@@ -350,6 +415,34 @@ mod tests {
         let lyrics = extract_lyrics(&path).expect("SYLT lyrics should be found");
         assert!(lyrics.contains("[00:04.00]First line"), "got {lyrics}");
         assert!(lyrics.contains("[00:09.50]Second line"), "got {lyrics}");
+    }
+
+    /// The per-directory sidecar index the scanner builds once per folder:
+    /// case-insensitive stems, and no answers for songs in other folders.
+    #[test]
+    fn sidecar_index_matches_case_insensitively_and_stays_in_its_dir() {
+        let dir = std::env::temp_dir().join(format!("sp_sidecar_idx_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Song One.LRC"), b"[00:01.00]hi").unwrap();
+        std::fs::write(dir.join("notes.txt"), b"liner notes").unwrap();
+
+        let index = SidecarLyricsIndex::for_dir(&dir);
+        assert!(index.contains(&dir.join("song one.flac")));
+        assert!(index.contains(&dir.join("SONG ONE.mp3")));
+        assert!(index.contains(&dir.join("notes.flac")));
+        assert!(!index.contains(&dir.join("other.flac")));
+        // A song elsewhere is not answered from this index.
+        assert!(!index.contains(Path::new("/elsewhere/song one.flac")));
+        assert!(sidecar_lyrics_exists_indexed(
+            &dir.join("song one.flac"),
+            Some(&index)
+        ));
+        assert!(!sidecar_lyrics_exists_indexed(
+            &dir.join("other.flac"),
+            Some(&index)
+        ));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The same frame type also carries chords and trivia; those are not words.

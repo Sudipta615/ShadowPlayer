@@ -1,5 +1,7 @@
 use domain::ids::TrackId;
 use image::ImageReader;
+use std::collections::HashMap;
+use std::sync::Mutex;
 
 /// Longest edge of a cached thumbnail, in pixels.
 ///
@@ -15,8 +17,13 @@ use std::path::{Path, PathBuf};
 /// The byte cap stops a download from exhausting memory before decoding even
 /// starts; the dimension and allocation limits stop a decompression bomb
 /// (a tiny file that claims an enormous pixel grid).
+/// Largest image file the library will read into memory. The cap is
+/// enforced on the *file size* before reading (see [`read_bounded_image`]),
+/// not only on the bytes afterwards, so an oversized `cover.jpg` sitting
+/// in a scanned folder cannot exhaust memory before any check runs.
+pub const MAX_IMAGE_BYTES: usize = 32 * 1024 * 1024;
+
 fn decode_bounded(image_bytes: &[u8]) -> Option<image::DynamicImage> {
-    const MAX_IMAGE_BYTES: usize = 32 * 1024 * 1024;
     if image_bytes.is_empty() || image_bytes.len() > MAX_IMAGE_BYTES {
         return None;
     }
@@ -43,15 +50,57 @@ pub fn validate_image_bytes(image_bytes: &[u8]) -> Option<image::ImageFormat> {
     image::guess_format(image_bytes).ok()
 }
 
+/// Read an image file under [`MAX_IMAGE_BYTES`], checking the size from
+/// metadata before any bytes are read. Returns `None` for a missing,
+/// oversized, or unreadable file.
+pub fn read_bounded_image(path: &Path) -> Option<Vec<u8>> {
+    let len = fs::metadata(path).ok()?.len();
+    if len == 0 || len > MAX_IMAGE_BYTES as u64 {
+        log::warn!(
+            "Skipping artwork {}: {} bytes exceeds the {}-byte limit",
+            path.display(),
+            len,
+            MAX_IMAGE_BYTES
+        );
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    if bytes.len() > MAX_IMAGE_BYTES {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// FNV-1a over the image bytes, folded with the length. Identical covers
+/// (every track of a CUE-split album carries the same embedded picture)
+/// hash alike, which lets `save_thumbnail` copy the first thumbnail
+/// instead of decoding, resizing, and re-encoding it per track.
+fn content_hash(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for chunk in bytes.chunks(8192) {
+        for &b in chunk {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    hash ^ (bytes.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+}
+
 pub struct ArtworkManager {
     cache_dir: PathBuf,
+    /// Content hash → thumbnail file produced for those bytes this run,
+    /// so an identical cover under another track id is a file copy.
+    seen_thumbs: Mutex<HashMap<u64, PathBuf>>,
 }
 
 impl ArtworkManager {
     pub fn new(cache_dir: impl AsRef<Path>) -> Self {
         let cache_dir = cache_dir.as_ref().to_path_buf();
         let _ = fs::create_dir_all(&cache_dir);
-        Self { cache_dir }
+        Self {
+            cache_dir,
+            seen_thumbs: Mutex::new(HashMap::new()),
+        }
     }
 
     pub fn get_cached_thumbnail_path(&self, track_id: &TrackId) -> PathBuf {
@@ -72,12 +121,34 @@ impl ArtworkManager {
     /// storage and faster seek times on mechanical HDDs, while keeping visual
     /// quality identical for table and card views.
     pub fn save_thumbnail(&self, track_id: &TrackId, image_bytes: &[u8]) -> Option<PathBuf> {
+        let out_path = self.cache_dir.join(format!("{}.jpg", track_id));
+
+        // Identical bytes already thumbnailed this run (CUE albums carry
+        // the same cover on every track): reuse that thumbnail instead of
+        // decoding, resizing, and re-encoding it per track. Deliberately
+        // in-memory only — a file left from a previous run is not trusted,
+        // because a changed file re-scanned under the same id must get a
+        // fresh thumbnail, not the stale one.
+        let hash = content_hash(image_bytes);
+        if let Some(source) = self
+            .seen_thumbs
+            .lock()
+            .ok()
+            .and_then(|seen| seen.get(&hash).cloned())
+        {
+            if source == out_path {
+                return Some(out_path);
+            }
+            if fs::copy(&source, &out_path).is_ok() {
+                return Some(out_path);
+            }
+        }
+
         let img = decode_bounded(image_bytes)?;
 
         // `thumbnail` is a fast box filter; Lanczos3 would cost far more CPU
         // for no visible gain at this size.
         let thumb = img.thumbnail(THUMBNAIL_MAX_EDGE, THUMBNAIL_MAX_EDGE);
-        let out_path = self.cache_dir.join(format!("{}.jpg", track_id));
 
         if let Ok(mut file) = fs::File::create(&out_path) {
             let rgb = thumb.to_rgb8();
@@ -87,6 +158,9 @@ impl ArtworkManager {
                 let legacy_png = self.cache_dir.join(format!("{}.png", track_id));
                 if legacy_png.exists() {
                     let _ = fs::remove_file(legacy_png);
+                }
+                if let Ok(mut seen) = self.seen_thumbs.lock() {
+                    seen.insert(hash, out_path.clone());
                 }
                 return Some(out_path);
             }
@@ -216,6 +290,56 @@ mod tests {
         );
         assert_eq!(validate_image_bytes(b"this is not a picture"), None);
         assert_eq!(validate_image_bytes(&[]), None);
+    }
+
+    /// The size cap must bite on metadata, before the bytes are read: a
+    /// multi-gigabyte `cover.jpg` in a scanned folder is refused by its
+    /// stated length alone.
+    #[test]
+    fn oversized_image_files_are_refused_before_reading() {
+        let dir = temp_dir("oversized");
+        let huge = dir.join("cover.jpg");
+        let file = std::fs::File::create(&huge).unwrap();
+        file.set_len(MAX_IMAGE_BYTES as u64 + 1).unwrap();
+        drop(file);
+
+        assert!(read_bounded_image(&huge).is_none());
+        assert!(read_bounded_image(&dir.join("missing.jpg")).is_none());
+
+        let small = dir.join("cover.png");
+        let bytes = png_of(8, 8);
+        std::fs::write(&small, &bytes).unwrap();
+        assert_eq!(read_bounded_image(&small), Some(bytes));
+
+        let empty = dir.join("empty.jpg");
+        std::fs::write(&empty, b"").unwrap();
+        assert!(read_bounded_image(&empty).is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Identical cover bytes under two track ids (a CUE album) produce two
+    /// thumbnail files from one decode: the second save copies the first.
+    #[test]
+    fn identical_covers_are_thumbnailed_once_and_copied() {
+        let dir = temp_dir("dedupe");
+        let manager = ArtworkManager::new(&dir);
+        let first = TrackId::new();
+        let second = TrackId::new();
+        let cover = png_of(300, 300);
+
+        let p1 = manager.save_thumbnail(&first, &cover).expect("first save");
+        let p2 = manager
+            .save_thumbnail(&second, &cover)
+            .expect("second save");
+        assert_ne!(p1, p2);
+        assert_eq!(
+            std::fs::read(&p1).unwrap(),
+            std::fs::read(&p2).unwrap(),
+            "the copy carries the already-produced thumbnail"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

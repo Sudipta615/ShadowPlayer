@@ -7,8 +7,8 @@ use crossbeam::channel::Sender;
 use database::{Database, TrackRepo};
 use domain::events::LibraryScanEvent;
 use log::{info, warn};
-use metadata::extract_metadata;
-use std::collections::HashSet;
+use metadata::lyrics::SidecarLyricsIndex;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -76,6 +76,11 @@ impl LibraryScanner {
         // afterwards. Pruning is skipped if the walk hit errors, because a
         // permission problem must not look like a deletion.
         let mut seen: HashSet<PathBuf> = HashSet::new();
+        // One lyric-sidecar listing per directory for the whole scan, built
+        // lazily on the first track in each folder. Without it, every
+        // track without embedded lyrics re-walked its album folder —
+        // O(tracks²) directory scans on the extraction hot path.
+        let mut sidecar_indexes: HashMap<PathBuf, SidecarLyricsIndex> = HashMap::new();
         let mut walk_errors = 0usize;
         let mut skipped_count = 0usize;
 
@@ -218,7 +223,11 @@ impl LibraryScanner {
 
                 // Check if file is a CUE sheet to split
                 if ext.as_deref() == Some("cue") {
-                    match metadata::extract_cue_metadata(path) {
+                    let cue_dir = path.parent().unwrap_or(Path::new("."));
+                    let sidecars = sidecar_indexes
+                        .entry(cue_dir.to_path_buf())
+                        .or_insert_with(|| SidecarLyricsIndex::for_dir(cue_dir));
+                    match metadata::extract_cue_metadata_indexed(path, Some(sidecars)) {
                         Ok(cue_tracks) => {
                             for extracted in cue_tracks {
                                 let is_new = !existing_map.contains_key(&extracted.track.path);
@@ -233,7 +242,9 @@ impl LibraryScanner {
                                 } else if let Some(folder_art) =
                                     self.artwork_mgr.find_folder_artwork(path)
                                 {
-                                    if let Ok(bytes) = std::fs::read(&folder_art) {
+                                    if let Some(bytes) =
+                                        crate::artwork::read_bounded_image(&folder_art)
+                                    {
                                         self.artwork_mgr
                                             .save_thumbnail(&extracted.track.id, &bytes);
                                     }
@@ -256,7 +267,11 @@ impl LibraryScanner {
                 }
 
                 // File is new or changed - extract metadata
-                match extract_metadata(path) {
+                let song_dir = path.parent().unwrap_or(Path::new("."));
+                let sidecars = sidecar_indexes
+                    .entry(song_dir.to_path_buf())
+                    .or_insert_with(|| SidecarLyricsIndex::for_dir(song_dir));
+                match metadata::extract_metadata_indexed(path, Some(sidecars)) {
                     Ok(mut extracted) => {
                         let already_indexed = existing_map.contains_key(path);
 
@@ -306,7 +321,7 @@ impl LibraryScanner {
                             self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
                         } else if let Some(folder_art) = self.artwork_mgr.find_folder_artwork(path)
                         {
-                            if let Ok(bytes) = std::fs::read(&folder_art) {
+                            if let Some(bytes) = crate::artwork::read_bounded_image(&folder_art) {
                                 self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
                             }
                         }

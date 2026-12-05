@@ -18,6 +18,18 @@ pub struct ExtractedMetadata {
 }
 
 pub fn extract_metadata(path: &Path) -> Result<ExtractedMetadata, MetadataError> {
+    extract_metadata_indexed(path, None)
+}
+
+/// [`extract_metadata`] with a prebuilt lyric-sidecar index for the scan.
+///
+/// The library scanner extracts whole album folders; passing the folder's
+/// [`crate::lyrics::SidecarLyricsIndex`] turns each track's sidecar check
+/// from a full directory walk into a hash lookup.
+pub fn extract_metadata_indexed(
+    path: &Path,
+    sidecars: Option<&crate::lyrics::SidecarLyricsIndex>,
+) -> Result<ExtractedMetadata, MetadataError> {
     let file = File::open(path)?;
     let metadata = file.metadata()?;
     let file_size_bytes = metadata.len();
@@ -100,11 +112,11 @@ pub fn extract_metadata(path: &Path) -> Result<ExtractedMetadata, MetadataError>
     });
 
     // Check lyrics: if lofty already has them or if sidecar exists
+    let sidecar = crate::lyrics::sidecar_lyrics_exists_indexed(path, sidecars);
     let has_lyrics = if let Some(ref tagged) = lofty_file {
-        crate::lyrics::has_embedded_lyrics_in_tagged(tagged)
-            || crate::lyrics::sidecar_lyrics_exists(path)
+        crate::lyrics::has_embedded_lyrics_in_tagged(tagged) || sidecar
     } else {
-        crate::lyrics::sidecar_lyrics_exists(path)
+        sidecar
     };
 
     let bpm = if let Some(ref tagged) = lofty_file {
@@ -237,13 +249,22 @@ pub fn cue_referenced_audio(cue_path: &Path) -> Option<PathBuf> {
 
 /// Extract tracks from a standalone .cue sheet and resolve boundaries to audio files
 pub fn extract_cue_metadata(cue_path: &Path) -> Result<Vec<ExtractedMetadata>, MetadataError> {
+    extract_cue_metadata_indexed(cue_path, None)
+}
+
+/// [`extract_cue_metadata`] with a prebuilt lyric-sidecar index; see
+/// [`extract_metadata_indexed`].
+pub fn extract_cue_metadata_indexed(
+    cue_path: &Path,
+    sidecars: Option<&crate::lyrics::SidecarLyricsIndex>,
+) -> Result<Vec<ExtractedMetadata>, MetadataError> {
     let sheet = audio_session::engine::decode::cue::CueSheet::parse_file(cue_path)
         .map_err(|_| MetadataError::ExtractionFailed)?;
 
     let audio_path = cue_referenced_audio(cue_path).ok_or(MetadataError::ExtractionFailed)?;
 
     // Extract underlying audio file specs
-    let audio_meta = extract_metadata(&audio_path)?;
+    let audio_meta = extract_metadata_indexed(&audio_path, sidecars)?;
     let total_audio_duration = audio_meta.track.duration_secs;
 
     let mut results = Vec::new();
