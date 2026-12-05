@@ -14,7 +14,7 @@ impl SettingsRepo {
     }
 
     pub fn load(&self) -> Result<AppSettings> {
-        self.db.with_read_conn(|conn| {
+        let json: Option<String> = self.db.with_read_conn(|conn| {
             let json: Option<String> = conn
                 .query_row(
                     "SELECT value FROM settings WHERE key = 'app_settings';",
@@ -22,22 +22,50 @@ impl SettingsRepo {
                     |r| r.get(0),
                 )
                 .optional()?;
+            Ok(json)
+        })?;
 
-            match json {
-                Some(s) => match serde_json::from_str(&s) {
-                    Ok(settings) => Ok(settings),
-                    Err(e) => {
-                        // Do not fail the launch over unreadable settings, but
-                        // make the loss visible: `AppSettings` carries
-                        // `#[serde(default)]`, so a payload written by an older
-                        // build with fewer fields still loads.
-                        log::warn!("Ignoring unreadable app settings, using defaults: {e}");
-                        Ok(AppSettings::default())
+        match json {
+            Some(s) => match serde_json::from_str(&s) {
+                Ok(settings) => Ok(settings),
+                Err(e) => {
+                    // Do not fail the launch over unreadable settings, but
+                    // make the loss visible *and recoverable*: `save`
+                    // would otherwise overwrite the corrupt blob with
+                    // defaults on the next settings change, destroying a
+                    // payload that may only be one field away from
+                    // loading. Preserve the raw text under a timestamped
+                    // key first. `AppSettings` carries
+                    // `#[serde(default)]`, so a payload written by an
+                    // older build with fewer fields still loads above.
+                    let ts = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let backup_key = format!("app_settings_corrupt_{ts}");
+                    let preserved = self.db.with_conn(|conn| {
+                        conn.execute(
+                            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+                             ON CONFLICT(key) DO NOTHING;",
+                            params![backup_key, s],
+                        )?;
+                        Ok(())
+                    });
+                    match preserved {
+                        Ok(()) => log::warn!(
+                            "Ignoring unreadable app settings, using defaults ({e}); \
+                             the original payload was preserved under {backup_key}"
+                        ),
+                        Err(be) => log::warn!(
+                            "Ignoring unreadable app settings, using defaults ({e}); \
+                             could not preserve the original payload: {be}"
+                        ),
                     }
-                },
-                None => Ok(AppSettings::default()),
-            }
-        })
+                    Ok(AppSettings::default())
+                }
+            },
+            None => Ok(AppSettings::default()),
+        }
     }
 
     pub fn save(&self, settings: &AppSettings) -> Result<()> {

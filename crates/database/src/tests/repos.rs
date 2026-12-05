@@ -369,6 +369,42 @@ mod unit {
         let _ = std::fs::remove_file(format!("{}-shm", temp_path.display()));
     }
 
+    /// A corrupt settings blob loads as defaults (launch must not fail),
+    /// but the raw payload is preserved under a timestamped key instead
+    /// of being destroyed by the next save.
+    #[test]
+    fn corrupt_settings_are_preserved_before_defaulting() {
+        let db = Database::in_memory().expect("in-memory DB");
+        let repo = SettingsRepo::new(db.clone());
+        repo.set_value("app_settings", "{not valid json")
+            .expect("seed corrupt");
+
+        let loaded = repo.load().expect("load falls back to defaults");
+        assert_eq!(loaded, AppSettings::default());
+
+        let preserved: Vec<String> = db
+            .with_read_conn(|conn| {
+                let mut stmt = conn
+                    .prepare("SELECT key FROM settings WHERE key LIKE 'app_settings_corrupt_%';")
+                    .expect("prepare");
+                let rows = stmt
+                    .query_map([], |r| r.get::<_, String>(0))
+                    .expect("query");
+                Ok(rows.flatten().collect::<Vec<_>>())
+            })
+            .expect("list preserved keys");
+        assert_eq!(
+            preserved.len(),
+            1,
+            "exactly one preserved copy: {preserved:?}"
+        );
+        let raw = repo
+            .get_value(&preserved[0])
+            .expect("read preserved")
+            .expect("preserved value exists");
+        assert_eq!(raw, "{not valid json");
+    }
+
     /// Regression guard for the read-connection split: on a file-backed
     /// database the reader connection is READ_ONLY, so any repo method
     /// switched to it that secretly writes fails loudly here. (In-memory
