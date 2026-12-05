@@ -216,6 +216,53 @@ mod unit {
         assert!(playlists.add_link(&outer.id, &outer.id).is_err());
     }
 
+    /// Diamond links (A→B,C; B,C→D) resolve D once, at its first visit —
+    /// the old per-path visited set both duplicated D's tracks and
+    /// re-walked shared subgraphs exponentially on layered diamonds.
+    #[test]
+    fn diamond_playlist_links_resolve_each_playlist_once() {
+        let db = Database::in_memory().expect("In-memory DB creation failed");
+        let tracks = TrackRepo::new(db.clone());
+        let playlists = PlaylistRepo::new(db.clone());
+
+        let mk = |title: &str| {
+            let t = sample_track(
+                TrackId::new(),
+                &format!("/music/diamond-{title}.flac"),
+                title,
+                "X",
+                "Album",
+            );
+            tracks.upsert(&t).unwrap();
+            t
+        };
+        let (ta, tb, tc, td) = (mk("A"), mk("B"), mk("C"), mk("D"));
+
+        let pa = playlists.create("A", None).unwrap();
+        let pb = playlists.create("B", None).unwrap();
+        let pc = playlists.create("C", None).unwrap();
+        let pd = playlists.create("D", None).unwrap();
+        for (pl, t) in [(&pa, &ta), (&pb, &tb), (&pc, &tc), (&pd, &td)] {
+            playlists.add_track(&pl.id, &t.id).unwrap();
+        }
+        playlists.add_link(&pa.id, &pb.id).unwrap();
+        playlists.add_link(&pa.id, &pc.id).unwrap();
+        playlists.add_link(&pb.id, &pd.id).unwrap();
+        playlists.add_link(&pc.id, &pd.id).unwrap();
+
+        let resolved: Vec<_> = playlists
+            .get_tracks_resolved(&pa.id)
+            .unwrap()
+            .into_iter()
+            .map(|t| t.title)
+            .collect();
+        assert_eq!(
+            resolved,
+            ["A", "B", "D", "C"],
+            "depth-first, first visit wins, D exactly once"
+        );
+    }
+
     #[test]
     fn reordering_playlist_tracks_renumbers_positions() {
         let db = Database::in_memory().expect("In-memory DB creation failed");

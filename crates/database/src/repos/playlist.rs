@@ -202,13 +202,15 @@ impl PlaylistRepo {
     }
 
     /// Tracks as they actually play: the playlist's own tracks followed by the
-    /// contents of every linked playlist, recursively. A link that would loop
-    /// is ignored if it was written before the guard existed (the guard is in
-    /// [`Self::add_link`]); a deleted linked playlist simply contributes
-    /// nothing.
+    /// contents of every linked playlist, recursively. Each playlist
+    /// contributes once, at its first visit — in a diamond (A links B and C,
+    /// both link D) D's tracks play once, not once per path. A link that
+    /// would loop is ignored if it was written before the guard existed (the
+    /// guard is in [`Self::add_link`]); a deleted linked playlist simply
+    /// contributes nothing.
     pub fn get_tracks_resolved(&self, playlist_id: &PlaylistId) -> Result<Vec<Track>> {
         let mut out = Vec::new();
-        let mut visited = Vec::new();
+        let mut visited = std::collections::HashSet::new();
         self.resolve_into(playlist_id, &mut visited, &mut out)?;
         Ok(out)
     }
@@ -216,18 +218,20 @@ impl PlaylistRepo {
     fn resolve_into(
         &self,
         playlist_id: &PlaylistId,
-        visited: &mut Vec<PlaylistId>,
+        visited: &mut std::collections::HashSet<PlaylistId>,
         out: &mut Vec<Track>,
     ) -> Result<()> {
-        if visited.contains(playlist_id) {
+        // Global (not per-path) visited set: besides matching what a user
+        // linking two playlists that share a third expects, a per-path set
+        // re-walks shared subgraphs exponentially on layered diamonds —
+        // a crafted or imported link graph could hang playback.
+        if !visited.insert(*playlist_id) {
             return Ok(());
         }
-        visited.push(*playlist_id);
         out.extend(self.get_tracks(playlist_id)?);
         for linked in self.links(playlist_id)? {
             self.resolve_into(&linked, visited, out)?;
         }
-        visited.pop();
         Ok(())
     }
 
