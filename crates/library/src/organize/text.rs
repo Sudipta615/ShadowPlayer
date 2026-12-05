@@ -138,7 +138,11 @@ pub(crate) fn render(pattern: &str, track: &Track) -> Result<String, String> {
         };
         let token = &after[..=end];
         match token_value(token, track) {
-            Some(value) => out.push_str(&value),
+            // Sanitize the substituted value *before* it joins the pattern:
+            // a '/' inside a tag (`AC/DC`) must become `AC_DC` within its
+            // component, not split into an extra folder level. Only the
+            // pattern's own literal '/' characters separate components.
+            Some(value) => out.push_str(&sanitize_component(&value)),
             None => return Err(format!("unknown token {token}")),
         }
         rest = &after[end + 1..];

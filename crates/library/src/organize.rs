@@ -287,6 +287,25 @@ mod tests {
         );
     }
 
+    /// A slash inside a tag value is sanitized to `_` inside its own
+    /// component; only literal pattern slashes make folders.
+    #[test]
+    fn slash_inside_a_tag_value_does_not_create_folders() {
+        let root = scratch("slash");
+        let t = track(
+            6,
+            "/incoming/x.flac",
+            "Back in Black",
+            "AC/DC",
+            "High/Voltage",
+        );
+        let plan = build_plan(&[t], "{artist}/{album}/{title}", Some(&root));
+        assert_eq!(
+            plan.entries[0].to,
+            root.join("AC_DC/High_Voltage/Back in Black.flac")
+        );
+    }
+
     #[test]
     fn folder_pattern_without_a_destination_is_rejected() {
         let t = track(
