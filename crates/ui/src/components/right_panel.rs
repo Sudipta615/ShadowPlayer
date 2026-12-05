@@ -21,6 +21,8 @@ pub struct RightPanelAction {
     pub clear_queue: bool,
     /// Write the lyrics editor's draft to the current track's `.lrc` sidecar.
     pub save_lyrics: bool,
+    /// Seek the current track to an absolute position (lyrics click).
+    pub seek_to: Option<f32>,
 }
 
 pub struct RightPanel<'a> {
@@ -47,6 +49,7 @@ impl<'a> RightPanel<'a> {
             move_queue: None,
             clear_queue: false,
             save_lyrics: false,
+            seek_to: None,
         };
 
         ui.vertical(|ui| {

@@ -434,8 +434,20 @@ impl eframe::App for ShadowPlayerApp {
             .as_ref()
             .map(|t| self.lyrics_service.get_lyrics(&t.id))
             .unwrap_or_default();
-        let active_lyric_idx =
-            LyricsService::active_index(&active_lyrics, telemetry.position_secs as f32);
+        // The user's sync offset belongs to one track: reset it when the
+        // track changes, then shift the lookup position by it (positive
+        // offset = lines show later = compare against an earlier playhead).
+        let current_id = current_track.as_ref().map(|t| t.id);
+        let editor = &mut self.app_state.lyrics_editor;
+        if editor.offset_track_id != current_id {
+            editor.offset_track_id = current_id;
+            editor.offset_secs = 0.0;
+        }
+        let lyric_offset = editor.offset_secs;
+        let active_lyric_idx = LyricsService::active_index(
+            &active_lyrics,
+            telemetry.position_secs as f32 - lyric_offset,
+        );
         let lyrics_source = current_track
             .as_ref()
             .and_then(|t| self.lyrics_service.source(&t.id));

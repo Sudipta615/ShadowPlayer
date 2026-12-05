@@ -141,6 +141,33 @@ impl<'a> RightPanel<'a> {
             let active_idx = self.active_lyric_idx.unwrap_or(0);
             let scroll_h = 360.0;
 
+            // Sync offset: nudge every timestamp when this file's lyrics
+            // run ahead of or behind the audio. Applies to the highlight
+            // above and to click-to-seek targets below.
+            let offset = self.lyrics_editor.offset_secs;
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(tr!("Lyrics sync offset"))
+                        .font(crate::theme::font(11.0))
+                        .color(self.theme.text_dim),
+                );
+                if ui.small_button("−0.5s").clicked() {
+                    self.lyrics_editor.offset_secs = (offset - 0.5).clamp(-10.0, 10.0);
+                }
+                if ui.small_button("+0.5s").clicked() {
+                    self.lyrics_editor.offset_secs = (offset + 0.5).clamp(-10.0, 10.0);
+                }
+                ui.label(
+                    egui::RichText::new(format!("{offset:+.1}s"))
+                        .font(crate::theme::font(11.0))
+                        .color(self.theme.text_muted),
+                );
+                if offset != 0.0 && ui.small_button(tr!("Reset")).clicked() {
+                    self.lyrics_editor.offset_secs = 0.0;
+                }
+            });
+            ui.add_space(4.0);
+
             egui::ScrollArea::vertical()
                 .id_salt("lyrics_scroll_area")
                 .max_height(scroll_h)
@@ -170,7 +197,22 @@ impl<'a> RightPanel<'a> {
                                 .color(color)
                         };
 
-                        let label_resp = ui.label(rich);
+                        // Clicking a line seeks to it (plus the sync
+                        // offset), like every other synced-lyrics view.
+                        let label_resp = ui.add(egui::Label::new(rich).sense(egui::Sense::click()));
+                        let label_resp = label_resp
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(tr!("Seek to this line"));
+                        label_resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                tr!("Seek to this line"),
+                            )
+                        });
+                        if label_resp.clicked() {
+                            action.seek_to = Some((line.start_time_secs + offset).max(0.0));
+                        }
                         if is_current {
                             label_resp.scroll_to_me(Some(egui::Align::Center));
                         }

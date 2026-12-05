@@ -75,6 +75,9 @@ pub fn render_right_drawer(
             if let Some(del_idx) = right_action.remove_queue_index {
                 coordinator.remove_from_queue(del_idx);
             }
+            if let Some(pos) = right_action.seek_to {
+                coordinator.seek(pos);
+            }
             if right_action.clear_queue {
                 app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
                     title: "Clear queue".to_string(),

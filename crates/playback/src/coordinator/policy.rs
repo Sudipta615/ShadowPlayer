@@ -112,6 +112,16 @@ impl PlaybackCoordinator {
         }
     }
 
+    /// Seek the current track, keeping listen accounting honest: the
+    /// credited-listen tracker resumes from the new position instead of
+    /// crediting (or zeroing) the jumped-over span. Negative targets
+    /// clamp to the track start.
+    pub fn seek(&mut self, position_secs: f32) {
+        let target = position_secs.max(0.0);
+        self.session.seek(target);
+        self.last_position = target;
+    }
+
     pub fn set_repeat_mode(&mut self, mode: RepeatModeChoice) {
         self.repeat_mode = mode;
         let engine_repeat = match mode {

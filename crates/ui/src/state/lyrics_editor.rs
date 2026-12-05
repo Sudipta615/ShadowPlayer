@@ -13,6 +13,13 @@ pub struct LyricsEditorState {
     pub track_id: Option<TrackId>,
     /// A save failed; shown under the editor until the next attempt.
     pub error: Option<String>,
+    /// User sync adjustment in seconds for the current track: positive
+    /// shows lines later (seek targets shift by the same amount).
+    /// Session-only and reset on track change — the .lrc file's own
+    /// `[offset:]` tag is separate and applied by the parser.
+    pub offset_secs: f32,
+    /// The track `offset_secs` belongs to.
+    pub offset_track_id: Option<TrackId>,
 }
 
 impl LyricsEditorState {
