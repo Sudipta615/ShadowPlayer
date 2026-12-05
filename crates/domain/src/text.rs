@@ -9,15 +9,24 @@
 
 /// Decode bytes that are known to be text.
 ///
-/// Tried in order: a UTF-8 BOM, a UTF-16 BOM, strict UTF-8, then Windows-1252
-/// (which is a superset of Latin-1 in the printable range and the encoding
-/// Windows tools write). The return value is `(text, guessed)` where `guessed`
-/// is `true` when the bytes were not valid UTF-8 and the fallback was used, so
-/// a caller can log it.
+/// Tried in order: a UTF-8 BOM, a UTF-16 BOM, strict UTF-8, then a scored
+/// choice between Shift-JIS, GB18030, and Windows-1252 (which is a
+/// superset of Latin-1 in the printable range and the encoding Windows
+/// tools write). Japanese and Chinese sidecars from foobar2000-era tools
+/// are routinely Shift-JIS/GBK; decoding those as CP1252 produced
+/// mojibake, so the legacy candidates compete on a simple script score
+/// (kana/CJK presence rewards, replacement-char and halfwidth-kana
+/// penalties) with CP1252 winning ties. The return value is
+/// `(text, guessed)` where `guessed` is `true` when the bytes were not
+/// valid UTF-8 and a fallback was used, so a caller can log it.
 pub fn decode_text_bytes(bytes: &[u8]) -> (String, bool) {
-    // UTF-8 with BOM.
+    // UTF-8 with BOM. A BOM followed by non-UTF-8 bytes still goes
+    // through the fallback chain instead of lossy replacement.
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return (String::from_utf8_lossy(rest).into_owned(), false);
+        return match std::str::from_utf8(rest) {
+            Ok(text) => (text.to_string(), false),
+            Err(_) => (decode_legacy(rest), true),
+        };
     }
 
     // UTF-16, which is what Windows tools write when they "save as Unicode".
@@ -30,8 +39,43 @@ pub fn decode_text_bytes(bytes: &[u8]) -> (String, bool) {
 
     match std::str::from_utf8(bytes) {
         Ok(text) => (text.to_string(), false),
-        Err(_) => (decode_cp1252(bytes), true),
+        Err(_) => (decode_legacy(bytes), true),
     }
+}
+
+/// Pick the most plausible legacy encoding for non-UTF-8 bytes.
+fn decode_legacy(bytes: &[u8]) -> String {
+    let cp1252 = decode_cp1252(bytes);
+    let mut best = (cjk_score(&cp1252), cp1252);
+    for candidate in [
+        encoding_rs::SHIFT_JIS.decode(bytes).0.into_owned(),
+        encoding_rs::GB18030.decode(bytes).0.into_owned(),
+    ] {
+        let score = cjk_score(&candidate);
+        if score > best.0 {
+            best = (score, candidate);
+        }
+    }
+    best.1
+}
+
+/// How plausible a decoded candidate is, rewarding the scripts only the
+/// CJK decodings can produce and penalising their failure modes:
+/// replacement characters (undecodable sequences) and halfwidth kana
+/// (the classic artefact of reading Latin-1 bytes as Shift-JIS).
+fn cjk_score(text: &str) -> i32 {
+    let mut score = 0i32;
+    for ch in text.chars() {
+        match ch {
+            '\u{FFFD}' => score -= 10,
+            '\u{FF61}'..='\u{FF9F}' => score -= 4,
+            '\u{3040}'..='\u{30FF}' => score += 3,
+            '\u{4E00}'..='\u{9FFF}' => score += 1,
+            c if c.is_control() && !matches!(c, '\t' | '\n' | '\r') => score -= 5,
+            _ => {}
+        }
+    }
+    score
 }
 
 fn decode_utf16(bytes: &[u8], little_endian: bool) -> String {
@@ -203,6 +247,31 @@ mod tests {
         // Non-Latin scripts pass through (lower-cased only).
         assert_eq!(fold_search_key("スピッツ"), "スピッツ");
         assert_eq!(fold_search_key("Привет"), "привет");
+    }
+
+    /// Shift-JIS and GBK sidecars (fixtures encoded with Python's
+    /// independent codecs) decode as Japanese/Chinese, while CP1252
+    /// fixtures still win for Western text.
+    #[test]
+    fn legacy_cjk_encodings_are_detected() {
+        // こんにちは世界 in Shift-JIS.
+        let sjis: &[u8] = &[
+            130, 177, 130, 241, 130, 201, 130, 191, 130, 205, 144, 162, 138, 69,
+        ];
+        let (text, guessed) = decode_text_bytes(sjis);
+        assert_eq!(text, "こんにちは世界");
+        assert!(guessed);
+
+        // 中国音乐广播 in GBK.
+        let gbk: &[u8] = &[214, 208, 185, 250, 210, 244, 192, 214, 185, 227, 178, 165];
+        let (text, guessed) = decode_text_bytes(gbk);
+        assert_eq!(text, "中国音乐广播");
+        assert!(guessed);
+
+        // café — naïve in CP1252 still reads as CP1252.
+        let cp1252: &[u8] = &[99, 97, 102, 233, 32, 151, 32, 110, 97, 239, 118, 101];
+        let (text, _) = decode_text_bytes(cp1252);
+        assert_eq!(text, "café — naïve");
     }
 
     #[test]
