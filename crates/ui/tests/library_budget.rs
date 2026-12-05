@@ -417,6 +417,9 @@ fn the_table_renders_a_hundred_thousand_tracks_inside_a_frame() {
     let mut artwork = ArtworkService::new();
     let mut selected: HashSet<TrackId> = HashSet::new();
     let mut last_clicked: Option<usize> = None;
+    let mut focused_row_id: Option<egui::Id> = None;
+    let mut cursor_anchor: Option<usize> = None;
+    let mut cursor_needs_scroll = false;
     let favorites: HashSet<TrackId> = HashSet::new();
     let playlists: Vec<domain::models::Playlist> = Vec::new();
     let preset = ColumnPreset::default();
@@ -465,6 +468,9 @@ fn the_table_renders_a_hundred_thousand_tracks_inside_a_frame() {
                     recommendations_enabled: false,
                     recommendation_loading: false,
                     scanning: false,
+                    focused_row_id: &mut focused_row_id,
+                    cursor_anchor: &mut cursor_anchor,
+                    cursor_needs_scroll: &mut cursor_needs_scroll,
                 };
                 let _ = table.show(ui);
             });

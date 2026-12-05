@@ -16,6 +16,12 @@ impl ShadowPlayerApp {
     pub(super) fn handle_global_shortcuts(&mut self, ctx: &egui::Context) {
         let text_focused = ctx.text_edit_focused();
         let widget_focused = ctx.memory(|m| m.focused()).is_some();
+        // The track list owns the arrow keys while one of its rows holds
+        // egui focus (a row is focused by clicking it). Everywhere else
+        // the arrows keep their volume/seek meanings, and sliders/text
+        // fields keep theirs — the focused widget id is the arbiter.
+        let row_focused = self.library_state.focused_row_id.is_some()
+            && ctx.memory(|m| m.focused()) == self.library_state.focused_row_id;
 
         ctx.input(|i| {
             let ctrl = i.modifiers.command || i.modifiers.ctrl;
@@ -73,6 +79,11 @@ impl ShadowPlayerApp {
                 if i.key_pressed(egui::Key::Space) {
                     self.app_state.command_palette_open = true;
                 }
+                // Ctrl+A selects the visible list — except in a text
+                // field, where it keeps its select-all-text meaning.
+                if i.key_pressed(egui::Key::A) && !text_focused {
+                    self.select_all_displayed();
+                }
             }
 
             if i.key_pressed(egui::Key::Escape) {
@@ -89,6 +100,33 @@ impl ShadowPlayerApp {
                     return;
                 }
                 self.dismiss_foreground_overlay();
+            }
+
+            // Track-list navigation while a row holds focus. Shift
+            // extends the selection; Enter plays the cursor row; Delete
+            // parks a guarded library removal. This block runs before
+            // the plain-key guard below because Shift+Arrow must reach
+            // it, and it returns nothing — the transport keys still work
+            // while the list is focused.
+            if row_focused && !text_focused && !ctrl && !i.modifiers.alt {
+                let extend = i.modifiers.shift;
+                if i.key_pressed(egui::Key::ArrowUp) {
+                    self.move_list_cursor(-1, extend);
+                } else if i.key_pressed(egui::Key::ArrowDown) {
+                    self.move_list_cursor(1, extend);
+                } else if i.key_pressed(egui::Key::Home) {
+                    self.jump_list_cursor(0, extend);
+                } else if i.key_pressed(egui::Key::End) {
+                    self.jump_list_cursor(usize::MAX, extend);
+                } else if i.key_pressed(egui::Key::PageUp) {
+                    self.move_list_cursor(-10, extend);
+                } else if i.key_pressed(egui::Key::PageDown) {
+                    self.move_list_cursor(10, extend);
+                } else if i.key_pressed(egui::Key::Enter) {
+                    self.play_cursor_track();
+                } else if i.key_pressed(egui::Key::Delete) {
+                    self.park_delete_selection();
+                }
             }
 
             // The plain transport keys. Ctrl/Cmd is excluded so `Ctrl+M` and
@@ -149,13 +187,15 @@ impl ShadowPlayerApp {
                 let dur = self.session.duration_secs().max(1.0);
                 self.session.seek((cur + 5.0).min(dur));
             }
-            if i.key_pressed(egui::Key::ArrowUp) {
+            // Volume on the arrows — unless the track list owns them
+            // this frame (handled above), in which case both must not fire.
+            if i.key_pressed(egui::Key::ArrowUp) && !row_focused {
                 self.app_state.volume = (self.app_state.volume + 0.05).min(1.0);
                 self.app_state.is_muted = false;
                 self.session.set_volume(self.app_state.volume);
                 self.settings_dirty = true;
             }
-            if i.key_pressed(egui::Key::ArrowDown) {
+            if i.key_pressed(egui::Key::ArrowDown) && !row_focused {
                 self.app_state.volume = (self.app_state.volume - 0.05).max(0.0);
                 self.app_state.is_muted = false;
                 self.session.set_volume(self.app_state.volume);

@@ -45,6 +45,109 @@ impl ShadowPlayerApp {
         }
     }
 
+    /// Move the track-list cursor by `delta` rows (keyboard navigation).
+    ///
+    /// Without Shift the selection collapses to the new cursor row;
+    /// with Shift it extends from the anchor the extension started at.
+    /// Either way the cursor is `last_clicked_index`, so mouse and
+    /// keyboard always agree on "the current row", and the table scrolls
+    /// it into view on the next frame.
+    pub(super) fn move_list_cursor(&mut self, delta: isize, extend: bool) {
+        let len = self.library_state.displayed_tracks.len();
+        if len == 0 {
+            return;
+        }
+        let cur = self
+            .library_state
+            .last_clicked_index
+            .unwrap_or(0)
+            .min(len - 1);
+        let next = (cur as isize + delta).clamp(0, len as isize - 1) as usize;
+        self.jump_list_cursor_to(next, extend);
+    }
+
+    /// Jump the track-list cursor to an absolute row (Home/End).
+    pub(super) fn jump_list_cursor(&mut self, index: usize, extend: bool) {
+        let len = self.library_state.displayed_tracks.len();
+        if len == 0 {
+            return;
+        }
+        self.jump_list_cursor_to(index.min(len - 1), extend);
+    }
+
+    fn jump_list_cursor_to(&mut self, next: usize, extend: bool) {
+        let state = &mut self.library_state;
+        state.selected_track_ids.clear();
+        if extend {
+            let anchor = state
+                .cursor_anchor
+                .unwrap_or(next)
+                .min(state.displayed_tracks.len() - 1);
+            state.cursor_anchor = Some(anchor);
+            let (lo, hi) = if anchor <= next {
+                (anchor, next)
+            } else {
+                (next, anchor)
+            };
+            for track in &state.displayed_tracks[lo..=hi] {
+                state.selected_track_ids.insert(track.id);
+            }
+        } else {
+            state.cursor_anchor = Some(next);
+            if let Some(track) = state.displayed_tracks.get(next) {
+                state.selected_track_ids.insert(track.id);
+            }
+        }
+        state.last_clicked_index = Some(next);
+        state.cursor_needs_scroll = true;
+    }
+
+    /// Play the cursor row (Enter while the list has keyboard focus).
+    pub(super) fn play_cursor_track(&mut self) {
+        let Some(idx) = self.library_state.last_clicked_index else {
+            return;
+        };
+        if let Some(track) = self.library_state.displayed_tracks.get(idx).cloned() {
+            self.play_track(track, None);
+        }
+    }
+
+    /// Park a library removal for the current selection (Delete key):
+    /// the confirmation modal from Iteration 11 guards it like any
+    /// other destructive action.
+    pub(super) fn park_delete_selection(&mut self) {
+        if self.library_state.selected_track_ids.is_empty() {
+            return;
+        }
+        let ids: Vec<domain::ids::TrackId> = self
+            .library_state
+            .selected_track_ids
+            .iter()
+            .copied()
+            .collect();
+        self.app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+            title: "Remove from library".to_string(),
+            message: format!(
+                "Remove {} tracks from your library?\n\n\
+                 This deletes their library entries, ratings, history, and \
+                 playlist membership. The audio files themselves are not deleted.",
+                ids.len()
+            ),
+            confirm_label: "Remove".to_string(),
+            action: crate::state::app_state::ConfirmAction::DeleteTracks(ids),
+        });
+    }
+
+    /// Select every track in the current (filtered) list (Ctrl+A).
+    pub(super) fn select_all_displayed(&mut self) {
+        self.library_state.selected_track_ids = self
+            .library_state
+            .displayed_tracks
+            .iter()
+            .map(|t| t.id)
+            .collect();
+    }
+
     /// The tracks a rating shortcut applies to: the multi-selection when one
     /// exists, otherwise the track that is playing.
     pub(super) fn rating_targets(&self) -> Vec<domain::ids::TrackId> {

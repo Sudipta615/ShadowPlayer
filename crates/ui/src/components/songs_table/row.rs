@@ -40,6 +40,11 @@ pub(super) struct RowEnv<'a> {
     pub density: RowDensity,
     pub ctx: &'a egui::Context,
     pub art_budget: &'a mut usize,
+    /// Keyboard-selection state (see `SongsTable`): last clicked row's
+    /// egui id, the shift-extension anchor, and the scroll request.
+    pub focused_row_id: &'a mut Option<egui::Id>,
+    pub cursor_anchor: &'a mut Option<usize>,
+    pub cursor_needs_scroll: &'a mut bool,
 }
 
 /// Draw the virtualized cover grid.
@@ -54,6 +59,9 @@ pub(super) fn render_grid(ui: &mut Ui, rows: &mut RowEnv<'_>, action: &mut Songs
     let last_clicked_index = &mut *rows.last_clicked_index;
     let artwork = &mut *rows.artwork;
     let art_budget = &mut *rows.art_budget;
+    let focused_row_id = &mut *rows.focused_row_id;
+    let cursor_anchor = &mut *rows.cursor_anchor;
+    let cursor_needs_scroll = &mut *rows.cursor_needs_scroll;
 
     let card_w = theme.card_w;
     let card_h = 180.0;
@@ -74,6 +82,24 @@ pub(super) fn render_grid(ui: &mut Ui, rows: &mut RowEnv<'_>, action: &mut Songs
         .auto_shrink([false, false])
         .show_rows(ui, band_h, total_rows, |ui, row_range| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
+            // Keyboard cursor: scroll its card into view (rect computed
+            // from band origin + row/col offsets; works off-band too).
+            if *cursor_needs_scroll {
+                *cursor_needs_scroll = false;
+                if let Some(cursor) = *last_clicked_index {
+                    if cursor < tracks.len() && cols > 0 {
+                        let (crow, ccol) = (cursor / cols, cursor % cols);
+                        let origin = ui.cursor().min;
+                        let x = origin.x + ccol as f32 * (card_w + gap);
+                        let y =
+                            origin.y + (crow as isize - row_range.start as isize) as f32 * band_h;
+                        ui.scroll_to_rect(
+                            Rect::from_min_size(Pos2::new(x, y), Vec2::new(card_w, card_h)),
+                            Some(egui::Align::Center),
+                        );
+                    }
+                }
+            }
             for row in row_range {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(gap, 0.0);
@@ -99,6 +125,8 @@ pub(super) fn render_grid(ui: &mut Ui, rows: &mut RowEnv<'_>, action: &mut Songs
                             &mut *art_budget,
                             theme,
                             action,
+                            focused_row_id,
+                            cursor_anchor,
                         );
                     }
                 });
@@ -242,6 +270,8 @@ fn render_grid_card(
     art_budget: &mut usize,
     theme: &Theme,
     action: &mut SongsTableAction,
+    focused_row_id: &mut Option<egui::Id>,
+    cursor_anchor: &mut Option<usize>,
 ) {
     let is_cur = active_track_id == Some(track.id);
     let is_fav = favorite_track_ids.contains(&track.id);
@@ -256,15 +286,24 @@ fn render_grid_card(
         )
     });
     if resp.clicked() {
+        *focused_row_id = Some(resp.id);
+        resp.request_focus();
         let modifiers = ui.input(|i| i.modifiers);
         if modifiers.command || modifiers.ctrl || modifiers.shift {
             if !selected_track_ids.remove(&track.id) {
                 selected_track_ids.insert(track.id);
             }
-            *last_clicked_index = None;
-        } else {
+            *last_clicked_index = Some(_idx);
+        } else if resp.double_clicked() {
             action.play_track = Some(track.id);
+            *last_clicked_index = Some(_idx);
+        } else {
+            // Plain click selects (double-click plays), as in list view.
+            selected_track_ids.clear();
+            selected_track_ids.insert(track.id);
+            *last_clicked_index = Some(_idx);
         }
+        *cursor_anchor = Some(_idx);
     }
 
     let p = ui.painter_at(rect);
@@ -289,6 +328,14 @@ fn render_grid_card(
         Stroke::new(1.0_f32, stroke_col),
         egui::StrokeKind::Inside,
     );
+    if resp.has_focus() {
+        p.rect_stroke(
+            rect.shrink(1.0),
+            CornerRadius::same(theme.radius_lg),
+            Stroke::new(1.5_f32, theme.accent_highlight),
+            egui::StrokeKind::Inside,
+        );
+    }
 
     if is_selected {
         let cb = Rect::from_center_size(

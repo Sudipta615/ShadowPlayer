@@ -303,6 +303,12 @@ pub struct SongsTable<'a> {
     pub recommendations_enabled: bool,
     /// A ranking request is in flight; the For You empty state says so.
     pub recommendation_loading: bool,
+    /// Keyboard-selection state shared with the app: the egui id of the
+    /// last clicked row (arrow keys navigate while it holds focus), the
+    /// shift-extension anchor, and the scroll-into-view request flag.
+    pub focused_row_id: &'a mut Option<egui::Id>,
+    pub cursor_anchor: &'a mut Option<usize>,
+    pub cursor_needs_scroll: &'a mut bool,
     /// A library scan is running; the empty state says "scanning"
     /// instead of claiming the library is empty.
     pub scanning: bool,
@@ -380,6 +386,9 @@ impl<'a> SongsTable<'a> {
             recommendations_enabled,
             recommendation_loading,
             scanning,
+            focused_row_id,
+            cursor_anchor,
+            cursor_needs_scroll,
         } = self;
 
         let ctx = ui.ctx().clone();
@@ -442,6 +451,9 @@ impl<'a> SongsTable<'a> {
                 ctx: &ctx,
                 density,
                 art_budget: &mut art_budget,
+                focused_row_id,
+                cursor_anchor,
+                cursor_needs_scroll,
             };
             row::render_grid(ui, &mut rows, &mut action);
         } else {
@@ -480,6 +492,9 @@ impl<'a> SongsTable<'a> {
                 ctx: &ctx,
                 density,
                 art_budget: &mut art_budget,
+                focused_row_id,
+                cursor_anchor,
+                cursor_needs_scroll,
             };
             row::render_list(ui, &mut rows, &cols, row_h, &mut action);
         }

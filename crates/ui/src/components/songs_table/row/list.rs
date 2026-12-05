@@ -30,6 +30,9 @@ pub(crate) fn render_list(
     let last_clicked_index = &mut *rows.last_clicked_index;
     let artwork = &mut *rows.artwork;
     let art_budget = &mut *rows.art_budget;
+    let focused_row_id = &mut *rows.focused_row_id;
+    let cursor_anchor = &mut *rows.cursor_anchor;
+    let cursor_needs_scroll = &mut *rows.cursor_needs_scroll;
 
     ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
     egui::ScrollArea::vertical()
@@ -37,6 +40,28 @@ pub(crate) fn render_list(
         .auto_shrink([false, false])
         .show_rows(ui, row_h, tracks.len(), |ui, row_range| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
+
+            // Keyboard navigation asked for the cursor row to be shown.
+            // Its rect is computable without rendering it (band origin
+            // plus row offset), so this works for rows far outside the
+            // currently rendered band too.
+            if *cursor_needs_scroll {
+                *cursor_needs_scroll = false;
+                if let Some(cursor) = *last_clicked_index {
+                    if cursor < tracks.len() {
+                        let origin = ui.cursor().min;
+                        let y =
+                            origin.y + (cursor as isize - row_range.start as isize) as f32 * row_h;
+                        ui.scroll_to_rect(
+                            Rect::from_min_size(
+                                Pos2::new(origin.x, y),
+                                Vec2::new(ui.available_width(), row_h),
+                            ),
+                            Some(egui::Align::Center),
+                        );
+                    }
+                }
+            }
 
             for idx in row_range {
                 let track = &tracks[idx];
@@ -150,9 +175,23 @@ pub(crate) fn render_list(
                     .unwrap_or(false);
                 let over_check = pointer.map(|p| check_rect.contains(p)).unwrap_or(false);
 
-                // Click behaviour: plain click plays (matching the queue),
-                // the checkbox toggles, Ctrl/Cmd toggles, Shift extends.
+                // Keyboard focus ring on the row that owns egui focus.
+                if row_resp.has_focus() {
+                    painter.rect_stroke(
+                        vis_rect.shrink(1.0),
+                        CornerRadius::same(theme.radius_md),
+                        Stroke::new(1.5_f32, theme.accent_highlight),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+
+                // Click behaviour (the convention every serious player
+                // uses): plain click selects, double-click plays,
+                // Ctrl/Cmd toggles, Shift extends. Browsing the library
+                // to rate/tag/organize must not hijack playback.
                 if row_resp.clicked() && !over_widget {
+                    *focused_row_id = Some(row_resp.id);
+                    row_resp.request_focus();
                     let modifiers = ui.input(|i| i.modifiers);
                     if modifiers.shift && last_clicked_index.is_some() {
                         let anchor = last_clicked_index.unwrap_or(idx);
@@ -172,10 +211,15 @@ pub(crate) fn render_list(
                             selected_track_ids.insert(track.id);
                         }
                         *last_clicked_index = Some(idx);
-                    } else {
+                    } else if row_resp.double_clicked() {
                         action.play_track = Some(track.id);
                         *last_clicked_index = Some(idx);
+                    } else {
+                        selected_track_ids.clear();
+                        selected_track_ids.insert(track.id);
+                        *last_clicked_index = Some(idx);
                     }
+                    *cursor_anchor = Some(idx);
                 }
 
                 if rating_resp.clicked() {

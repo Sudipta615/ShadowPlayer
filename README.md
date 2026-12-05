@@ -269,8 +269,8 @@ diagnostics card and the Bit-Perfect Signal Path Inspector both show it.
 | R | Cycle repeat mode (off → all → one) |
 | Left Arrow | Seek backward by 5 seconds |
 | Right Arrow | Seek forward by 5 seconds |
-| Up Arrow | Raise the master volume by 5 % |
-| Down Arrow | Lower the master volume by 5 % |
+| Up Arrow | Raise the master volume by 5 % (move the list selection up when a track row is focused) |
+| Down Arrow | Lower the master volume by 5 % (move the list selection down when a track row is focused) |
 | / | Jump to the search box |
 | Ctrl + F | Jump to the search box |
 | Ctrl + Space | Open the command palette |
@@ -283,6 +283,10 @@ diagnostics card and the Bit-Perfect Signal Path Inspector both show it.
 | Ctrl + 1 to 5 | Rate the selected tracks or the playing track 1–5 stars |
 | Ctrl + 0 | Clear the rating on the selection or the playing track |
 | Ctrl + Alt + Up / Down | Step the selection's rating up or down |
+| Ctrl + A | Select all tracks in the current list |
+| Enter | Play the selected track (when a track row is focused; double-click works too) |
+| Home / End / PgUp / PgDn | Move the list selection (with Shift: extend it) |
+| Delete | Remove the selected tracks from the library (asks first) |
 | Escape | Close the open dialog (one layer per press), or clear the search |
 
 Every shortcut is registered in `crates/ui/src/shortcuts.rs`; the in-app Help

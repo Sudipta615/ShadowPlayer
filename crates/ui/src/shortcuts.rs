@@ -56,11 +56,11 @@ pub const SHORTCUTS: &[Shortcut] = &[
     },
     Shortcut {
         keys: "Up Arrow",
-        description: "Raise the master volume by 5 %",
+        description: "Raise the master volume by 5 % (move the list selection up when a track row is focused)",
     },
     Shortcut {
         keys: "Down Arrow",
-        description: "Lower the master volume by 5 %",
+        description: "Lower the master volume by 5 % (move the list selection down when a track row is focused)",
     },
     Shortcut {
         keys: "/",
@@ -109,6 +109,22 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut {
         keys: "Ctrl + Alt + Up / Down",
         description: "Step the selection's rating up or down",
+    },
+    Shortcut {
+        keys: "Ctrl + A",
+        description: "Select all tracks in the current list",
+    },
+    Shortcut {
+        keys: "Enter",
+        description: "Play the selected track (when a track row is focused; double-click works too)",
+    },
+    Shortcut {
+        keys: "Home / End / PgUp / PgDn",
+        description: "Move the list selection (with Shift: extend it)",
+    },
+    Shortcut {
+        keys: "Delete",
+        description: "Remove the selected tracks from the library (asks first)",
     },
     Shortcut {
         keys: "Escape",

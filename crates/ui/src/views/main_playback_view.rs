@@ -282,6 +282,9 @@ pub fn render_main_playback_view(
         recommendations_enabled,
         recommendation_loading,
         scanning,
+        focused_row_id: &mut library_state.focused_row_id,
+        cursor_anchor: &mut library_state.cursor_anchor,
+        cursor_needs_scroll: &mut library_state.cursor_needs_scroll,
     }
     .show(ui);
 

@@ -71,6 +71,17 @@ pub struct LibraryState {
     pub selected_track_ids: HashSet<TrackId>,
     /// Anchor row for shift-range selection.
     pub last_clicked_index: Option<usize>,
+    /// egui id of the last clicked track row. While that row holds egui
+    /// focus, the arrow keys navigate the list instead of driving the
+    /// volume — the contract that makes keyboard browsing possible
+    /// without stealing arrows from sliders and text fields.
+    pub focused_row_id: Option<eframe::egui::Id>,
+    /// Fixed end of a keyboard shift-extension (the row the extension
+    /// started from); row clicks reset it to the clicked row.
+    pub cursor_anchor: Option<usize>,
+    /// Keyboard navigation moved the cursor this frame; the table
+    /// scrolls it into view once and clears the flag.
+    pub cursor_needs_scroll: bool,
     /// Quality/format chips narrowing the current view.
     pub quick_filter: QuickFilter,
     pub albums: Vec<Album>,
