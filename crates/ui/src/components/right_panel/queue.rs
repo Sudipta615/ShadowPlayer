@@ -13,7 +13,34 @@ impl<'a> RightPanel<'a> {
         } else {
             0
         };
-        let display_len = qlen.saturating_sub(start);
+        let upcoming_len = qlen.saturating_sub(start);
+
+        // Optional filter over the upcoming tracks (display only; queue
+        // indices stay anchored to the real queue so move/remove/play
+        // keep targeting the right entries).
+        let filter_query = self.queue_filter.trim().to_lowercase();
+        let filtered: Option<Vec<usize>> = if filter_query.is_empty() {
+            None
+        } else {
+            let tokens: Vec<&str> = filter_query.split_whitespace().collect();
+            Some(
+                self.queue_tracks[start..]
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, t)| {
+                        let hay = format!(
+                            "{} {} {}",
+                            t.title.to_lowercase(),
+                            t.artist.to_lowercase(),
+                            t.album.to_lowercase()
+                        );
+                        tokens.iter().all(|tok| hay.contains(tok))
+                    })
+                    .map(|(i, _)| start + i)
+                    .collect(),
+            )
+        };
+        let display_len = filtered.as_ref().map_or(upcoming_len, Vec::len);
 
         // Header: "Up Next" and "X songs • MM:SS"
         ui.horizontal(|ui| {
@@ -31,7 +58,7 @@ impl<'a> RightPanel<'a> {
             let dur_str = format_duration(total_dur as f64);
             let summary_str = format!(
                 "{} • {}",
-                crate::components::count_label(display_len, "song", "songs"),
+                crate::components::count_label(upcoming_len, "song", "songs"),
                 dur_str
             );
 
@@ -46,9 +73,39 @@ impl<'a> RightPanel<'a> {
 
         ui.add_space(6.0);
 
+        // Filter + queue actions. Shuffle permutes the upcoming tail,
+        // Remove played drops everything before the current track, and
+        // Save hands the whole queue to the app as a new playlist.
+        if upcoming_len > 0 {
+            ui.add(
+                egui::TextEdit::singleline(self.queue_filter)
+                    .hint_text(tr!("Filter queue"))
+                    .desired_width(ui.available_width()),
+            );
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let shuffle_resp =
+                    ui.add_enabled(upcoming_len >= 2, egui::Button::new(tr!("Shuffle queue")));
+                if shuffle_resp.clicked() {
+                    action.shuffle_queue = true;
+                }
+                let remove_resp = ui.add_enabled(
+                    self.current_queue_idx > 0,
+                    egui::Button::new(tr!("Remove played")),
+                );
+                if remove_resp.clicked() {
+                    action.remove_played = true;
+                }
+                if ui.button(tr!("Save as playlist")).clicked() {
+                    action.save_queue_as_playlist = true;
+                }
+            });
+            ui.add_space(6.0);
+        }
+
         // An empty queue gets an explanation rather than a
         // blank panel with a "Clear Queue" button under it.
-        if display_len == 0 {
+        if upcoming_len == 0 {
             ui.add_space(18.0);
             ui.vertical_centered(|ui| {
                 ui.label(
@@ -74,6 +131,16 @@ impl<'a> RightPanel<'a> {
             });
         }
 
+        if filtered.as_ref().is_some_and(|f| f.is_empty()) {
+            ui.vertical_centered(|ui| {
+                ui.label(
+                    egui::RichText::new(tr!("Nothing matches that"))
+                        .font(crate::theme::font(13.0))
+                        .color(self.theme.text_muted),
+                );
+            });
+        }
+
         // List of Queue items — virtualized, only visible rows are
         // built, and covers are fetched lazily for those rows.
         let item_height = 46.0;
@@ -92,7 +159,7 @@ impl<'a> RightPanel<'a> {
                 let mut art_budget = 4usize;
 
                 for disp_idx in row_range {
-                    let orig_idx = start + disp_idx;
+                    let orig_idx = filtered.as_ref().map_or(start + disp_idx, |f| f[disp_idx]);
                     let track = &queue_tracks[orig_idx];
                     let item_width = ui.available_width();
 

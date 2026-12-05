@@ -69,6 +69,39 @@ impl PlaybackCoordinator {
         }
     }
 
+    /// Shuffle everything after the current track, in place, as a
+    /// one-shot queue edit (independent of the shuffle toggle, whose
+    /// saved original order it invalidates like any structural edit).
+    pub fn shuffle_queue(&mut self) {
+        if self.queue.len() < 3 {
+            return;
+        }
+        if self.shuffle {
+            self.unshuffled_queue = None;
+        }
+        self.shuffle_upcoming();
+        self.persist_queue();
+        self.preload_next();
+    }
+
+    /// Drop every played entry before the current track, keeping the
+    /// current track and everything queued after it.
+    pub fn remove_played_from_queue(&mut self) {
+        let Some(cur) = self.current_index else {
+            return;
+        };
+        if cur == 0 {
+            return;
+        }
+        self.queue.drain(..cur);
+        self.current_index = Some(0);
+        if self.shuffle {
+            self.unshuffled_queue = None;
+        }
+        self.persist_queue();
+        self.preload_next();
+    }
+
     pub fn set_shuffle(&mut self, enabled: bool) {
         if enabled == self.shuffle {
             self.session.set_shuffle(enabled);

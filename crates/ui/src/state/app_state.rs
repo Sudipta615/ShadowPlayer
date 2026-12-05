@@ -126,6 +126,12 @@ pub struct AppState {
     pub lyrics_editor: crate::state::LyricsEditorState,
     /// A destructive action awaiting confirmation, if any.
     pub pending_confirm: Option<ConfirmRequest>,
+    /// Queue-tab filter text.
+    pub queue_filter: String,
+    /// The queue panel asked to save the queue as a playlist; the app
+    /// creates it (it owns the repository and the reload) after the
+    /// drawer renders.
+    pub queue_save_requested: bool,
 }
 
 impl Default for AppState {
@@ -179,6 +185,8 @@ impl Default for AppState {
             sleep_timer: None,
             lyrics_editor: Default::default(),
             pending_confirm: None,
+            queue_filter: String::new(),
+            queue_save_requested: false,
         }
     }
 }

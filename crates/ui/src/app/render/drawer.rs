@@ -128,6 +128,44 @@ impl ShadowPlayerApp {
                 self.settings_dirty = true;
             }
         }
+
+        self.save_queue_as_playlist_if_requested();
+    }
+
+    /// The queue panel's "Save as playlist" lands here: the drawer only
+    /// renders, so the prestigious bits (repository write, library
+    /// reload, toast) happen in the app that owns them.
+    fn save_queue_as_playlist_if_requested(&mut self) {
+        if !self.app_state.queue_save_requested {
+            return;
+        }
+        self.app_state.queue_save_requested = false;
+        let ids: Vec<_> = self.coordinator.queue().iter().map(|t| t.id).collect();
+        if ids.is_empty() {
+            self.toasts.info("The queue is empty");
+            return;
+        }
+        let name = format!("Queue ({} tracks)", ids.len());
+        match self.playlist_repo.create(&name, None) {
+            Ok(pl) => {
+                let mut added = 0usize;
+                for id in &ids {
+                    if self.playlist_repo.add_track(&pl.id, id).is_ok() {
+                        added += 1;
+                    } else {
+                        log::warn!("Could not add a queue track to the saved playlist");
+                    }
+                }
+                self.toasts
+                    .success(format!("Saved {added} tracks as “{name}”"));
+                self.reload_library();
+            }
+            Err(e) => {
+                log::warn!("Could not save the queue as a playlist: {e}");
+                self.toasts
+                    .error(format!("Could not save the queue as a playlist: {e}"));
+            }
+        }
     }
 
     /// Render dedicated, independent volume slider widget.

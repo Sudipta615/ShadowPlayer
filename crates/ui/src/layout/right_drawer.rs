@@ -50,6 +50,7 @@ pub fn render_right_drawer(
                 lyrics_editor: &mut app_state.lyrics_editor,
                 artwork: artwork_service,
                 theme,
+                queue_filter: &mut app_state.queue_filter,
             }
             .show(ui);
 
@@ -77,6 +78,15 @@ pub fn render_right_drawer(
             }
             if let Some(pos) = right_action.seek_to {
                 coordinator.seek(pos);
+            }
+            if right_action.shuffle_queue {
+                coordinator.shuffle_queue();
+            }
+            if right_action.remove_played {
+                coordinator.remove_played_from_queue();
+            }
+            if right_action.save_queue_as_playlist {
+                app_state.queue_save_requested = true;
             }
             if right_action.clear_queue {
                 app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {

@@ -23,6 +23,13 @@ pub struct RightPanelAction {
     pub save_lyrics: bool,
     /// Seek the current track to an absolute position (lyrics click).
     pub seek_to: Option<f32>,
+    /// Shuffle everything after the current track.
+    pub shuffle_queue: bool,
+    /// Drop played entries before the current track.
+    pub remove_played: bool,
+    /// Save the whole queue as a new playlist (handled by the app,
+    /// which owns the playlist repository and the library reload).
+    pub save_queue_as_playlist: bool,
 }
 
 pub struct RightPanel<'a> {
@@ -38,6 +45,9 @@ pub struct RightPanel<'a> {
     pub lyrics_editor: &'a mut crate::state::LyricsEditorState,
     pub artwork: &'a mut ArtworkService,
     pub theme: &'a Theme,
+    /// Queue filter text (Queue tab), owned by `AppState` so it
+    /// survives the panel being rebuilt every frame.
+    pub queue_filter: &'a mut String,
 }
 
 impl<'a> RightPanel<'a> {
@@ -50,6 +60,9 @@ impl<'a> RightPanel<'a> {
             clear_queue: false,
             save_lyrics: false,
             seek_to: None,
+            shuffle_queue: false,
+            remove_played: false,
+            save_queue_as_playlist: false,
         };
 
         ui.vertical(|ui| {
