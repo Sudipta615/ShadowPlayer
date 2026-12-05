@@ -50,6 +50,44 @@ impl AudioSession {
         self.handle.prepare_next(source);
     }
 
+    /// Pre-open one CUE track for a gapless/crossfade transition.
+    ///
+    /// The prepared source is the engine's `CueSegment` for this track, so
+    /// the transition starts at the track's offset in the album image
+    /// instead of at the top of the file. Returns `false` when the sheet
+    /// cannot be parsed, the audio file's sample rate cannot be probed
+    /// (the segment's frame bounds would be a guess), or the sheet has no
+    /// such track — the caller then falls back to preparing the plain
+    /// audio file, which at least warms the right decoder.
+    pub fn prepare_next_cue_track(
+        &self,
+        audio_path: impl AsRef<Path>,
+        cue_file: impl AsRef<Path>,
+        track_number: u32,
+    ) -> bool {
+        let audio_path = audio_path.as_ref();
+        let cue_file = cue_file.as_ref();
+        let Ok(sheet) = engine::decode::cue::CueSheet::parse_file(cue_file) else {
+            return false;
+        };
+        let probe = engine::decode::probe_metadata(audio_path);
+        let Some(sample_rate) = probe.sample_rate.filter(|r| *r > 0) else {
+            return false;
+        };
+        let segments = engine::engine::cue_split::expand_cue_sheet(
+            &sheet,
+            cue_file,
+            Some(probe.tags.duration_secs),
+            sample_rate,
+            PregapPolicy::AssignToPrevious,
+        );
+        let Some(segment) = segments.into_iter().find(|s| s.number == track_number) else {
+            return false;
+        };
+        self.prepare_next_source(AudioSource::CueSegment(Box::new(segment)));
+        true
+    }
+
     pub fn enqueue_file(&self, path: impl AsRef<Path>) {
         self.handle.enqueue_file(path.as_ref().to_path_buf());
     }

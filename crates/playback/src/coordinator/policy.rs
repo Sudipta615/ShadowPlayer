@@ -5,8 +5,9 @@ use log::{info, warn};
 use rand::seq::SliceRandom;
 
 use super::{
-    credited_listen_secs, MeasurementInputDevice, PlaybackCoordinator, RoomMeasurementEvent,
-    PLAY_THRESHOLD_SECS, SCROBBLE_FRACTION, SCROBBLE_MIN_SECS,
+    credited_listen_secs, play_threshold_secs, sibling_cue_candidates, MeasurementInputDevice,
+    PlaybackCoordinator, RoomMeasurementEvent, PLAY_THRESHOLD_SECS, SCROBBLE_FRACTION,
+    SCROBBLE_MIN_SECS,
 };
 
 impl PlaybackCoordinator {
@@ -132,6 +133,10 @@ impl PlaybackCoordinator {
                     // A track that reaches its natural end always counts.
                     if !self.play_registered {
                         if let Some(id) = self.current_track.as_ref().map(|t| t.id) {
+                            // The completion path only floors the credited
+                            // listening time; unlike `sample_listening` this
+                            // does not gate whether the play registers, so a
+                            // zero duration legitimately floors at zero here.
                             let threshold = self
                                 .current_track
                                 .as_ref()
@@ -319,7 +324,7 @@ impl PlaybackCoordinator {
             .as_ref()
             .map(|t| t.duration_secs)
             .unwrap_or(0.0);
-        let threshold = PLAY_THRESHOLD_SECS.min(duration);
+        let threshold = play_threshold_secs(duration);
         if self.listen_secs >= threshold {
             self.register_play(track_id, threshold, false);
         }
@@ -390,8 +395,36 @@ impl PlaybackCoordinator {
         if let Some(curr) = self.current_index {
             let next_idx = curr + 1;
             if next_idx < self.queue.len() {
-                let next_path = &self.queue[next_idx].path;
-                self.session.prepare_next_file(next_path);
+                let next_track = &self.queue[next_idx];
+                // A CUE row's stored path is a virtual `#cue:n#sheet` path
+                // no decoder can open. Resolve it the same way
+                // `open_and_play_track` does and prepare the track's
+                // segment at its offset, so a gapless album transition
+                // lands on the right track instead of failing silently
+                // (or restarting the album image from 0:00).
+                let path_str = next_track.path.to_string_lossy();
+                if let Some(cue) = domain::cue::parse_cue_virtual_path(&path_str) {
+                    let real_path = cue.audio_path();
+                    let mut candidates: Vec<std::path::PathBuf> = Vec::with_capacity(4);
+                    if let Some(sheet) = cue.sheet_path() {
+                        candidates.push(sheet);
+                    }
+                    candidates.extend(sibling_cue_candidates(&real_path));
+                    for sheet in candidates {
+                        if sheet.exists()
+                            && self.session.prepare_next_cue_track(
+                                &real_path,
+                                &sheet,
+                                cue.track_number,
+                            )
+                        {
+                            return;
+                        }
+                    }
+                    self.session.prepare_next_file(&real_path);
+                    return;
+                }
+                self.session.prepare_next_file(&next_track.path);
             }
         }
     }

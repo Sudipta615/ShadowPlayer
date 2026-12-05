@@ -99,6 +99,21 @@ pub struct PlaybackCoordinator {
 mod policy;
 mod queue;
 
+/// How much of a track must be heard before it counts as played.
+///
+/// A file with no known duration (a corrupt or partially indexed file)
+/// keeps the full [`PLAY_THRESHOLD_SECS`] bar. Taking `min(threshold,
+/// duration)` against a duration of 0 collapsed the bar to zero, so the
+/// first poll after pressing play registered a "play" nobody heard — and
+/// that phantom play then fed smart-playlist rules and the recommender.
+fn play_threshold_secs(duration_secs: f32) -> f32 {
+    if duration_secs > 0.0 {
+        PLAY_THRESHOLD_SECS.min(duration_secs)
+    } else {
+        PLAY_THRESHOLD_SECS
+    }
+}
+
 fn credited_listen_secs(last_position: f32, pos: f32) -> f32 {
     let delta = pos - last_position;
     if delta > 0.0 && delta <= MAX_CREDITED_STEP_SECS {
@@ -119,7 +134,17 @@ pub(crate) fn sibling_cue_candidates(real_path: &std::path::Path) -> [std::path:
 }
 #[cfg(test)]
 mod coordinator_unit_tests {
-    use super::credited_listen_secs;
+    use super::{credited_listen_secs, play_threshold_secs, PLAY_THRESHOLD_SECS};
+
+    /// An unknown duration must not collapse the play bar to zero.
+    #[test]
+    fn unknown_duration_keeps_the_full_play_threshold() {
+        assert_eq!(play_threshold_secs(0.0), PLAY_THRESHOLD_SECS);
+        assert_eq!(play_threshold_secs(-1.0), PLAY_THRESHOLD_SECS);
+        // Known durations cap the bar at the track length, as before.
+        assert_eq!(play_threshold_secs(10.0), 10.0);
+        assert_eq!(play_threshold_secs(3600.0), PLAY_THRESHOLD_SECS);
+    }
 
     /// A forward jump in the playhead is a seek, not listening.
     #[test]

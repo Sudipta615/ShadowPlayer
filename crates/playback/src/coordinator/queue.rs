@@ -206,9 +206,6 @@ impl PlaybackCoordinator {
             return;
         }
 
-        // Leaving the current track before it was heard is a skip.
-        self.register_skip();
-
         // The queue is already permuted when shuffle is on, so advancing is
         // simply "next in the list" in both modes.
         let next_idx = if let Some(curr) = self.current_index {
@@ -221,11 +218,21 @@ impl PlaybackCoordinator {
                 }
                 0
             } else {
+                // At the end of the queue with repeat off there is nowhere
+                // to advance to. Registering the skip first charged the
+                // last track with a skip for the crime of finishing.
                 return;
             }
         } else {
             0
         };
+
+        // Leaving the current track before it was heard is a skip — but
+        // only once an advance actually happens, and never for a
+        // same-track restart.
+        if self.current_index != Some(next_idx) {
+            self.register_skip();
+        }
 
         self.play_index(next_idx);
     }
@@ -242,9 +249,6 @@ impl PlaybackCoordinator {
             return;
         }
 
-        // Leaving the current track before it was heard is a skip.
-        self.register_skip();
-
         let prev_idx = if let Some(curr) = self.current_index {
             if curr > 0 {
                 curr - 1
@@ -256,6 +260,13 @@ impl PlaybackCoordinator {
         } else {
             0
         };
+
+        // Leaving the current track before it was heard is a skip.
+        // Restarting the same track (previous at index 0 with repeat off)
+        // is not leaving it, so it must not charge a skip.
+        if self.current_index != Some(prev_idx) {
+            self.register_skip();
+        }
 
         self.play_index(prev_idx);
     }
