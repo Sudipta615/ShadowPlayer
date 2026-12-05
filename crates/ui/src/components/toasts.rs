@@ -5,7 +5,10 @@
 //! never sees. This is the visible feedback channel: a small stack of pills in
 //! the bottom-centre that fade out on their own.
 //!
-//! Toasts carry no interaction — they never steal focus or eat clicks.
+//! Toasts are pointer-interactive but never steal keyboard focus: hovering
+//! pauses a toast's expiry (so a long error can actually be read), the text
+//! is selectable so a path in an error message can be copied, and each pill
+//! carries a dismiss button. They still never block work behind them.
 
 use std::time::{Duration, Instant};
 
@@ -48,8 +51,25 @@ impl ToastKind {
 struct Toast {
     message: String,
     kind: ToastKind,
-    born: Instant,
     ttl: Duration,
+    /// Visible time accumulated so far. Pauses while hovered, so expiry
+    /// is measured in time actually spent (not) reading the message.
+    age: Duration,
+    last_tick: Instant,
+    hovered: bool,
+}
+
+impl Toast {
+    fn tick(&mut self, now: Instant) {
+        if !self.hovered {
+            self.age += now.duration_since(self.last_tick);
+        }
+        self.last_tick = now;
+    }
+
+    fn expired(&self) -> bool {
+        self.age >= self.ttl
+    }
 }
 
 /// How long a toast stays fully visible before it starts fading.
@@ -69,7 +89,8 @@ impl ToastState {
         // collapse instead of stacking up.
         if let Some(last) = self.items.last_mut() {
             if last.message == message {
-                last.born = Instant::now();
+                last.age = Duration::ZERO;
+                last.last_tick = Instant::now();
                 return;
             }
         }
@@ -80,11 +101,14 @@ impl ToastState {
         // Longer messages get proportionally longer: a filesystem error
         // naming the path cannot be read in the time a "Saved" pill needs.
         let length_bonus = Duration::from_millis(((message.len() / 100).min(6) * 400) as u64);
+        let now = Instant::now();
         self.items.push(Toast {
             ttl: kind.base_ttl() + length_bonus,
             message,
             kind,
-            born: Instant::now(),
+            age: Duration::ZERO,
+            last_tick: now,
+            hovered: false,
         });
     }
 
@@ -108,7 +132,10 @@ impl ToastState {
     /// keep the frame loop ticking while one is on screen).
     pub fn prune(&mut self) -> bool {
         let now = Instant::now();
-        self.items.retain(|t| now.duration_since(t.born) < t.ttl);
+        for toast in &mut self.items {
+            toast.tick(now);
+        }
+        self.items.retain(|t| !t.expired());
         !self.items.is_empty()
     }
 
@@ -117,22 +144,25 @@ impl ToastState {
     }
 
     /// Draw the stack. No-op when there is nothing to show.
-    pub fn show(&self, ctx: &egui::Context, theme: &Theme) {
+    pub fn show(&mut self, ctx: &egui::Context, theme: &Theme) {
         if self.items.is_empty() {
             return;
         }
         let now = Instant::now();
+        for toast in &mut self.items {
+            toast.tick(now);
+        }
 
+        let mut dismissed: Vec<usize> = Vec::new();
         egui::Area::new(egui::Id::unique("shadowplayer_toasts"))
             .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -78.0))
             .order(egui::Order::Foreground)
-            .interactable(false)
+            .interactable(true)
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_sm);
                 ui.vertical_centered(|ui| {
-                    for t in &self.items {
-                        let age = now.duration_since(t.born);
-                        let remaining = t.ttl.saturating_sub(age);
+                    for (idx, t) in self.items.iter_mut().enumerate() {
+                        let remaining = t.ttl.saturating_sub(t.age);
                         // Fade only over the final stretch of the lifetime.
                         let alpha = if remaining < FADE {
                             remaining.as_secs_f32() / FADE.as_secs_f32()
@@ -146,6 +176,7 @@ impl ToastState {
                         let border = crate::theme::with_alpha(accent, a);
                         let text = crate::theme::with_alpha(theme.text_primary, a);
 
+                        let mut hovered = false;
                         egui::Frame::NONE
                             .fill(fill)
                             .stroke(egui::Stroke::new(1.0, border))
@@ -155,24 +186,58 @@ impl ToastState {
                                 theme.space_lg as i8,
                             ))
                             .show(ui, |ui| {
-                                let resp = ui.add(egui::Label::new(
-                                    egui::RichText::new(&t.message)
-                                        .font(crate::theme::font(12.5))
-                                        .color(text),
-                                ));
-                                // An alert role, so a screen reader announces
-                                // the message instead of leaving it as a
-                                // silent label on the page.
-                                resp.widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::Role::Alert,
-                                        true,
-                                        t.message.clone(),
-                                    )
+                                ui.horizontal(|ui| {
+                                    // Selectable so an error's path can be
+                                    // copied into a bug report.
+                                    let resp = ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(&t.message)
+                                                .font(crate::theme::font(12.5))
+                                                .color(text),
+                                        )
+                                        .selectable(true),
+                                    );
+                                    hovered |= resp.hovered();
+                                    // An alert role, so a screen reader announces
+                                    // the message instead of leaving it as a
+                                    // silent label on the page.
+                                    resp.widget_info(|| {
+                                        egui::WidgetInfo::labeled(
+                                            egui::Role::Alert,
+                                            true,
+                                            t.message.clone(),
+                                        )
+                                    });
+
+                                    let close_resp = ui.add(
+                                        egui::Button::new(
+                                            egui::RichText::new("×")
+                                                .font(crate::theme::font(14.0))
+                                                .color(text),
+                                        )
+                                        .min_size(Vec2::new(24.0, 24.0)),
+                                    );
+                                    hovered |= close_resp.hovered();
+                                    close_resp.widget_info(|| {
+                                        egui::WidgetInfo::labeled(
+                                            egui::Role::Button,
+                                            true,
+                                            "Dismiss notification",
+                                        )
+                                    });
+                                    if close_resp.clicked() {
+                                        dismissed.push(idx);
+                                    }
                                 });
                             });
+                        t.hovered = hovered;
                     }
                 });
             });
+        for idx in dismissed.into_iter().rev() {
+            if idx < self.items.len() {
+                self.items.remove(idx);
+            }
+        }
     }
 }
