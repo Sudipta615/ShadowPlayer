@@ -184,10 +184,11 @@ impl CdRipper {
         if let Some(parent) = final_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let wav_path = if options.format == RipFormat::Wav {
+        let wav_is_final = options.format == RipFormat::Wav;
+        let wav_path = if wav_is_final {
             final_path.clone()
         } else {
-            options.output_dir.join(format!(".{base}.rip.wav"))
+            rip_temp_wav_path(&final_path)
         };
         if let Some(parent) = wav_path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -219,8 +220,10 @@ impl CdRipper {
             // Buffered: a compact disc is 176,400 bytes of audio per second,
             // and an unbuffered `File` would turn that into one syscall per
             // two-byte sample.
-            let mut file =
-                std::io::BufWriter::with_capacity(64 * 1024, std::fs::File::create(&wav_path)?);
+            let mut file = std::io::BufWriter::with_capacity(
+                64 * 1024,
+                open_rip_wav(&wav_path, wav_is_final && options.overwrite)?,
+            );
             file.write_all(b"RIFF")?;
             file.write_all(&((36 + data_len) as u32).to_le_bytes())?;
             file.write_all(b"WAVEfmt ")?;
@@ -278,6 +281,7 @@ impl CdRipper {
                 sample_rate: None,
                 channels: None,
                 copy_tags: false,
+                overwrite: options.overwrite,
             };
             if let Err(error) = transcode::transcode(&wav_path, &final_path, &encode_options) {
                 let _ = std::fs::remove_file(&wav_path);
@@ -287,6 +291,47 @@ impl CdRipper {
             write_cd_tags(&final_path, disc, track)?;
         }
         Ok(final_path)
+    }
+}
+
+/// Unique intermediate WAV path for a rip that will be transcoded.
+///
+/// The previous fixed `.{base}.rip.wav` name in the output folder was
+/// predictable: a concurrent rip (or another user of a shared output
+/// folder) truncated the same file mid-rip. Pid + nanosecond stamp in
+/// the destination's own folder keeps the later encode on one
+/// filesystem while making collisions practically impossible.
+fn rip_temp_wav_path(final_path: &Path) -> PathBuf {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let stem = final_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("rip");
+    let parent = final_path.parent().unwrap_or(Path::new("."));
+    parent.join(format!(".{stem}.rip-{}-{stamp}.wav", std::process::id()))
+}
+
+/// Open the rip WAV without clobbering: `create_new` unless this file
+/// *is* the destination and the user explicitly allowed overwriting it.
+/// The exists-check at the top of `rip_one` alone lost the race against
+/// a file appearing (or a second rip starting) during the seek.
+fn open_rip_wav(path: &Path, allow_truncate: bool) -> Result<std::fs::File, MediaError> {
+    if allow_truncate {
+        return Ok(std::fs::File::create(path)?);
+    }
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    {
+        Ok(file) => Ok(file),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(MediaError::Cd(format!("exists:{}", path.display())))
+        }
+        Err(e) => Err(MediaError::Io(e)),
     }
 }
 

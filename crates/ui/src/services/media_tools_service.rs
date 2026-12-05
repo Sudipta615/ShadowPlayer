@@ -250,6 +250,7 @@ impl MediaToolsService {
                 sample_rate: None,
                 channels: None,
                 copy_tags,
+                overwrite,
             },
             None,
             overwrite,

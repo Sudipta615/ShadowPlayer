@@ -575,6 +575,7 @@ impl ShadowPlayerApp {
                                         None
                                     },
                                     copy_tags: self.dsp_state.settings_tab.converter_copy_tags,
+                                    overwrite: self.dsp_state.settings_tab.converter_overwrite,
                                 };
                                 let inputs =
                                     self.dsp_state.settings_tab.converter_input_files.clone();

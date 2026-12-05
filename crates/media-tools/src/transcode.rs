@@ -179,6 +179,12 @@ pub struct TranscodeOptions {
     /// Copy the source's editorial tags to the new file. On by default.
     #[serde(default = "default_true")]
     pub copy_tags: bool,
+    /// Replace an existing output file. When false (the default), an
+    /// output that appears between the caller's check and the install
+    /// fails the export instead of being silently replaced — the
+    /// install is a hard link, which cannot clobber.
+    #[serde(default)]
+    pub overwrite: bool,
 }
 
 fn default_true() -> bool {
@@ -192,6 +198,7 @@ impl Default for TranscodeOptions {
             sample_rate: None,
             channels: None,
             copy_tags: true,
+            overwrite: false,
         }
     }
 }
@@ -354,10 +361,10 @@ pub fn transcode(
             message: "the encoder did not create an output file".to_string(),
         });
     }
-    std::fs::rename(&temp, output).map_err(|error| {
+    if let Err(error) = install_temp(&temp, output, options.overwrite) {
         let _ = std::fs::remove_file(&temp);
-        MediaError::Io(error)
-    })?;
+        return Err(error);
+    }
 
     let mut warnings = Vec::new();
     let mut metadata_written = false;
@@ -667,6 +674,50 @@ impl Drop for SndFileWriter {
     }
 }
 
+/// Install the finished temporary file at `output`.
+///
+/// With `overwrite`, a rename (same filesystem by construction — the
+/// temp is a sibling). Without, a hard link: it fails with
+/// `AlreadyExists` instead of clobbering a file that appeared after the
+/// caller's existence check, which is exactly the race a plain rename
+/// loses on Unix. Falls back to a `create_new` copy if linking is
+/// refused for another reason. On success the temp name is gone; on
+/// failure the caller removes it.
+fn install_temp(temp: &Path, output: &Path, overwrite: bool) -> Result<(), MediaError> {
+    if overwrite {
+        return std::fs::rename(temp, output).map_err(MediaError::Io);
+    }
+    match std::fs::hard_link(temp, output) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(temp);
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(MediaError::InvalidInput(
+            format!("{} already exists; not overwritten", output.display()),
+        )),
+        Err(_) => {
+            use std::io::Write;
+            let mut source = std::fs::File::open(temp)?;
+            let mut dest = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(output)?;
+            let copied = std::io::copy(&mut source, &mut dest).and_then(|_| dest.flush());
+            drop(dest);
+            match copied {
+                Ok(_) => {
+                    let _ = std::fs::remove_file(temp);
+                    Ok(())
+                }
+                Err(e) => {
+                    let _ = std::fs::remove_file(output);
+                    Err(MediaError::Io(e))
+                }
+            }
+        }
+    }
+}
+
 /// A unique temporary file beside `output`, so the final rename is atomic on
 /// the same filesystem.
 fn temporary_sibling(output: &Path) -> PathBuf {
@@ -966,6 +1017,36 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Installing without overwrite must never clobber a file that
+    /// appeared after the caller's check; with overwrite it replaces.
+    #[test]
+    fn install_temp_never_clobbers_without_overwrite() {
+        let dir = std::env::temp_dir().join(format!("sp_install_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let temp = dir.join("export.part");
+        let dest = dir.join("song.flac");
+        std::fs::write(&temp, b"new audio").unwrap();
+        std::fs::write(&dest, b"precious original").unwrap();
+
+        let err = install_temp(&temp, &dest, false).unwrap_err();
+        assert!(err.to_string().contains("already exists"), "{err}");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"precious original");
+        assert!(temp.exists(), "temp survives for the caller to clean up");
+
+        install_temp(&temp, &dest, true).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"new audio");
+        assert!(!temp.exists());
+
+        // Fresh destination installs cleanly without overwrite too.
+        let dest2 = dir.join("fresh.flac");
+        std::fs::write(&temp, b"second").unwrap();
+        install_temp(&temp, &dest2, false).unwrap();
+        assert_eq!(std::fs::read(&dest2).unwrap(), b"second");
+        assert!(!temp.exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
