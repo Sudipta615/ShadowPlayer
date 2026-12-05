@@ -229,30 +229,79 @@ fn parse_bpm(raw: &str) -> Option<u16> {
     Some(value.round() as u16)
 }
 
-/// The audio file a standalone `.cue` sheet indexes, if one can be resolved.
+/// Resolve a sheet `FILE` name to an audio file *inside* the sheet's
+/// directory, or `None`.
 ///
-/// Prefers the sheet's own `FILE` reference and falls back to a sibling that
-/// shares the sheet's stem. The scanner uses this to index an album image
-/// *either* as CUE tracks *or* as one file, never as both.
-pub fn cue_referenced_audio(cue_path: &Path) -> Option<PathBuf> {
-    let sheet = audio_session::engine::decode::cue::CueSheet::parse_file(cue_path).ok()?;
+/// A cue sheet is untrusted input (imported playlists, downloaded rips):
+/// its `FILE` entries used to be joined unchecked, so `../../music/x.flac`
+/// or a symlink inside the folder indexed audio from outside the scanned
+/// library. Names with parent/root components or a different drive are
+/// refused outright, and the canonicalised candidate must stay under the
+/// canonicalised sheet directory.
+fn contained_audio_candidate(parent_dir: &Path, file_name: &str) -> Option<PathBuf> {
+    use std::path::Component;
+    // Rippers on Windows write backslashes; the engine normalises the
+    // same way when it expands a sheet for playback.
+    let normalised = file_name.replace('\\', "/");
+    let rel = Path::new(&normalised);
+    if rel.is_absolute()
+        || rel.components().any(|c| {
+            matches!(
+                c,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+    {
+        return None;
+    }
+    let candidate = parent_dir.join(rel);
+    if !candidate.is_file() {
+        return None;
+    }
+    let canon_parent = parent_dir.canonicalize().ok()?;
+    let canon = candidate.canonicalize().ok()?;
+    canon.starts_with(&canon_parent).then_some(candidate)
+}
+
+/// Every audio file a standalone `.cue` sheet indexes, contained in the
+/// sheet's own directory (multi-file sheets list one file per group of
+/// tracks). Falls back to a sibling sharing the sheet's stem when the
+/// sheet names no usable file. The scanner uses this to index each album
+/// image *either* as CUE tracks *or* as one file, never as both.
+pub fn cue_referenced_audios(cue_path: &Path) -> Vec<PathBuf> {
+    let Ok(sheet) = audio_session::engine::decode::cue::CueSheet::parse_file(cue_path) else {
+        return Vec::new();
+    };
     let parent_dir = cue_path.parent().unwrap_or(Path::new("."));
 
-    if let Some(name) = sheet.files.first() {
-        let candidate = parent_dir.join(name);
-        if candidate.exists() {
-            return Some(candidate);
+    let mut out: Vec<PathBuf> = Vec::new();
+    for name in &sheet.files {
+        if let Some(candidate) = contained_audio_candidate(parent_dir, name) {
+            if !out.contains(&candidate) {
+                out.push(candidate);
+            }
         }
+    }
+    if !out.is_empty() {
+        return out;
     }
 
-    let stem = cue_path.file_stem()?.to_str()?;
+    let Some(stem) = cue_path.file_stem().and_then(|s| s.to_str()) else {
+        return Vec::new();
+    };
     for ext in &["flac", "wav", "ape", "wv", "mp3", "m4a", "dsf", "dff"] {
-        let candidate = parent_dir.join(format!("{}.{}", stem, ext));
-        if candidate.exists() {
-            return Some(candidate);
+        let candidate = parent_dir.join(format!("{stem}.{ext}"));
+        if candidate.is_file() {
+            return vec![candidate];
         }
     }
-    None
+    Vec::new()
+}
+
+/// The (first) audio file a standalone `.cue` sheet indexes, if one can
+/// be resolved inside the sheet's directory.
+pub fn cue_referenced_audio(cue_path: &Path) -> Option<PathBuf> {
+    cue_referenced_audios(cue_path).into_iter().next()
 }
 
 /// Extract tracks from a standalone .cue sheet and resolve boundaries to audio files
@@ -269,11 +318,36 @@ pub fn extract_cue_metadata_indexed(
     let sheet = audio_session::engine::decode::cue::CueSheet::parse_file(cue_path)
         .map_err(|_| MetadataError::ExtractionFailed)?;
 
-    let audio_path = cue_referenced_audio(cue_path).ok_or(MetadataError::ExtractionFailed)?;
-
-    // Extract underlying audio file specs
-    let audio_meta = extract_metadata_indexed(&audio_path, sidecars)?;
-    let total_audio_duration = audio_meta.track.duration_secs;
+    let parent_dir = cue_path.parent().unwrap_or(Path::new("."));
+    // Resolve each track's own audio file first: multi-file sheets (one
+    // WAV per track — common for classical rips) name a FILE per group of
+    // tracks, and every track's times are relative to ITS file. The old
+    // code used only the sheet's first file for every track, giving the
+    // later files' tracks the first file's specs and zero durations.
+    // A FILE that escapes the sheet's directory never resolves (see
+    // `contained_audio_candidate`); the stem-sibling fallback applies
+    // only when the sheet names nothing usable.
+    let fallback = cue_referenced_audio(cue_path);
+    let resolved: Vec<Option<PathBuf>> = sheet
+        .tracks
+        .iter()
+        .map(|cue_track| {
+            let named = cue_track
+                .file
+                .as_deref()
+                .or_else(|| sheet.files.first().map(String::as_str));
+            named
+                .and_then(|name| contained_audio_candidate(parent_dir, name))
+                .or_else(|| fallback.clone())
+        })
+        .collect();
+    if resolved.iter().all(Option::is_none) {
+        return Err(MetadataError::ExtractionFailed);
+    }
+    // One probe per distinct audio file, shared by its tracks.
+    type CachedAudioMeta = (Track, Option<(Vec<u8>, String)>);
+    let mut meta_cache: std::collections::HashMap<PathBuf, CachedAudioMeta> =
+        std::collections::HashMap::new();
 
     let mut results = Vec::new();
     let track_count = sheet.tracks.len();
@@ -284,11 +358,30 @@ pub fn extract_cue_metadata_indexed(
         .as_secs() as i64;
 
     for (idx, cue_track) in sheet.tracks.iter().enumerate() {
+        let Some(audio_path) = resolved[idx].clone() else {
+            log::warn!(
+                "CUE track {} in {} names no usable audio file inside the sheet's folder; skipping",
+                cue_track.number,
+                cue_path.display()
+            );
+            continue;
+        };
+        if !meta_cache.contains_key(&audio_path) {
+            let meta = extract_metadata_indexed(&audio_path, sidecars)?;
+            meta_cache.insert(audio_path.clone(), (meta.track, meta.embedded_artwork));
+        }
+        let (audio_meta_track, embedded_artwork) =
+            meta_cache.get(&audio_path).expect("just inserted");
+        let audio_meta = audio_meta_track;
+
         let start_sec = cue_track.start_time_seconds();
-        let end_sec = if idx + 1 < track_count {
-            sheet.tracks[idx + 1].start_time_seconds()
-        } else {
-            total_audio_duration as f64
+        // The next track bounds this one only when it lives in the same
+        // file; at a FILE boundary the bound is this file's own length.
+        let end_sec = match resolved.get(idx + 1) {
+            Some(Some(next)) if *next == audio_path && idx + 1 < track_count => {
+                sheet.tracks[idx + 1].start_time_seconds()
+            }
+            _ => audio_meta.duration_secs as f64,
         };
         let duration = (end_sec - start_sec).max(0.0) as f32;
 
@@ -307,16 +400,16 @@ pub fn extract_cue_metadata_indexed(
             .performer
             .clone()
             .or_else(|| sheet.performer.clone())
-            .unwrap_or_else(|| audio_meta.track.artist.clone());
+            .unwrap_or_else(|| audio_meta.artist.clone());
         let album = sheet
             .title
             .clone()
-            .unwrap_or_else(|| audio_meta.track.album.clone());
+            .unwrap_or_else(|| audio_meta.album.clone());
         let year = sheet
             .date
             .as_ref()
             .and_then(|d| d.parse().ok())
-            .or(audio_meta.track.year);
+            .or(audio_meta.year);
 
         let track = Track {
             id: track_id,
@@ -324,35 +417,32 @@ pub fn extract_cue_metadata_indexed(
             title,
             artist,
             album,
-            genre: sheet
-                .genre
-                .clone()
-                .or_else(|| audio_meta.track.genre.clone()),
+            genre: sheet.genre.clone().or_else(|| audio_meta.genre.clone()),
             year,
             track_number: Some(cue_track.number),
             disc_number: Some(1),
             duration_secs: duration,
             bpm: None,
-            sample_rate: audio_meta.track.sample_rate,
-            channels: audio_meta.track.channels,
-            format: format!("CUE+{}", audio_meta.track.format),
-            bitrate_kbps: audio_meta.track.bitrate_kbps,
-            bit_depth: audio_meta.track.bit_depth,
-            is_lossless: audio_meta.track.is_lossless,
+            sample_rate: audio_meta.sample_rate,
+            channels: audio_meta.channels,
+            format: format!("CUE+{}", audio_meta.format),
+            bitrate_kbps: audio_meta.bitrate_kbps,
+            bit_depth: audio_meta.bit_depth,
+            is_lossless: audio_meta.is_lossless,
             replaygain_track_db: None,
             replaygain_track_peak: None,
             replaygain_album_db: None,
             replaygain_album_peak: None,
             r128_loudness_lufs: None,
-            file_size_bytes: audio_meta.track.file_size_bytes,
-            mtime_unix_secs: audio_meta.track.mtime_unix_secs,
-            mtime_nanos: audio_meta.track.mtime_nanos,
+            file_size_bytes: audio_meta.file_size_bytes,
+            mtime_unix_secs: audio_meta.mtime_unix_secs,
+            mtime_nanos: audio_meta.mtime_nanos,
             // CUE virtual tracks share one file, so they are never fingerprinted.
             content_hash: None,
             file_id: None,
             is_favorite: false,
             rating: 0,
-            has_lyrics: audio_meta.track.has_lyrics,
+            has_lyrics: audio_meta.has_lyrics,
             play_count: 0,
             skip_count: 0,
             last_played_at: None,
@@ -361,10 +451,13 @@ pub fn extract_cue_metadata_indexed(
 
         results.push(ExtractedMetadata {
             track,
-            embedded_artwork: audio_meta.embedded_artwork.clone(),
+            embedded_artwork: embedded_artwork.clone(),
         });
     }
 
+    if results.is_empty() {
+        return Err(MetadataError::ExtractionFailed);
+    }
     Ok(results)
 }
 
@@ -455,6 +548,99 @@ mod tests {
             "unknown, not invented 44100"
         );
         assert_eq!(extracted.track.channels, 0, "unknown, not invented stereo");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A multi-file sheet (one WAV per track) resolves each track
+    /// against its own FILE, with that file's duration bounding it —
+    /// the old code mapped every track onto the first file.
+    #[test]
+    fn multi_file_cue_resolves_each_track_to_its_file() {
+        let dir = temp_dir("cue_multi");
+        write_wav(&dir.join("one.wav"));
+        write_wav(&dir.join("two.wav"));
+        let sheet = dir.join("album.cue");
+        std::fs::write(
+            &sheet,
+            "FILE \"one.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\nFILE \"two.wav\" WAVE\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n",
+        )
+        .unwrap();
+
+        let tracks = extract_cue_metadata(&sheet).expect("multi-file sheet extracts");
+        assert_eq!(tracks.len(), 2);
+        assert!(
+            tracks[0].track.path.to_string_lossy().contains("one.wav"),
+            "track 1 in one.wav: {}",
+            tracks[0].track.path.display()
+        );
+        assert!(
+            tracks[1].track.path.to_string_lossy().contains("two.wav"),
+            "track 2 in two.wav: {}",
+            tracks[1].track.path.display()
+        );
+        for t in &tracks {
+            assert!(
+                t.track.duration_secs > 0.05,
+                "duration from its own file: {}",
+                t.track.duration_secs
+            );
+            assert_eq!(t.track.sample_rate, 44_100);
+        }
+        assert_eq!(
+            cue_referenced_audios(&sheet).len(),
+            2,
+            "scanner must cover both files"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A sheet whose FILE escapes its folder must not index outside
+    /// audio, however the path is spelled.
+    #[test]
+    fn cue_file_paths_cannot_escape_the_sheet_directory() {
+        let dir = temp_dir("cue_escape");
+        let outside = dir.parent().unwrap().join("outside.wav");
+        write_wav(&outside);
+        let sheet = dir.join("escape.cue");
+        std::fs::write(
+            &sheet,
+            "FILE \"../outside.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n",
+        )
+        .unwrap();
+
+        assert!(
+            cue_referenced_audios(&sheet).is_empty(),
+            "escaping FILE must not resolve"
+        );
+        assert!(extract_cue_metadata(&sheet).is_err());
+
+        let _ = std::fs::remove_file(&outside);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Single-file sheets keep working: the next track's index bounds
+    /// the current one.
+    #[test]
+    fn single_file_cue_uses_index_boundaries() {
+        let dir = temp_dir("cue_single");
+        write_wav(&dir.join("album.wav"));
+        let sheet = dir.join("album.cue");
+        std::fs::write(
+            &sheet,
+            "FILE \"album.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:00:04\n",
+        )
+        .unwrap();
+
+        let tracks = extract_cue_metadata(&sheet).expect("single-file sheet extracts");
+        assert_eq!(tracks.len(), 2);
+        assert!(
+            (tracks[0].track.duration_secs - 4.0 / 75.0).abs() < 0.02,
+            "track 1 ends at track 2's index: {}",
+            tracks[0].track.duration_secs
+        );
+        assert!(tracks[1].track.duration_secs > 0.0);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

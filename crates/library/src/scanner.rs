@@ -121,7 +121,7 @@ impl LibraryScanner {
                     .map(|e| e.eq_ignore_ascii_case("cue"))
                     .unwrap_or(false);
                 if is_cue {
-                    if let Some(audio) = metadata::cue_referenced_audio(p) {
+                    for audio in metadata::cue_referenced_audios(p) {
                         cue_covered.insert(audio);
                     }
                 }
@@ -446,7 +446,7 @@ impl LibraryScanner {
             if !is_cue {
                 continue;
             }
-            if let Some(audio) = metadata::cue_referenced_audio(path) {
+            for audio in metadata::cue_referenced_audios(path) {
                 covered.insert(audio);
             }
         }
