@@ -76,7 +76,15 @@ pub fn render_right_drawer(
                 coordinator.remove_from_queue(del_idx);
             }
             if right_action.clear_queue {
-                coordinator.clear_queue();
+                app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+                    title: "Clear queue".to_string(),
+                    message: "Clear the whole queue?\n\n\
+                              The playing and queued tracks leave the queue. \
+                              Your playlists and library are not affected."
+                        .to_string(),
+                    confirm_label: "Clear queue".to_string(),
+                    action: crate::state::app_state::ConfirmAction::ClearQueue,
+                });
             }
         },
     );

@@ -3,7 +3,33 @@ use crate::components::sidebar::NavItem;
 use crate::modals::edit_track_modal::EditTrackState;
 use crate::modals::playlist_editor_modal::PlaylistEditorState;
 use crate::state::sleep_timer::SleepTimer;
+use domain::ids::{PlaylistId, TrackId};
 use domain::models::{SortField, SortOrder, Track};
+
+/// A destructive action parked until the user confirms it.
+///
+/// Deleting library rows, playlists, and the queue used to fire on the
+/// click that requested it — one mis-click on a 16px trash icon was
+/// unrecoverable. Call sites now park the action here; the app renders
+/// one [`ConfirmRequest`] modal (see `app/modals.rs`) and executes only
+/// on an explicit confirm.
+#[derive(Debug, Clone)]
+pub struct ConfirmRequest {
+    pub title: String,
+    pub message: String,
+    /// Label of the destructive button ("Remove", "Delete", …).
+    pub confirm_label: String,
+    pub action: ConfirmAction,
+}
+
+#[derive(Debug, Clone)]
+pub enum ConfirmAction {
+    /// Remove library rows (audio files themselves are not deleted).
+    DeleteTracks(Vec<TrackId>),
+    DeletePlaylist(PlaylistId),
+    DeleteSmartPlaylist(PlaylistId),
+    ClearQueue,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum VisualizerMode {
@@ -96,6 +122,8 @@ pub struct AppState {
     pub sleep_timer: Option<SleepTimer>,
     /// Inline lyrics editor draft for the right-hand Lyrics tab.
     pub lyrics_editor: crate::state::LyricsEditorState,
+    /// A destructive action awaiting confirmation, if any.
+    pub pending_confirm: Option<ConfirmRequest>,
 }
 
 impl Default for AppState {
@@ -148,6 +176,7 @@ impl Default for AppState {
             edit_track: EditTrackState::default(),
             sleep_timer: None,
             lyrics_editor: Default::default(),
+            pending_confirm: None,
         }
     }
 }

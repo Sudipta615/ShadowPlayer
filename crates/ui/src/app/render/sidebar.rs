@@ -56,34 +56,40 @@ impl ShadowPlayerApp {
             self.smart_playlist_editor.open_new();
         }
         if let Some(id) = delete_playlist_id {
-            match self.playlist_repo.delete(&id) {
-                Ok(()) => {
-                    if self.app_state.active_nav == NavItem::Playlist(id) {
-                        self.app_state.active_nav = NavItem::Home;
-                    }
-                    self.reload_library();
-                }
-                Err(e) => {
-                    log::warn!("Could not delete playlist: {e}");
-                    self.toasts
-                        .error(format!("Could not delete the playlist: {e}"));
-                }
-            }
+            let name = self
+                .library_state
+                .playlists
+                .iter()
+                .find(|p| p.id == id)
+                .map(|p| p.name.clone())
+                .unwrap_or_else(|| "This playlist".to_string());
+            self.app_state.pending_confirm =
+                Some(crate::state::app_state::ConfirmRequest {
+                    title: "Delete playlist".to_string(),
+                    message: format!(
+                        "Delete \"{name}\"?\n\nIts track list will be gone. The songs themselves stay in your library."
+                    ),
+                    confirm_label: "Delete".to_string(),
+                    action: crate::state::app_state::ConfirmAction::DeletePlaylist(id),
+                });
         }
         if let Some(id) = delete_smart_playlist_id {
-            match self.smart_playlist_repo.delete(&id) {
-                Ok(()) => {
-                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                        self.app_state.active_nav = NavItem::Home;
-                    }
-                    self.reload_library();
-                }
-                Err(e) => {
-                    log::warn!("Could not delete smart playlist: {e}");
-                    self.toasts
-                        .error(format!("Could not delete the smart playlist: {e}"));
-                }
-            }
+            let name = self
+                .library_state
+                .smart_playlists
+                .iter()
+                .find(|p| p.id == id)
+                .map(|p| p.name.clone())
+                .unwrap_or_else(|| "This smart playlist".to_string());
+            self.app_state.pending_confirm =
+                Some(crate::state::app_state::ConfirmRequest {
+                    title: "Delete smart playlist".to_string(),
+                    message: format!(
+                        "Delete \"{name}\"?\n\nIts rules will be gone. Matching songs stay in your library."
+                    ),
+                    confirm_label: "Delete".to_string(),
+                    action: crate::state::app_state::ConfirmAction::DeleteSmartPlaylist(id),
+                });
         }
         if let Some(id) = edit_smart_playlist_id {
             if let Some(sp) = self

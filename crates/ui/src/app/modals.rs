@@ -1,8 +1,135 @@
 use super::*;
 
 impl ShadowPlayerApp {
+    /// Render the parked destructive-action confirmation, if any.
+    ///
+    /// Escape, the backdrop, the close button, and Cancel all mean
+    /// "keep everything"; only the destructive button executes. The
+    /// request is taken out of the state for the frame and put back
+    /// only when the dialog is still open with no decision.
+    pub(super) fn render_confirm_dialog(&mut self, ctx: &egui::Context) {
+        let Some(req) = self.app_state.pending_confirm.take() else {
+            return;
+        };
+        let mut confirmed = false;
+        let mut cancelled = false;
+        let theme = &self.theme;
+        let closed =
+            crate::dialog::show_modal(ctx, "confirm_destructive", &req.title, 380.0, theme, |ui| {
+                ui.set_max_width(340.0);
+                ui.label(
+                    egui::RichText::new(&req.message)
+                        .font(crate::theme::font(13.5))
+                        .color(theme.text_secondary),
+                );
+                ui.add_space(theme.space_xl);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let confirm_resp = ui.button(
+                        egui::RichText::new(&req.confirm_label)
+                            .font(crate::theme::font(13.5))
+                            .color(theme.destructive),
+                    );
+                    confirm_resp.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::Role::Button,
+                            true,
+                            req.confirm_label.clone(),
+                        )
+                    });
+                    if confirm_resp.clicked() {
+                        confirmed = true;
+                    }
+                    ui.add_space(theme.space_sm);
+                    if ui
+                        .button(egui::RichText::new("Cancel").font(crate::theme::font(13.5)))
+                        .clicked()
+                    {
+                        cancelled = true;
+                    }
+                });
+            });
+        if confirmed {
+            self.execute_confirm(req.action);
+        } else if !cancelled && !closed {
+            // Still open, no decision yet: park it back for the next frame.
+            self.app_state.pending_confirm = Some(req);
+        }
+    }
+
+    /// Execute a confirmed destructive action, reporting the outcome.
+    /// Failures are toasts (never log-only), and navigation/selection
+    /// state only moves when the delete actually happened.
+    fn execute_confirm(&mut self, action: crate::state::app_state::ConfirmAction) {
+        use crate::state::app_state::ConfirmAction;
+        match action {
+            ConfirmAction::DeleteTracks(ids) => {
+                let total = ids.len();
+                let mut removed = 0usize;
+                let mut first_err: Option<String> = None;
+                for id in &ids {
+                    match self.track_repo.delete(id) {
+                        Ok(()) => removed += 1,
+                        Err(e) => {
+                            log::warn!("Could not remove track {id} from the library: {e}");
+                            if first_err.is_none() {
+                                first_err = Some(e.to_string());
+                            }
+                        }
+                    }
+                }
+                self.library_state.clear_selection();
+                match first_err {
+                    Some(e) => self.toasts.error(format!(
+                        "Removed {removed} of {total} tracks; first failure: {e}"
+                    )),
+                    None => self.toasts.success(format!(
+                        "Removed {removed} track{} from the library",
+                        if removed == 1 { "" } else { "s" }
+                    )),
+                }
+                self.reload_library();
+            }
+            ConfirmAction::DeletePlaylist(id) => match self.playlist_repo.delete(&id) {
+                Ok(()) => {
+                    if self.app_state.active_nav == NavItem::Playlist(id) {
+                        self.app_state.active_nav = NavItem::Home;
+                    }
+                    self.reload_library();
+                    self.toasts.success("Playlist deleted");
+                }
+                Err(e) => {
+                    log::warn!("Could not delete playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not delete the playlist: {e}"));
+                }
+            },
+            ConfirmAction::DeleteSmartPlaylist(id) => match self.smart_playlist_repo.delete(&id) {
+                Ok(()) => {
+                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.active_nav = NavItem::Home;
+                    }
+                    self.reload_library();
+                    self.toasts.success("Smart playlist deleted");
+                }
+                Err(e) => {
+                    log::warn!("Could not delete smart playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not delete the smart playlist: {e}"));
+                }
+            },
+            ConfirmAction::ClearQueue => {
+                self.coordinator.clear_queue();
+                self.toasts.info("Queue cleared");
+            }
+        }
+    }
+
     pub(super) fn render_modals(&mut self, ctx: &egui::Context, current_track: Option<&Track>) {
         // 10. Modals Execution
+        // Destructive confirmations render first and above all: they guard
+        // an action the user already chose, and nothing else should stack
+        // on top of the decision.
+        self.render_confirm_dialog(ctx);
         self.render_dsp_and_tool_modals(ctx, current_track);
         self.render_editor_modals(ctx);
         self.render_history_modals(ctx);

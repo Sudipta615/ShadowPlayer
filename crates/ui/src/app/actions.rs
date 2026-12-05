@@ -9,9 +9,11 @@ impl ShadowPlayerApp {
     /// the plugin rack — open with no keyboard way out. One press closes one
     /// layer, so Escape never tears down the whole UI at once.
     pub(super) fn dismiss_foreground_overlay(&mut self) {
-        // Editors and dialogs that were opened deliberately, newest concept
-        // first.
-        if self.dsp_state.autoeq.is_open {
+        // A pending destructive confirmation is the frontmost layer:
+        // Escape cancels it (and never confirms).
+        if self.app_state.pending_confirm.is_some() {
+            self.app_state.pending_confirm = None;
+        } else if self.dsp_state.autoeq.is_open {
             self.dsp_state.autoeq.is_open = false;
         } else if self.app_state.bit_perfect_modal_open {
             self.app_state.bit_perfect_modal_open = false;

@@ -555,7 +555,24 @@ fn handle_songs_table_action(
         }
     }
     if let Some(rem_id) = action.remove_track {
-        let _ = track_repo.delete(&rem_id);
+        // Parked for confirmation: removing library rows is instant and
+        // unrecoverable, so it now takes an explicit second click.
+        let title = library_state
+            .displayed_tracks
+            .iter()
+            .find(|t| t.id == rem_id)
+            .map(|t| t.title.clone())
+            .unwrap_or_else(|| "This track".to_string());
+        app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+            title: "Remove from library".to_string(),
+            message: format!(
+                "Remove \"{title}\" from your library?\n\n\
+                 This deletes its library entry, ratings, history, and playlist \
+                 membership. The audio file itself is not deleted."
+            ),
+            confirm_label: "Remove".to_string(),
+            action: crate::state::app_state::ConfirmAction::DeleteTracks(vec![rem_id]),
+        });
     }
     if let Some(dsp_id) = action.open_dsp {
         // The per-track DSP editor works on any track, not just the one that
@@ -640,9 +657,18 @@ fn handle_songs_table_action(
     }
     if action.remove_selected {
         let ids: Vec<TrackId> = library_state.selected_track_ids.iter().copied().collect();
-        for id in ids {
-            let _ = track_repo.delete(&id);
+        if !ids.is_empty() {
+            app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+                title: "Remove from library".to_string(),
+                message: format!(
+                    "Remove {} tracks from your library?\n\n\
+                     This deletes their library entries, ratings, history, and \
+                     playlist membership. The audio files themselves are not deleted.",
+                    ids.len()
+                ),
+                confirm_label: "Remove".to_string(),
+                action: crate::state::app_state::ConfirmAction::DeleteTracks(ids),
+            });
         }
-        library_state.clear_selection();
     }
 }
