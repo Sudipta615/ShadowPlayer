@@ -44,6 +44,45 @@ fn track(title: &str, artist: &str, album: &str, favorite: bool, duration: f32) 
     }
 }
 
+/// The numeric/text fields behind the newer column sorts, with untagged
+/// tracks (year/bpm/bit depth `None`) sorting as 0 within their tiebreak.
+#[test]
+fn sorting_by_year_genre_plays_and_quality_fields() {
+    let mut old = track("Old", "B", "Second", false, 1.0);
+    old.year = Some(1970);
+    old.genre = Some("Rock".to_string());
+    old.play_count = 3;
+    old.bit_depth = Some(16);
+    let mut new = track("New", "A", "First", false, 1.0);
+    new.year = Some(2024);
+    new.genre = Some("Ambient".to_string());
+    new.play_count = 50;
+    new.bit_depth = Some(24);
+    new.sample_rate = 96000;
+    new.bpm = Some(128);
+    let untagged = track("Untagged", "C", "Third", false, 1.0);
+
+    let mut tracks = vec![new.clone(), untagged.clone(), old.clone()];
+    sort_tracks(&mut tracks, SortField::Year, SortOrder::Ascending);
+    assert_eq!(titles(&tracks), ["Untagged", "Old", "New"]);
+
+    let mut tracks = vec![new.clone(), untagged.clone(), old.clone()];
+    sort_tracks(&mut tracks, SortField::Genre, SortOrder::Ascending);
+    assert_eq!(titles(&tracks), ["Untagged", "New", "Old"]);
+
+    let mut tracks = vec![new.clone(), untagged.clone(), old.clone()];
+    sort_tracks(&mut tracks, SortField::PlayCount, SortOrder::Descending);
+    assert_eq!(titles(&tracks), ["New", "Old", "Untagged"]);
+
+    let mut tracks = vec![old.clone(), new.clone()];
+    sort_tracks(&mut tracks, SortField::SampleRate, SortOrder::Descending);
+    assert_eq!(titles(&tracks), ["New", "Old"]);
+    sort_tracks(&mut tracks, SortField::BitDepth, SortOrder::Descending);
+    assert_eq!(titles(&tracks), ["New", "Old"]);
+    sort_tracks(&mut tracks, SortField::Bpm, SortOrder::Ascending);
+    assert_eq!(titles(&tracks), ["Old", "New"]);
+}
+
 fn titles(tracks: &[Track]) -> Vec<&str> {
     tracks.iter().map(|t| t.title.as_str()).collect()
 }

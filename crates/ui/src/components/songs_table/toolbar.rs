@@ -471,6 +471,12 @@ const SORT_FIELDS: &[(SortField, &str)] = &[
     (SortField::DateAdded, "Added"),
     (SortField::Favorite, "Favorites"),
     (SortField::Rating, "Rating"),
+    (SortField::Year, "Year"),
+    (SortField::Genre, "Genre"),
+    (SortField::PlayCount, "Plays"),
+    (SortField::Bpm, "BPM"),
+    (SortField::BitDepth, "Bit Depth"),
+    (SortField::SampleRate, "Sample Rate"),
 ];
 
 /// The short name of a sort field, as shown on the sort pill.

@@ -124,6 +124,77 @@ pub fn sort_tracks(tracks: &mut [Track], field: SortField, order: SortOrder) {
                 }
             });
         }
+        SortField::Year => {
+            let album = KeyTable::new(tracks, |t| &t.album);
+            idx.sort_unstable_by(|&a, &b| {
+                let primary = tracks[a]
+                    .year
+                    .unwrap_or(0)
+                    .cmp(&tracks[b].year.unwrap_or(0));
+                let primary = if desc { primary.reverse() } else { primary };
+                primary
+                    .then_with(|| album.get(a).cmp(album.get(b)))
+                    .then_with(|| {
+                        tracks[a]
+                            .track_number
+                            .unwrap_or(0)
+                            .cmp(&tracks[b].track_number.unwrap_or(0))
+                    })
+            });
+        }
+        SortField::Genre => {
+            let genre = KeyTable::new(tracks, |t| t.genre.as_deref().unwrap_or(""));
+            let artist = KeyTable::new(tracks, |t| &t.artist);
+            let album = KeyTable::new(tracks, |t| &t.album);
+            idx.sort_unstable_by(|&a, &b| {
+                let primary = genre.get(a).cmp(genre.get(b));
+                let primary = if desc { primary.reverse() } else { primary };
+                primary
+                    .then_with(|| artist.get(a).cmp(artist.get(b)))
+                    .then_with(|| album.get(a).cmp(album.get(b)))
+                    .then_with(|| {
+                        tracks[a]
+                            .track_number
+                            .unwrap_or(0)
+                            .cmp(&tracks[b].track_number.unwrap_or(0))
+                    })
+            });
+        }
+        SortField::PlayCount => {
+            let title = KeyTable::new(tracks, |t| &t.title);
+            idx.sort_unstable_by(|&a, &b| {
+                let primary = tracks[a].play_count.cmp(&tracks[b].play_count);
+                let primary = if desc { primary.reverse() } else { primary };
+                primary.then_with(|| title.get(a).cmp(title.get(b)))
+            });
+        }
+        SortField::Bpm => {
+            let title = KeyTable::new(tracks, |t| &t.title);
+            idx.sort_unstable_by(|&a, &b| {
+                let primary = tracks[a].bpm.unwrap_or(0).cmp(&tracks[b].bpm.unwrap_or(0));
+                let primary = if desc { primary.reverse() } else { primary };
+                primary.then_with(|| title.get(a).cmp(title.get(b)))
+            });
+        }
+        SortField::BitDepth => {
+            let title = KeyTable::new(tracks, |t| &t.title);
+            idx.sort_unstable_by(|&a, &b| {
+                let primary = tracks[a]
+                    .bit_depth
+                    .unwrap_or(0)
+                    .cmp(&tracks[b].bit_depth.unwrap_or(0));
+                let primary = if desc { primary.reverse() } else { primary };
+                primary.then_with(|| title.get(a).cmp(title.get(b)))
+            });
+        }
+        SortField::SampleRate => {
+            let title = KeyTable::new(tracks, |t| &t.title);
+            idx.sort_unstable_by(|&a, &b| {
+                let primary = tracks[a].sample_rate.cmp(&tracks[b].sample_rate);
+                let primary = if desc { primary.reverse() } else { primary };
+                primary.then_with(|| title.get(a).cmp(title.get(b)))
+            });
+        }
         SortField::Favorite => unreachable!("handled above"),
     }
 

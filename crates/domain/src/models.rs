@@ -241,6 +241,18 @@ pub enum SortField {
     /// The listener's star rating, 0–5. Unlike Favorites this is a normal
     /// numeric key, so descending puts the five-star tracks first.
     Rating,
+    /// Release year (untagged tracks sort as year 0).
+    Year,
+    /// Genre, then artist/album/track — the discography order.
+    Genre,
+    /// Play count: descending is "most played" without a separate view.
+    PlayCount,
+    /// BPM from tags (untagged sorts as 0).
+    Bpm,
+    /// Source bit depth (unknown sorts as 0).
+    BitDepth,
+    /// Source sample rate (unknown sorts as 0).
+    SampleRate,
 }
 
 impl std::fmt::Display for SortField {
@@ -254,6 +266,12 @@ impl std::fmt::Display for SortField {
             Self::DateAdded => write!(f, "Date Added"),
             Self::Favorite => write!(f, "Favorites"),
             Self::Rating => write!(f, "Rating"),
+            Self::Year => write!(f, "Year"),
+            Self::Genre => write!(f, "Genre"),
+            Self::PlayCount => write!(f, "Play Count"),
+            Self::Bpm => write!(f, "BPM"),
+            Self::BitDepth => write!(f, "Bit Depth"),
+            Self::SampleRate => write!(f, "Sample Rate"),
         }
     }
 }

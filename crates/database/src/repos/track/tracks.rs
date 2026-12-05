@@ -310,6 +310,14 @@ impl TrackRepo {
                 // directions the caller may ask for.
                 SortField::Favorite => "is_favorite DESC, title COLLATE NOCASE",
                 SortField::Rating => "rating, title COLLATE NOCASE",
+                SortField::Year => "year, album COLLATE NOCASE, track_number",
+                SortField::Genre => {
+                    "genre COLLATE NOCASE, artist COLLATE NOCASE, album COLLATE NOCASE, track_number"
+                }
+                SortField::PlayCount => "play_count, title COLLATE NOCASE",
+                SortField::Bpm => "bpm, title COLLATE NOCASE",
+                SortField::BitDepth => "bit_depth, title COLLATE NOCASE",
+                SortField::SampleRate => "sample_rate, title COLLATE NOCASE",
             };
             let dir = match order {
                 SortOrder::Ascending => "ASC",

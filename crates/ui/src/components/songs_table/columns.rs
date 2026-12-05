@@ -61,12 +61,20 @@ impl SongColumn {
     }
 
     /// The sort key this column maps to, if the table supports sorting by it.
+    /// Codec is display-only: grouping by format is a filter concern, and a
+    /// codec ordering would scatter every album across the list.
     pub fn sort_field(self) -> Option<SortField> {
         match self {
             SongColumn::Title => Some(SortField::Title),
             SongColumn::Artist => Some(SortField::Artist),
             SongColumn::Album => Some(SortField::Album),
-            _ => None,
+            SongColumn::Year => Some(SortField::Year),
+            SongColumn::Genre => Some(SortField::Genre),
+            SongColumn::BitDepth => Some(SortField::BitDepth),
+            SongColumn::SampleRate => Some(SortField::SampleRate),
+            SongColumn::Bpm => Some(SortField::Bpm),
+            SongColumn::PlayCount => Some(SortField::PlayCount),
+            SongColumn::Codec => None,
         }
     }
 
