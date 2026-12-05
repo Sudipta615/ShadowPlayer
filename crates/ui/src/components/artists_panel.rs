@@ -231,23 +231,30 @@ impl<'a> ArtistsView<'a> {
                     );
                 });
             } else {
+                // Virtualized like the albums grid: only the rows on
+                // screen are built, so a 10k-artist library costs the
+                // same per frame as a 10-artist one.
+                let card_w = self.theme.card_w;
+                let card_h = 160.0;
+                let avail_w = ui.available_width();
+                let gap = self.theme.card_gutter;
+                let cols = ((avail_w + gap) / (card_w + gap)).floor().max(1.0) as usize;
+                let total_rows = self.artists.len().div_ceil(cols);
+                let row_height = card_h + gap;
+
                 egui::ScrollArea::vertical()
                     .id_salt("artists_grid_scroll")
-                    .show(ui, |ui| {
-                        let card_w = self.theme.card_w;
-                        let card_h = 160.0;
-                        let avail_w = ui.available_width();
+                    .show_rows(ui, row_height, total_rows, |ui, row_range| {
                         // Bound the cover decoding per frame, exactly as the
                         // songs table does.
                         let ctx = ui.ctx().clone();
                         let mut art_budget = 8usize;
-                        let gap = self.theme.card_gutter;
-                        let cols = ((avail_w + gap) / (card_w + gap)).floor().max(1.0) as usize;
-
-                        egui::Grid::new("artists_grid")
-                            .spacing(Vec2::new(self.theme.card_gutter, self.theme.card_gutter))
-                            .show(ui, |ui| {
-                                for (idx, artist) in self.artists.iter().enumerate() {
+                        for row_idx in row_range {
+                            let start = row_idx * cols;
+                            let end = (start + cols).min(self.artists.len());
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(gap, 0.0);
+                                for artist in &self.artists[start..end] {
                                     let (rect, resp) = ui.allocate_exact_size(
                                         Vec2::new(card_w, card_h),
                                         Sense::click(),
@@ -333,7 +340,7 @@ impl<'a> ArtistsView<'a> {
                                     // Artist Name
                                     let name_galley = truncated_galley(
                                         &p,
-                                        artist.name.clone(),
+                                        artist.name.as_str(),
                                         crate::theme::font(13.2),
                                         self.theme.text_primary,
                                         rect.width() - 12.0,
@@ -363,12 +370,9 @@ impl<'a> ArtistsView<'a> {
                                     if resp.clicked() {
                                         *self.selected_artist = Some(artist.name.clone());
                                     }
-
-                                    if (idx + 1) % cols == 0 {
-                                        ui.end_row();
-                                    }
                                 }
                             });
+                        }
                     });
             }
         }

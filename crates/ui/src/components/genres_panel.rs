@@ -205,19 +205,25 @@ impl<'a> GenresView<'a> {
                     );
                 });
             } else {
+                // Virtualized like the albums grid: only visible rows
+                // are built, whatever the library size.
+                let card_w = self.theme.card_w;
+                let card_h = 76.0;
+                let avail_w = ui.available_width();
+                let gap = self.theme.card_gutter;
+                let cols = ((avail_w + gap) / (card_w + gap)).floor().max(1.0) as usize;
+                let total_rows = self.genres.len().div_ceil(cols);
+                let row_height = card_h + gap;
+
                 egui::ScrollArea::vertical()
                     .id_salt("genres_grid_scroll")
-                    .show(ui, |ui| {
-                        let card_w = self.theme.card_w;
-                        let card_h = 76.0;
-                        let avail_w = ui.available_width();
-                        let gap = self.theme.card_gutter;
-                        let cols = ((avail_w + gap) / (card_w + gap)).floor().max(1.0) as usize;
-
-                        egui::Grid::new("genres_grid")
-                            .spacing(Vec2::new(self.theme.card_gutter, self.theme.card_gutter))
-                            .show(ui, |ui| {
-                                for (idx, genre) in self.genres.iter().enumerate() {
+                    .show_rows(ui, row_height, total_rows, |ui, row_range| {
+                        for row_idx in row_range {
+                            let start = row_idx * cols;
+                            let end = (start + cols).min(self.genres.len());
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(gap, 0.0);
+                                for genre in &self.genres[start..end] {
                                     let (rect, resp) = ui.allocate_exact_size(
                                         Vec2::new(card_w, card_h),
                                         Sense::click(),
@@ -285,12 +291,9 @@ impl<'a> GenresView<'a> {
                                     if resp.clicked() {
                                         *self.selected_genre = Some(genre.name.clone());
                                     }
-
-                                    if (idx + 1) % cols == 0 {
-                                        ui.end_row();
-                                    }
                                 }
                             });
+                        }
                     });
             }
         }
