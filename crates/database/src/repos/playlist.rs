@@ -152,6 +152,51 @@ impl PlaylistRepo {
             .as_secs() as i64;
         self.db.with_conn(|conn| {
             let tx = conn.transaction()?;
+            // Fast path when stored positions are the contiguous 0..n-1 the
+            // writers below maintain: only the rows between `from` and `to`
+            // shift, by one slot. The old code rewrote every row's position
+            // (100k UPDATEs for one drag on a huge playlist). Anything
+            // non-contiguous (legacy data) falls back to the full renumber,
+            // which also repairs the invariant.
+            let (count, max_position): (i64, i64) = tx.query_row(
+                "SELECT COUNT(*), COALESCE(MAX(position), -1)
+                 FROM playlist_tracks WHERE playlist_id = ?1;",
+                params![playlist_id.to_string()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            if count > 0 && max_position == count - 1 {
+                if from >= count as usize || to >= count as usize {
+                    return Ok(());
+                }
+                let moved_id: String = tx.query_row(
+                    "SELECT id FROM playlist_tracks WHERE playlist_id = ?1 AND position = ?2;",
+                    params![playlist_id.to_string(), from as i64],
+                    |r| r.get(0),
+                )?;
+                if from < to {
+                    tx.execute(
+                        "UPDATE playlist_tracks SET position = position - 1
+                         WHERE playlist_id = ?1 AND position > ?2 AND position <= ?3;",
+                        params![playlist_id.to_string(), from as i64, to as i64],
+                    )?;
+                } else {
+                    tx.execute(
+                        "UPDATE playlist_tracks SET position = position + 1
+                         WHERE playlist_id = ?1 AND position >= ?2 AND position < ?3;",
+                        params![playlist_id.to_string(), to as i64, from as i64],
+                    )?;
+                }
+                tx.execute(
+                    "UPDATE playlist_tracks SET position = ?1 WHERE id = ?2;",
+                    params![to as i64, moved_id],
+                )?;
+                tx.execute(
+                    "UPDATE playlists SET updated_at = ?1 WHERE id = ?2;",
+                    params![now, playlist_id.to_string()],
+                )?;
+                tx.commit()?;
+                return Ok(());
+            }
             let mut row_ids: Vec<String> = {
                 let mut stmt = tx.prepare(
                     "SELECT id FROM playlist_tracks
@@ -346,6 +391,52 @@ impl PlaylistRepo {
             .as_secs() as i64;
         self.db.with_conn(|conn| {
             let tx = conn.transaction()?;
+            // Contiguous fast path: note the gap positions first, delete,
+            // then shift each gap's successors down by one (largest gap
+            // first, so earlier shifts never disturb a later gap's
+            // threshold). The old code rewrote every row's position —
+            // 100k UPDATEs for one delete on a huge playlist. Order within
+            // ties is deterministic, unlike the correlated-subquery
+            // renumber this replaced (its result depended on SQLite's
+            // unspecified scan order). Non-contiguous legacy data falls
+            // through to the explicit ordered renumber below.
+            let (count, max_position): (i64, i64) = tx.query_row(
+                "SELECT COUNT(*), COALESCE(MAX(position), -1)
+                 FROM playlist_tracks WHERE playlist_id = ?1;",
+                params![playlist_id.to_string()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            if count > 0 && max_position == count - 1 {
+                let gaps: Vec<i64> = {
+                    let mut stmt = tx.prepare(
+                        "SELECT position FROM playlist_tracks
+                         WHERE playlist_id = ?1 AND track_id = ?2
+                         ORDER BY position DESC;",
+                    )?;
+                    let rows = stmt.query_map(
+                        params![playlist_id.to_string(), track_id.to_string()],
+                        |row| row.get::<_, i64>(0),
+                    )?;
+                    rows.collect::<Result<Vec<_>>>()?
+                };
+                tx.execute(
+                    "DELETE FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2;",
+                    params![playlist_id.to_string(), track_id.to_string()],
+                )?;
+                for gap in gaps {
+                    tx.execute(
+                        "UPDATE playlist_tracks SET position = position - 1
+                         WHERE playlist_id = ?1 AND position > ?2;",
+                        params![playlist_id.to_string(), gap],
+                    )?;
+                }
+                tx.execute(
+                    "UPDATE playlists SET updated_at = ?1 WHERE id = ?2;",
+                    params![now, playlist_id.to_string()],
+                )?;
+                tx.commit()?;
+                return Ok(());
+            }
             tx.execute(
                 "DELETE FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2;",
                 params![playlist_id.to_string(), track_id.to_string()],

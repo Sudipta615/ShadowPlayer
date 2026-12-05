@@ -263,6 +263,51 @@ mod unit {
         );
     }
 
+    /// Removing a duplicated track compacts every gap (range shifts),
+    /// preserving the order of everything else.
+    #[test]
+    fn removing_a_duplicated_track_compacts_all_gaps() {
+        let db = Database::in_memory().expect("In-memory DB creation failed");
+        let tracks = TrackRepo::new(db.clone());
+        let playlists = PlaylistRepo::new(db.clone());
+
+        let mk = |title: &str| {
+            let t = sample_track(
+                TrackId::new(),
+                &format!("/music/dup-{title}.flac"),
+                title,
+                "X",
+                "Album",
+            );
+            tracks.upsert(&t).unwrap();
+            t
+        };
+        let (ta, tb, tc) = (mk("A"), mk("B"), mk("C"));
+        let pl = playlists.create("Dups", None).unwrap();
+        for t in [&ta, &tb, &ta, &tc, &ta] {
+            playlists.add_track(&pl.id, &t.id).unwrap();
+        }
+
+        playlists.remove_track(&pl.id, &ta.id).unwrap();
+        let titles: Vec<_> = playlists
+            .get_tracks(&pl.id)
+            .unwrap()
+            .into_iter()
+            .map(|t| t.title)
+            .collect();
+        assert_eq!(titles, ["B", "C"]);
+
+        // And a range move across the compacted list still lands right.
+        playlists.move_track(&pl.id, 1, 0).unwrap();
+        let titles: Vec<_> = playlists
+            .get_tracks(&pl.id)
+            .unwrap()
+            .into_iter()
+            .map(|t| t.title)
+            .collect();
+        assert_eq!(titles, ["C", "B"]);
+    }
+
     #[test]
     fn reordering_playlist_tracks_renumbers_positions() {
         let db = Database::in_memory().expect("In-memory DB creation failed");
