@@ -11,6 +11,67 @@ use super::{
 };
 use crate::MediaError;
 
+/// Largest text response (release JSON, checksum files) accepted. These
+/// are small by nature; an unbounded `into_string` let a hostile or
+/// broken endpoint stream gigabytes into memory.
+const MAX_TEXT_BYTES: u64 = 4 * 1024 * 1024;
+/// Hard ceiling for one asset download when the release publishes no
+/// size (or lies smaller): bigger than any ShadowPlayer artefact, small
+/// enough that a slow-drip server cannot fill the disk — the per-read
+/// timeout alone never bounds total bytes.
+const MAX_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
+/// Slack over the published asset size before aborting.
+const DOWNLOAD_SLACK_BYTES: u64 = 1024 * 1024;
+
+/// Update material may only be fetched from GitHub over HTTPS. Asset
+/// URLs come from release JSON, which a compromised release could point
+/// anywhere; the checksum sidecar is only as trustworthy as its host, so
+/// both go through the same allowlist. Release downloads redirect to
+/// `objects.githubusercontent.com` / `release-assets...`, which ureq
+/// follows after the initial (validated) URL.
+fn ensure_trusted_url(url: &str) -> Result<(), MediaError> {
+    const TRUSTED_PREFIXES: [&str; 4] = [
+        "https://github.com/",
+        "https://api.github.com/",
+        "https://objects.githubusercontent.com/",
+        "https://release-assets.githubusercontent.com/",
+    ];
+    if TRUSTED_PREFIXES.iter().any(|p| url.starts_with(p)) {
+        Ok(())
+    } else {
+        Err(MediaError::InvalidInput(format!(
+            "refusing to fetch update material from an untrusted URL: {url}"
+        )))
+    }
+}
+
+/// A repository slug must be exactly `owner/name` with conservative
+/// characters — it is interpolated into the API URL, so anything else
+/// (extra path segments, traversal) is refused before any request.
+fn ensure_valid_repository(repository: &str) -> Result<(), MediaError> {
+    let valid = match repository.split_once('/') {
+        Some((owner, name)) => {
+            !owner.is_empty()
+                && !name.is_empty()
+                && !name.contains('/')
+                && owner
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        }
+        None => false,
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(MediaError::InvalidInput(format!(
+            "invalid update repository {repository:?} (expected owner/name)"
+        )))
+    }
+}
+
 pub struct UpdateClient {
     repository: String,
     enabled: bool,
@@ -45,6 +106,7 @@ impl UpdateClient {
 
     /// Fetch the latest release. Disabled clients refuse without networking.
     pub fn check(&self, current_version: &str) -> Result<UpdateCheck, MediaError> {
+        ensure_valid_repository(&self.repository)?;
         if !self.enabled {
             return Err(MediaError::UpdateDisabled);
         }
@@ -92,7 +154,7 @@ impl UpdateClient {
                 final_path.display()
             )));
         }
-        let bytes = self.download_to(&asset.url, &final_path, &expected)?;
+        let bytes = self.download_to(&asset.url, &final_path, &expected, asset.size)?;
         Ok(VerifiedDownload {
             path: final_path,
             version: release.version.clone(),
@@ -142,14 +204,25 @@ impl UpdateClient {
     }
 
     fn get_text(&self, url: &str) -> Result<String, MediaError> {
+        ensure_trusted_url(url)?;
         let response = self
             .agent
             .get(url)
             .call()
             .map_err(|error| MediaError::Network(format!("GET {url}: {error}")))?;
-        response
-            .into_string()
-            .map_err(|error| MediaError::Network(format!("reading {url}: {error}")))
+        // Bounded read: one byte past the cap proves overflow without
+        // ever holding more than the cap plus one in memory.
+        let mut reader = response.into_reader().take(MAX_TEXT_BYTES + 1);
+        let mut text = String::new();
+        reader
+            .read_to_string(&mut text)
+            .map_err(|error| MediaError::Network(format!("reading {url}: {error}")))?;
+        if text.len() as u64 > MAX_TEXT_BYTES {
+            return Err(MediaError::Network(format!(
+                "{url} returned more than {MAX_TEXT_BYTES} bytes; refusing it"
+            )));
+        }
+        Ok(text)
     }
 
     /// Stream the response into a temporary sibling, hashing as it is written,
@@ -159,7 +232,18 @@ impl UpdateClient {
         url: &str,
         destination: &Path,
         expected: &str,
+        expected_size: u64,
     ) -> Result<u64, MediaError> {
+        ensure_trusted_url(url)?;
+        // Bound total bytes: the published size plus slack when known,
+        // the hard ceiling otherwise. Without this a slow-drip server
+        // (each read inside the 60s timeout) fills the disk indefinitely
+        // and the checksum mismatch is only discovered at the end.
+        let cap = if expected_size > 0 {
+            expected_size.saturating_add(DOWNLOAD_SLACK_BYTES)
+        } else {
+            MAX_DOWNLOAD_BYTES
+        };
         if let Some(parent) = destination.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -194,6 +278,13 @@ impl UpdateClient {
                     return Err(MediaError::Io(error));
                 }
                 bytes += read as u64;
+                if bytes > cap {
+                    drop(file);
+                    let _ = std::fs::remove_file(&temp);
+                    return Err(MediaError::Network(format!(
+                        "download from {url} exceeded {cap} bytes; aborting"
+                    )));
+                }
             }
             file.sync_all()?;
         }
@@ -226,4 +317,61 @@ fn build_agent() -> ureq::Agent {
         .timeout_read(Duration::from_secs(60))
         .timeout_write(Duration::from_secs(60))
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_https_github_urls_are_trusted() {
+        for url in [
+            "https://github.com/Sudipta615/ShadowPlayer/releases/download/v1/x.tar.gz",
+            "https://api.github.com/repos/Sudipta615/ShadowPlayer/releases/latest",
+            "https://objects.githubusercontent.com/github-production-release-asset/1/x",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1/x",
+        ] {
+            assert!(ensure_trusted_url(url).is_ok(), "trusted: {url}");
+        }
+        for url in [
+            "http://github.com/Sudipta615/ShadowPlayer/releases/download/v1/x",
+            "https://evil.example.com/payload.tar.gz",
+            "https://github.com.evil.example.com/x",
+            "https://api.github.com.evil.example.com/x",
+            "ftp://github.com/x",
+            "github.com/x",
+            "",
+        ] {
+            assert!(ensure_trusted_url(url).is_err(), "untrusted: {url}");
+        }
+    }
+
+    #[test]
+    fn repository_must_be_a_plain_slug() {
+        assert!(ensure_valid_repository("Sudipta615/ShadowPlayer").is_ok());
+        assert!(ensure_valid_repository("owner/name-with.dots_ok").is_ok());
+        for bad in [
+            "",
+            "noslash",
+            "a/b/c",
+            "/name",
+            "owner/",
+            "a/../b",
+            "ow ner/name",
+            "owner/na me",
+        ] {
+            assert!(ensure_valid_repository(bad).is_err(), "invalid: {bad:?}");
+        }
+    }
+
+    /// An invalid repository is refused before any networking, so this
+    /// stays offline.
+    #[test]
+    fn check_refuses_an_invalid_repository_without_network() {
+        let client = UpdateClient::with_repository(true, "not a slug");
+        assert!(matches!(
+            client.check("0.0.1"),
+            Err(MediaError::InvalidInput(_))
+        ));
+    }
 }
