@@ -152,7 +152,11 @@ pub fn show_bit_perfect_modal(
 
                 // Stages
                 let src_text = current_track.map(|t| {
-                    format!("Source\n{} {:.1}kHz", t.format, t.sample_rate as f32 / 1000.0)
+                    if t.sample_rate == 0 {
+                        format!("Source\n{} · rate unknown", t.format)
+                    } else {
+                        format!("Source\n{} {:.1}kHz", t.format, t.sample_rate as f32 / 1000.0)
+                    }
                 }).unwrap_or_else(|| "Source\nPCM Direct".into());
 
                 let dec_text = if playback_info.native_dsd_active {

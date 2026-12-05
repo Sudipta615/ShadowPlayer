@@ -20,7 +20,12 @@ pub struct Track {
     /// the file is untagged, not that the tempo is zero.
     #[serde(default)]
     pub bpm: Option<u16>,
+    /// Stream sample rate in Hz, or 0 when the container reported none.
+    /// 0 is the "unknown" sentinel everywhere (columns render it empty,
+    /// zone/smart numeric rules do not match it, it is never hi-res) —
+    /// never an invented 44.1 kHz.
     pub sample_rate: u32,
+    /// Channel count, or 0 when unknown (same sentinel as `sample_rate`).
     pub channels: usize,
     pub format: String,
     pub bitrate_kbps: Option<u32>,

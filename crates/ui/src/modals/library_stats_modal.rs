@@ -83,7 +83,11 @@ impl LibraryStats {
                 }
             }
             *formats.entry(track.format.clone()).or_default() += 1;
-            *rates.entry(track.sample_rate).or_default() += 1;
+            // 0 = rate unknown (unprobeable container): not a resolution
+            // bucket, so it does not get a "0 kHz" row in the histogram.
+            if track.sample_rate > 0 {
+                *rates.entry(track.sample_rate).or_default() += 1;
+            }
             if track.is_lossless {
                 stats.lossless += 1;
             }

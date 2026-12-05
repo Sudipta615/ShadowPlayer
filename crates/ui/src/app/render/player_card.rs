@@ -25,8 +25,12 @@ impl ShadowPlayerApp {
 
         let format_str = current_track.map(|t| {
             let sr_khz = t.sample_rate as f32 / 1000.0;
-            if t.is_lossless {
+            if t.is_lossless && t.sample_rate > 0 {
                 format!("{} {:.1}kHz", t.format, sr_khz)
+            } else if t.sample_rate == 0 {
+                // Rate unknown (unprobeable container): name the format
+                // alone rather than printing an invented "0.0kHz".
+                t.format.clone()
             } else if let Some(br) = t.bitrate_kbps {
                 format!("{} {}kbps", t.format, br)
             } else {

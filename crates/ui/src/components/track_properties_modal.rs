@@ -95,21 +95,29 @@ pub fn show_track_properties_modal(
                     render_property_row(
                         ui,
                         "Sample Rate",
-                        &format!("{} Hz", track.sample_rate),
+                        &if track.sample_rate == 0 {
+                            "unknown".to_string()
+                        } else {
+                            format!("{} Hz", track.sample_rate)
+                        },
                         theme,
                     );
                     render_property_row(
                         ui,
                         "Channels",
-                        &format!(
-                            "{} ({})",
-                            track.channels,
-                            if track.channels == 2 {
-                                "Stereo"
-                            } else {
-                                "Mono / Multi"
-                            }
-                        ),
+                        &if track.channels == 0 {
+                            "unknown".to_string()
+                        } else {
+                            format!(
+                                "{} ({})",
+                                track.channels,
+                                if track.channels == 2 {
+                                    "Stereo"
+                                } else {
+                                    "Mono / Multi"
+                                }
+                            )
+                        },
                         theme,
                     );
                     if let Some(br) = track.bitrate_kbps {

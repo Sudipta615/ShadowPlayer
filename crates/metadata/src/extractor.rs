@@ -79,17 +79,25 @@ pub fn extract_metadata_indexed(
     let year: Option<u32> = tags.date.chars().take(4).collect::<String>().parse().ok();
     let track_number: Option<u32> = (tags.track_number > 0).then_some(tags.track_number);
     let disc_number: Option<u32> = (tags.disc_number > 0).then_some(tags.disc_number);
-    // A container that says nothing about the stream keeps the house defaults.
-    let sample_rate = sample_rate.unwrap_or(44100);
-    let channels = channels.unwrap_or(2);
-    let bitrate_kbps: Option<u32> = bits_per_sample.map(|bits| {
+    // A container that says nothing about the stream keeps 0 = unknown.
+    // Inventing 44.1 kHz / stereo made corrupt or exotic files claim
+    // facts they never had (and fed Hi-Res badges, zone rules, and
+    // smart rules); every consumer already treats 0 as "not reported"
+    // (empty column, no zone match, not hi-res).
+    let sample_rate = sample_rate.unwrap_or(0);
+    let channels = channels.unwrap_or(0);
+    let bitrate_kbps: Option<u32> = bits_per_sample.and_then(|bits| {
         if duration_secs > 0.0 {
             // Computed in `f64`: a sub-second file keeps its fractional
             // duration (the old integer form truncated it to 0 and divided by
             // zero).
-            (file_size_bytes as f64 * 8.0 / (duration_secs as f64 * 1000.0)) as u32
+            Some((file_size_bytes as f64 * 8.0 / (duration_secs as f64 * 1000.0)) as u32)
+        } else if sample_rate > 0 && channels > 0 {
+            Some((sample_rate * channels as u32 * bits) / 1000)
         } else {
-            (sample_rate * channels as u32 * bits) / 1000
+            // No duration and no stream facts: a bitrate derived from
+            // invented values would be fiction.
+            None
         }
     });
     // Read tags via lofty once per file, shared between artwork,
@@ -429,6 +437,24 @@ mod tests {
         assert!(extracted.track.is_lossless);
         assert!(extracted.embedded_artwork.is_none());
         assert!(!extracted.track.id.to_string().is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A container that reports nothing about its stream keeps
+    /// sample_rate/channels at 0 = unknown, never invented defaults.
+    #[test]
+    fn unprobeable_files_keep_unknown_stream_facts() {
+        let dir = temp_dir("junk");
+        let path = dir.join("junk.flac");
+        std::fs::write(&path, b"this is not audio at all, just bytes").expect("write junk");
+
+        let extracted = extract_metadata(&path).expect("junk still extracts as placeholders");
+        assert_eq!(
+            extracted.track.sample_rate, 0,
+            "unknown, not invented 44100"
+        );
+        assert_eq!(extracted.track.channels, 0, "unknown, not invented stereo");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
