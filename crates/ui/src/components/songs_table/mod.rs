@@ -244,6 +244,8 @@ pub struct SongsTableAction {
     pub rate_selected: Option<u8>,
     /// Hand the selected tracks to the batch organizer.
     pub organize_selected: bool,
+    /// Create a new playlist (from the track context menu).
+    pub create_playlist: bool,
     /// Bulk auto-tag selected tracks.
     pub autotag_selected: bool,
     /// Bulk artwork fetch for selected tracks.
@@ -349,6 +351,7 @@ impl<'a> SongsTable<'a> {
             favorite_selected: false,
             rate_selected: None,
             organize_selected: false,
+            create_playlist: false,
             autotag_selected: false,
             fetch_artwork_selected: false,
             remove_selected: false,

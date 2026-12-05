@@ -395,7 +395,18 @@ fn render_grid_card(
     );
 
     resp.context_menu(|ui| {
-        render_track_context_menu(ui, track, is_fav, playlists, action, theme);
+        render_track_context_menu(
+            ui,
+            track,
+            is_fav,
+            playlists,
+            action,
+            theme,
+            super::context_menu::MenuSelection {
+                count: selected_track_ids.len(),
+                clicked_in: selected_track_ids.contains(&track.id),
+            },
+        );
     });
 }
 

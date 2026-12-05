@@ -292,6 +292,9 @@ pub fn render_main_playback_view(
     if table_action.open_folders {
         view_action.switch_nav = Some(NavItem::Folders);
     }
+    if table_action.create_playlist {
+        view_action.create_playlist = true;
+    }
     if table_action.clear_search {
         view_action.search_query = Some(String::new());
     }

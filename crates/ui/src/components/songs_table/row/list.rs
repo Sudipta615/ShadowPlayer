@@ -489,7 +489,18 @@ pub(crate) fn render_list(
                 egui::Popup::menu(&menu_resp)
                     .id(menu_resp.id.with("popup"))
                     .show(|ui| {
-                        render_track_context_menu(ui, track, is_favorite, playlists, action, theme);
+                        render_track_context_menu(
+                            ui,
+                            track,
+                            is_favorite,
+                            playlists,
+                            action,
+                            theme,
+                            super::super::context_menu::MenuSelection {
+                                count: selected_track_ids.len(),
+                                clicked_in: selected_track_ids.contains(&track.id),
+                            },
+                        );
                     });
 
                 // Right-Click Context Menu on Row. The rating cell owns
@@ -497,7 +508,18 @@ pub(crate) fn render_list(
                 // must not also open the row menu.
                 if !rating_resp.hovered() {
                     row_resp.context_menu(|ui| {
-                        render_track_context_menu(ui, track, is_favorite, playlists, action, theme);
+                        render_track_context_menu(
+                            ui,
+                            track,
+                            is_favorite,
+                            playlists,
+                            action,
+                            theme,
+                            super::super::context_menu::MenuSelection {
+                                count: selected_track_ids.len(),
+                                clicked_in: selected_track_ids.contains(&track.id),
+                            },
+                        );
                     });
                 }
             }
