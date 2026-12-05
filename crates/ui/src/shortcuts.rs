@@ -75,6 +75,10 @@ pub const SHORTCUTS: &[Shortcut] = &[
         description: "Open the command palette",
     },
     Shortcut {
+        keys: "Ctrl + K",
+        description: "Open the command palette (alias of Ctrl + Space)",
+    },
+    Shortcut {
         keys: "F",
         description: "Full-screen Now Playing",
     },

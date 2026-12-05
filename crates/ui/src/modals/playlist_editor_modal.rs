@@ -29,8 +29,9 @@ pub struct PlaylistEditorState {
     /// Whether the studio was open last frame. Used to move the keyboard
     /// focus into the name field exactly once, when it opens.
     was_open: bool,
-    /// Indices into the library slice matching the current search.
-    results: Vec<usize>,
+    /// Tracks matching the current search (from the shared
+    /// `search::SearchIndex`, so this box and the main search agree).
+    results: Vec<Track>,
 }
 
 impl PlaylistEditorState {
@@ -71,6 +72,7 @@ pub fn show_playlist_editor(
     library_tracks: &[Track],
     playlist_tracks: &[Track],
     theme: &Theme,
+    search_index: &search::SearchIndex,
 ) -> PlaylistEditorActions {
     let mut actions = PlaylistEditorActions::default();
     if !state.is_open {
@@ -645,27 +647,21 @@ pub fn show_playlist_editor(
                             f32::INFINITY,
                         );
 
-                        // Recompute matches only when search text changes
+                        // Recompute matches only when search text changes,
+                        // through the same indexed, folded, ranked search
+                        // the main window uses — previously this box
+                        // hand-rolled a lowercase substring scan that
+                        // disagreed with the library search on every
+                        // accented or multi-word query.
                         if state.search != state.search_cache {
                             state.search_cache = state.search.clone();
-                            state.results.clear();
-                            let q = state.search.trim().to_lowercase();
-                            let mut n = 0;
-                            for (i, t) in library_tracks.iter().enumerate() {
-                                if n >= MAX_SEARCH_RESULTS {
-                                    break;
-                                }
-                                let matched = if q.is_empty() {
-                                    n < 16
-                                } else {
-                                    t.title.to_lowercase().contains(&q)
-                                        || t.artist.to_lowercase().contains(&q)
-                                        || t.album.to_lowercase().contains(&q)
-                                };
-                                if matched {
-                                    state.results.push(i);
-                                    n += 1;
-                                }
+                            if state.search.trim().is_empty() {
+                                state.results =
+                                    library_tracks.iter().take(16).cloned().collect();
+                            } else {
+                                state.results = search_index
+                                    .search(&state.search, &[], MAX_SEARCH_RESULTS)
+                                    .tracks;
                             }
                         }
 
@@ -675,10 +671,7 @@ pub fn show_playlist_editor(
                             .max_height(ui.available_height() - 4.0)
                             .show(ui, |ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xs);
-                                for &i in &state.results {
-                                    let Some(t) = library_tracks.get(i) else {
-                                        continue;
-                                    };
+                                for t in &state.results {
                                     let already_in = playlist_tracks.iter().any(|pt| pt.id == t.id);
 
                                     ui.horizontal(|ui| {

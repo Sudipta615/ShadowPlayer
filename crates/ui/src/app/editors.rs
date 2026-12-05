@@ -83,6 +83,7 @@ impl ShadowPlayerApp {
             &self.library_state.all_tracks,
             &self.playlist_editor_tracks,
             &self.theme,
+            &self.library_state.search_index,
         );
         let mut pl_changed = false;
         if let Some(name) = pl_actions.create {

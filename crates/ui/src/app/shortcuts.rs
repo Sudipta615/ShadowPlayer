@@ -76,7 +76,7 @@ impl ShadowPlayerApp {
                 if i.key_pressed(egui::Key::F) {
                     self.request_search_focus();
                 }
-                if i.key_pressed(egui::Key::Space) {
+                if i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::K) {
                     self.app_state.command_palette_open = true;
                 }
                 // Ctrl+A selects the visible list — except in a text

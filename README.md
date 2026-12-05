@@ -274,6 +274,7 @@ diagnostics card and the Bit-Perfect Signal Path Inspector both show it.
 | / | Jump to the search box |
 | Ctrl + F | Jump to the search box |
 | Ctrl + Space | Open the command palette |
+| Ctrl + K | Open the command palette (alias of Ctrl + Space) |
 | F | Full-screen Now Playing |
 | Ctrl + B | Toggle bit-perfect Pure Direct mode |
 | Ctrl + P | Open Settings & DSP studio |
