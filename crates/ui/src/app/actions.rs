@@ -76,7 +76,10 @@ impl ShadowPlayerApp {
                 // the new value immediately.
                 self.refresh_after_rating();
             }
-            Err(e) => log::warn!("Could not save the rating: {e}"),
+            Err(e) => {
+                log::warn!("Could not save the rating: {e}");
+                self.toasts.error(format!("Could not save the rating: {e}"));
+            }
         }
     }
 
@@ -105,7 +108,10 @@ impl ShadowPlayerApp {
             if next != current {
                 match self.track_repo.set_rating(&id, next) {
                     Ok(()) => self.coordinator.update_track_rating(id, next),
-                    Err(e) => log::warn!("Could not save the rating for {id}: {e}"),
+                    Err(e) => {
+                        log::warn!("Could not save the rating for {id}: {e}");
+                        self.toasts.error(format!("Could not save the rating: {e}"));
+                    }
                 }
             }
         }

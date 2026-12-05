@@ -18,6 +18,10 @@ pub enum ToastKind {
     Info,
     Success,
     Warning,
+    /// A failed user action. Distinct from `Warning` so a save that did
+    /// not happen reads as an error (and stays on screen longer) rather
+    /// than as advice.
+    Error,
 }
 
 impl ToastKind {
@@ -26,6 +30,17 @@ impl ToastKind {
             ToastKind::Info => theme.info,
             ToastKind::Success => theme.bit_perfect_green,
             ToastKind::Warning => theme.accent_warm,
+            ToastKind::Error => theme.destructive,
+        }
+    }
+
+    /// How long this kind stays fully visible. Errors carry paths and
+    /// reasons the user may need to act on, so they outstay a success pill.
+    fn base_ttl(self) -> Duration {
+        match self {
+            ToastKind::Info | ToastKind::Success => DEFAULT_TTL,
+            ToastKind::Warning => Duration::from_millis(5000),
+            ToastKind::Error => Duration::from_millis(8000),
         }
     }
 }
@@ -62,11 +77,14 @@ impl ToastState {
         if self.items.len() >= 4 {
             self.items.remove(0);
         }
+        // Longer messages get proportionally longer: a filesystem error
+        // naming the path cannot be read in the time a "Saved" pill needs.
+        let length_bonus = Duration::from_millis(((message.len() / 100).min(6) * 400) as u64);
         self.items.push(Toast {
+            ttl: kind.base_ttl() + length_bonus,
             message,
             kind,
             born: Instant::now(),
-            ttl: DEFAULT_TTL,
         });
     }
 
@@ -80,6 +98,10 @@ impl ToastState {
 
     pub fn warning(&mut self, message: impl Into<String>) {
         self.push(ToastKind::Warning, message);
+    }
+
+    pub fn error(&mut self, message: impl Into<String>) {
+        self.push(ToastKind::Error, message);
     }
 
     /// Drop expired toasts and report whether any remain (so the caller can

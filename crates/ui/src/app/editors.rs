@@ -27,20 +27,32 @@ impl ShadowPlayerApp {
                     self.smart_playlist_editor.draft = saved;
                     sp_changed = true;
                 }
-                Err(e) => log::warn!("Could not save smart playlist: {}", e),
+                Err(e) => {
+                    log::warn!("Could not save smart playlist: {}", e);
+                    self.toasts
+                        .error(format!("Could not save the smart playlist: {e}"));
+                }
             }
         }
         if let Some(id) = sp_actions.delete {
-            if let Err(e) = self.smart_playlist_repo.delete(&id) {
-                log::warn!("Could not delete the smart playlist: {e}");
+            match self.smart_playlist_repo.delete(&id) {
+                Ok(()) => {
+                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.active_nav = NavItem::Home;
+                    }
+                    if !self.smart_playlist_editor.is_new
+                        && self.smart_playlist_editor.draft.id == id
+                    {
+                        self.smart_playlist_editor.is_open = false;
+                    }
+                    sp_changed = true;
+                }
+                Err(e) => {
+                    log::warn!("Could not delete the smart playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not delete the smart playlist: {e}"));
+                }
             }
-            if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                self.app_state.active_nav = NavItem::Home;
-            }
-            if !self.smart_playlist_editor.is_new && self.smart_playlist_editor.draft.id == id {
-                self.smart_playlist_editor.is_open = false;
-            }
-            sp_changed = true;
         }
         if let Some(id) = sp_actions.open {
             if let Some(sp) = self
@@ -80,31 +92,49 @@ impl ShadowPlayerApp {
                     self.playlist_editor_tracks.clear();
                     pl_changed = true;
                 }
-                Err(e) => log::warn!("Could not create playlist: {}", e),
+                Err(e) => {
+                    log::warn!("Could not create playlist: {}", e);
+                    self.toasts
+                        .error(format!("Could not create the playlist: {e}"));
+                }
             }
         }
         if let Some((id, name)) = pl_actions.rename {
-            if let Err(e) = self.playlist_repo.rename(&id, &name) {
-                log::warn!("Could not rename the playlist: {e}");
+            match self.playlist_repo.rename(&id, &name) {
+                Ok(()) => pl_changed = true,
+                Err(e) => {
+                    log::warn!("Could not rename the playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not rename the playlist: {e}"));
+                }
             }
-            pl_changed = true;
         }
         if let Some(id) = pl_actions.delete {
-            if let Err(e) = self.playlist_repo.delete(&id) {
-                log::warn!("Could not delete the playlist: {e}");
+            match self.playlist_repo.delete(&id) {
+                Ok(()) => {
+                    if self.app_state.playlist_editor.selected == Some(id) {
+                        self.app_state.playlist_editor.selected = None;
+                    }
+                    self.playlist_editor_tracks.clear();
+                    pl_changed = true;
+                }
+                Err(e) => {
+                    log::warn!("Could not delete the playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not delete the playlist: {e}"));
+                }
             }
-            if self.app_state.playlist_editor.selected == Some(id) {
-                self.app_state.playlist_editor.selected = None;
-            }
-            self.playlist_editor_tracks.clear();
-            pl_changed = true;
         }
         if let Some((pl, tr)) = pl_actions.add_track {
-            if let Err(e) = self.playlist_repo.add_track(&pl, &tr) {
-                log::warn!("Could not add the track to the playlist: {e}");
+            match self.playlist_repo.add_track(&pl, &tr) {
+                Ok(()) => pl_changed = true,
+                Err(e) => {
+                    log::warn!("Could not add the track to the playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not add the track to the playlist: {e}"));
+                }
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
-            pl_changed = true;
         }
         if let Some((pl, linked)) = pl_actions.link_playlist {
             match self.playlist_repo.add_link(&pl, &linked) {
@@ -117,18 +147,26 @@ impl ShadowPlayerApp {
             pl_changed = true;
         }
         if let Some((pl, tr)) = pl_actions.remove_track {
-            if let Err(e) = self.playlist_repo.remove_track(&pl, &tr) {
-                log::warn!("Could not remove the track from the playlist: {e}");
+            match self.playlist_repo.remove_track(&pl, &tr) {
+                Ok(()) => pl_changed = true,
+                Err(e) => {
+                    log::warn!("Could not remove the track from the playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not remove the track from the playlist: {e}"));
+                }
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
-            pl_changed = true;
         }
         if let Some((pl, from, to)) = pl_actions.move_track {
-            if let Err(e) = self.playlist_repo.move_track(&pl, from, to) {
-                log::warn!("Could not reorder the playlist: {e}");
+            match self.playlist_repo.move_track(&pl, from, to) {
+                Ok(()) => pl_changed = true,
+                Err(e) => {
+                    log::warn!("Could not reorder the playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not reorder the playlist: {e}"));
+                }
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
-            pl_changed = true;
         }
         if let Some(id) = pl_actions.select_changed {
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &id);
@@ -196,6 +234,8 @@ impl ShadowPlayerApp {
         if let Some(track) = edit_actions.save {
             if let Err(e) = self.track_repo.update_metadata(&track) {
                 log::warn!("Could not save track metadata: {}", e);
+                self.toasts
+                    .error(format!("Could not save the track info: {e}"));
             }
             // The file is the source of truth: an edit that only lives in the
             // database is lost the moment the file moves or the library is

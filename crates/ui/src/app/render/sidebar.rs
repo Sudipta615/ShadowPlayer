@@ -56,22 +56,34 @@ impl ShadowPlayerApp {
             self.smart_playlist_editor.open_new();
         }
         if let Some(id) = delete_playlist_id {
-            if let Err(e) = self.playlist_repo.delete(&id) {
-                log::warn!("Could not delete playlist: {e}");
+            match self.playlist_repo.delete(&id) {
+                Ok(()) => {
+                    if self.app_state.active_nav == NavItem::Playlist(id) {
+                        self.app_state.active_nav = NavItem::Home;
+                    }
+                    self.reload_library();
+                }
+                Err(e) => {
+                    log::warn!("Could not delete playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not delete the playlist: {e}"));
+                }
             }
-            if self.app_state.active_nav == NavItem::Playlist(id) {
-                self.app_state.active_nav = NavItem::Home;
-            }
-            self.reload_library();
         }
         if let Some(id) = delete_smart_playlist_id {
-            if let Err(e) = self.smart_playlist_repo.delete(&id) {
-                log::warn!("Could not delete smart playlist: {e}");
+            match self.smart_playlist_repo.delete(&id) {
+                Ok(()) => {
+                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.active_nav = NavItem::Home;
+                    }
+                    self.reload_library();
+                }
+                Err(e) => {
+                    log::warn!("Could not delete smart playlist: {e}");
+                    self.toasts
+                        .error(format!("Could not delete the smart playlist: {e}"));
+                }
             }
-            if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                self.app_state.active_nav = NavItem::Home;
-            }
-            self.reload_library();
         }
         if let Some(id) = edit_smart_playlist_id {
             if let Some(sp) = self
