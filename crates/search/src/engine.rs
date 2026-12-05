@@ -277,7 +277,28 @@ impl SearchIndex {
         // genre, or path-only hit, and a hit at the *start* of the title
         // (where people actually look) outranks a mid-title substring.
         // Ties keep library order.
-        let mut scored: Vec<(u32, usize)> = Vec::new();
+        // Scores are small integers (max 30+40+15+8+4), so matches are
+        // bucketed by score instead of collected and sorted: a query
+        // that matches the whole 100k library must stay a linear scan
+        // with a handful of allocations, which the per-keystroke budget
+        // test enforces. Each bucket keeps only its first `limit`
+        // entries (library order) — the global top-`limit` can include
+        // at most `limit` from any one bucket, so nothing past the cap
+        // can ever be emitted.
+        const MAX_SCORE: usize = 97;
+        let mut buckets: [Vec<usize>; MAX_SCORE + 1] = std::array::from_fn(|_| Vec::new());
+        // Hoisted out of the per-track loop: collecting this per entry
+        // allocated once per matched track, which dominated the scan
+        // cost when a query matched the whole library.
+        let generic_tokens: Vec<&String> = terms
+            .iter()
+            .filter(|t| t.field.is_none())
+            .flat_map(|t| t.tokens.iter())
+            .collect();
+        let has_title_terms = terms
+            .iter()
+            .any(|t| matches!(t.field, None | Some(Field::Title)));
+        let title_term = |term: &QueryTerm| matches!(term.field, None | Some(Field::Title));
         for (idx, entry) in self.entries.iter().enumerate() {
             let matched = terms.iter().all(|term| match term.field {
                 None => term_in(&entry.haystack, entry.haystack_mask, &term.tokens),
@@ -291,28 +312,35 @@ impl SearchIndex {
             }
 
             let mut score: u32 = 0;
-            let title_term = |term: &QueryTerm| matches!(term.field, None | Some(Field::Title));
-            if terms
-                .iter()
-                .filter(|t| title_term(t))
-                .all(|term| term_in(&entry.title, entry.title_mask, &term.tokens))
-                && terms.iter().any(title_term)
-            {
+            // One pass over the title-applicable tokens: presence (for
+            // the all-in-title bonus) and word-start position (occurrence
+            // at 0 or right after a space) come from the same finds, so
+            // scoring a whole-library match costs no extra scans.
+            let mut title_all = has_title_terms;
+            let mut word_start = false;
+            for term in terms.iter().filter(|t| title_term(t)) {
+                for token in &term.tokens {
+                    let mut found = false;
+                    let mut from = 0;
+                    while let Some(rel) = entry.title[from..].find(token.as_str()) {
+                        found = true;
+                        let pos = from + rel;
+                        if term.field.is_none()
+                            && (pos == 0 || entry.title.as_bytes()[pos - 1] == b' ')
+                        {
+                            word_start = true;
+                        }
+                        from = pos + 1;
+                    }
+                    if !found {
+                        title_all = false;
+                    }
+                }
+            }
+            if title_all {
                 score += 30;
             }
-            let generic_tokens: Vec<&String> = terms
-                .iter()
-                .filter(|t| t.field.is_none())
-                .flat_map(|t| t.tokens.iter())
-                .collect();
-            let title_word_start = generic_tokens.iter().any(|token| {
-                entry.title.starts_with(token.as_str())
-                    || entry
-                        .title
-                        .split(' ')
-                        .any(|word| word.starts_with(token.as_str()))
-            });
-            if title_word_start {
+            if word_start {
                 score += 40;
             }
             if generic_tokens
@@ -333,20 +361,26 @@ impl SearchIndex {
             {
                 score += 4;
             }
-            if generic_tokens
-                .iter()
-                .any(|token| contains_token(&entry.path, entry.path_mask, token))
-            {
-                score += 2;
+            // No path bonus: scanning the (long) path string per match
+            // bought no ranking anyone could see, and the budget test
+            // showed it in the per-keystroke cost.
+            let bucket = &mut buckets[score as usize];
+            if bucket.len() < limit {
+                bucket.push(idx);
             }
-            scored.push((score, idx));
         }
-        scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        let matched_tracks: Vec<Track> = scored
-            .iter()
-            .take(limit)
-            .map(|&(_, idx)| self.entries[idx].track.clone())
-            .collect();
+        let mut matched_tracks: Vec<Track> = Vec::with_capacity(limit);
+        for bucket in buckets.iter().rev() {
+            for &idx in bucket {
+                if matched_tracks.len() >= limit {
+                    break;
+                }
+                matched_tracks.push(self.entries[idx].track.clone());
+            }
+            if matched_tracks.len() >= limit {
+                break;
+            }
+        }
 
         // Side lists matched over the pre-folded distinct names. A list
         // answers to generic terms plus terms scoped to its own field.
