@@ -165,6 +165,15 @@ impl ZoneRepo {
 
     /// Upsert a ZoneSwitch rule.
     pub fn save_rule(&self, rule: &ZoneSwitchRule) -> Result<()> {
+        // Reject a rule that could never match as written (unparseable
+        // numeric target, wrong operator for the field) instead of
+        // storing it to silently misroute tracks later.
+        rule.validate().map_err(|e| {
+            rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e,
+            )))
+        })?;
         let conditions_json =
             serde_json::to_string(&rule.conditions).unwrap_or_else(|_| "[]".into());
         self.db.with_conn(|conn| {

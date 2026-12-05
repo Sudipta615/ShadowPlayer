@@ -142,6 +142,70 @@ impl ZoneSwitchCondition {
         }
     }
 
+    /// Whether this condition is well-formed enough to save: numeric
+    /// targets must parse, and the operator must suit the field.
+    /// `matches` still refuses (returns `false`) anything unparseable
+    /// that reaches it from older stored data — validation is what stops
+    /// new bad rules from being stored in the first place.
+    pub fn validate(&self) -> Result<(), String> {
+        let numeric_op = matches!(
+            self.op,
+            SmartOp::Equals | SmartOp::NotEquals | SmartOp::GreaterThan | SmartOp::LessThan
+        );
+        match self.field {
+            ZoneMatchField::SampleRate | ZoneMatchField::BitDepth | ZoneMatchField::Channels => {
+                if !numeric_op {
+                    return Err(format!(
+                        "{} needs a numeric operator (=, ≠, >, <), not {:?}",
+                        self.field.label(),
+                        self.op
+                    ));
+                }
+                let parsed = match self.field {
+                    ZoneMatchField::SampleRate => self
+                        .value
+                        .trim()
+                        .parse::<u32>()
+                        .map(|_| ())
+                        .map_err(|e| e.to_string()),
+                    _ => self
+                        .value
+                        .trim()
+                        .parse::<f64>()
+                        .map(|_| ())
+                        .map_err(|e| e.to_string()),
+                };
+                parsed.map_err(|e| {
+                    format!(
+                        "{} value {:?} is not a number: {e}",
+                        self.field.label(),
+                        self.value
+                    )
+                })
+            }
+            ZoneMatchField::IsLossless => match self.op {
+                SmartOp::IsTrue | SmartOp::IsFalse => Ok(()),
+                other => Err(format!(
+                    "Is Lossless needs Is true / Is false, not {other:?}"
+                )),
+            },
+            ZoneMatchField::Format | ZoneMatchField::Genre | ZoneMatchField::Artist => {
+                match self.op {
+                    SmartOp::Contains
+                    | SmartOp::NotContains
+                    | SmartOp::Equals
+                    | SmartOp::NotEquals
+                    | SmartOp::IsEmpty
+                    | SmartOp::IsNotEmpty => Ok(()),
+                    other => Err(format!(
+                        "{} needs a text operator (contains, =, …), not {other:?}",
+                        self.field.label()
+                    )),
+                }
+            }
+        }
+    }
+
     /// Evaluate this condition against a given [`Track`].
     pub fn matches(&self, track: &Track) -> bool {
         match self.field {
@@ -151,24 +215,44 @@ impl ZoneSwitchCondition {
                 match_text(genre, self.op, &self.value)
             }
             ZoneMatchField::Artist => match_text(&track.artist, self.op, &self.value),
+            // Numeric conditions never guess: an unparseable target, or a
+            // track whose value is unknown (no bit depth, zero channels /
+            // sample rate), does not match. The previous fallbacks
+            // (target 0/2.0, bit depth 16) silently routed e.g. every MP3
+            // into a "BitDepth = 16" zone's DAC.
             ZoneMatchField::SampleRate => {
-                let target: u32 = self.value.trim().parse().unwrap_or(0);
+                let Ok(target) = self.value.trim().parse::<u32>() else {
+                    return false;
+                };
+                if track.sample_rate == 0 {
+                    return false;
+                }
                 match_number(track.sample_rate as f64, self.op, target as f64)
             }
             ZoneMatchField::BitDepth => {
-                let current = track.bit_depth.unwrap_or(16) as f64;
-                let target: f64 = self.value.trim().parse().unwrap_or(0.0);
-                match_number(current, self.op, target)
+                let Some(bits) = track.bit_depth else {
+                    return false;
+                };
+                let Ok(target) = self.value.trim().parse::<f64>() else {
+                    return false;
+                };
+                match_number(bits as f64, self.op, target)
             }
             ZoneMatchField::Channels => {
-                let current = track.channels as f64;
-                let target: f64 = self.value.trim().parse().unwrap_or(2.0);
-                match_number(current, self.op, target)
+                let Ok(target) = self.value.trim().parse::<f64>() else {
+                    return false;
+                };
+                if track.channels == 0 {
+                    return false;
+                }
+                match_number(track.channels as f64, self.op, target)
             }
             ZoneMatchField::IsLossless => match self.op {
                 SmartOp::IsTrue => track.is_lossless,
                 SmartOp::IsFalse => !track.is_lossless,
-                _ => true,
+                // An operator that makes no sense for a boolean must not
+                // match everything.
+                _ => false,
             },
         }
     }
@@ -226,6 +310,18 @@ impl ZoneSwitchRule {
             enabled: true,
             created_at_unix: 0,
         }
+    }
+
+    /// Whether every condition can ever be evaluated as the user wrote
+    /// it: numeric targets parse, and each field carries an operator
+    /// that makes sense for it. Smart-playlist rules have had this check
+    /// since the editor; zone rules went without, so a typo'd number
+    /// saved silently and then misrouted tracks at playback time.
+    pub fn validate(&self) -> Result<(), String> {
+        for condition in &self.conditions {
+            condition.validate()?;
+        }
+        Ok(())
     }
 
     /// Check if all conditions of this rule match the specified track.
@@ -294,6 +390,70 @@ mod tests {
     use super::*;
     use crate::ids::TrackId;
     use std::path::PathBuf;
+
+    /// Unparseable targets and unknown track values must never match:
+    /// the old fallbacks (bit depth 16, channels 2.0, target 0) routed
+    /// unrelated tracks into zones they did not belong to.
+    #[test]
+    fn unparseable_or_unknown_numeric_conditions_never_match() {
+        // An MP3 with no tagged bit depth: "BitDepth = 16" must not match.
+        let mp3 = sample_track("MP3", 44100, 2, None);
+        assert!(
+            !ZoneSwitchCondition::new(ZoneMatchField::BitDepth, SmartOp::Equals, "16")
+                .matches(&mp3)
+        );
+        assert!(
+            !ZoneSwitchCondition::new(ZoneMatchField::SampleRate, SmartOp::Equals, "fast")
+                .matches(&mp3)
+        );
+        assert!(
+            !ZoneSwitchCondition::new(ZoneMatchField::Channels, SmartOp::Equals, "many")
+                .matches(&mp3)
+        );
+        assert!(
+            !ZoneSwitchCondition::new(ZoneMatchField::IsLossless, SmartOp::GreaterThan, "1")
+                .matches(&mp3)
+        );
+        // Well-formed conditions still match as before.
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::SampleRate, SmartOp::Equals, "44100")
+                .matches(&mp3)
+        );
+        let hires = sample_track("FLAC", 96000, 2, Some(24));
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::BitDepth, SmartOp::Equals, "24")
+                .matches(&hires)
+        );
+    }
+
+    #[test]
+    fn zone_condition_validation_rejects_unusable_rules() {
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::SampleRate, SmartOp::Equals, "fast")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::IsLossless, SmartOp::GreaterThan, "1")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::Artist, SmartOp::GreaterThan, "x")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::BitDepth, SmartOp::Equals, "24")
+                .validate()
+                .is_ok()
+        );
+        assert!(
+            ZoneSwitchCondition::new(ZoneMatchField::Artist, SmartOp::Contains, "x")
+                .validate()
+                .is_ok()
+        );
+    }
 
     fn sample_track(
         format: &str,
