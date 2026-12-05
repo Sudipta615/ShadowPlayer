@@ -64,15 +64,14 @@ impl ShadowPlayerApp {
         }
 
         // ── Toggles and panels ─────────────────────────────────────────────
-        entries.push(
-            PaletteEntry::new(
-                "Toggle",
-                "Light / dark theme",
-                "",
-                PaletteAction::ToggleTheme,
-            )
-            .with_shortcut("Ctrl+Space"),
-        );
+        // No shortcut hint here: Ctrl+Space opens this palette, it does
+        // not toggle the theme — the hint used to claim otherwise.
+        entries.push(PaletteEntry::new(
+            "Toggle",
+            "Light / dark theme",
+            "",
+            PaletteAction::ToggleTheme,
+        ));
         entries.push(
             PaletteEntry::new("Toggle", "Shuffle", "", PaletteAction::ToggleShuffle)
                 .with_shortcut("S"),
@@ -225,15 +224,26 @@ impl ShadowPlayerApp {
         }
 
         // ── Tracks ─────────────────────────────────────────────────────────
-        // Scored against the raw titles first, so only the best few are ever
-        // turned into rows.
+        // Scored against title, artist, and album (title weighted double),
+        // so searching an artist name finds their tracks — previously only
+        // titles were scored and the artist in the hint was a dead end.
+        // Only the best few are ever turned into rows.
         let query = self.app_state.command_palette.query.trim();
         if !query.is_empty() {
             let mut scored: Vec<(i32, &Track)> = self
                 .library_state
                 .all_tracks
                 .iter()
-                .filter_map(|tr| fuzzy_score(&tr.title, query).map(|s| (s, tr)))
+                .filter_map(|tr| {
+                    let title = fuzzy_score(&tr.title, query).map(|s| s * 2);
+                    let artist = fuzzy_score(&tr.artist, query);
+                    let album = fuzzy_score(&tr.album, query);
+                    [title, artist, album]
+                        .into_iter()
+                        .flatten()
+                        .max()
+                        .map(|s| (s, tr))
+                })
                 .collect();
             scored.sort_by_key(|a| std::cmp::Reverse(a.0));
             for (_, tr) in scored.into_iter().take(24) {

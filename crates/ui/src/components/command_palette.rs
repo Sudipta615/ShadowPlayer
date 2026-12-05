@@ -268,19 +268,29 @@ pub fn show_command_palette(
             });
 
             // Arrow keys and Enter drive the list, so the palette is usable
-            // without a mouse.
+            // without a mouse. Ctrl+N/Ctrl+P and Home/End do the same jobs
+            // for people who never leave the home row.
             let mut move_up = false;
             let mut move_down = false;
             let mut activate = false;
+            let mut jump_first = false;
+            let mut jump_last = false;
             ctx.input(|i| {
-                if i.key_pressed(Key::ArrowDown) {
+                let ctrl = i.modifiers.command || i.modifiers.ctrl;
+                if i.key_pressed(Key::ArrowDown) || (ctrl && i.key_pressed(Key::N)) {
                     move_down = true;
                 }
-                if i.key_pressed(Key::ArrowUp) {
+                if i.key_pressed(Key::ArrowUp) || (ctrl && i.key_pressed(Key::P)) {
                     move_up = true;
                 }
                 if i.key_pressed(Key::Enter) {
                     activate = true;
+                }
+                if i.key_pressed(Key::Home) {
+                    jump_first = true;
+                }
+                if i.key_pressed(Key::End) {
+                    jump_last = true;
                 }
             });
 
@@ -289,6 +299,12 @@ pub fn show_command_palette(
             }
             if move_up && !filtered.is_empty() {
                 state.selected = (state.selected + filtered.len() - 1) % filtered.len();
+            }
+            if jump_first {
+                state.selected = 0;
+            }
+            if jump_last && !filtered.is_empty() {
+                state.selected = filtered.len() - 1;
             }
             if state.selected >= filtered.len() {
                 state.selected = 0;
@@ -413,6 +429,18 @@ pub fn show_command_palette(
                                     format!("{}: {}", entry.category, entry.title),
                                 )
                             });
+
+                            // Keep the highlighted row on screen while
+                            // arrowing (the list wraps modulo, so without
+                            // this the selection walks off the viewport),
+                            // and let hovering claim the selection so
+                            // mouse and keyboard agree on what Enter does.
+                            if is_selected {
+                                resp.scroll_to_me(Some(egui::Align::Center));
+                            }
+                            if resp.hovered() {
+                                state.selected = row;
+                            }
 
                             if resp.clicked() {
                                 chosen = Some(entry.action.clone());
