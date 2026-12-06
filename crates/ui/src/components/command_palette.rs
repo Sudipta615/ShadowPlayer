@@ -85,6 +85,9 @@ pub struct PaletteEntry {
     pub hint: String,
     /// The keyboard hint, if the entry has one.
     pub shortcut: Option<String>,
+    /// Extra searchable text that is never displayed (e.g. the English
+    /// source label of a localized title, so either language matches).
+    pub keywords: String,
     /// What happens when it is chosen.
     pub action: PaletteAction,
 }
@@ -101,8 +104,14 @@ impl PaletteEntry {
             title: title.into(),
             hint: hint.into(),
             shortcut: None,
+            keywords: String::new(),
             action,
         }
+    }
+
+    pub fn with_keywords(mut self, keywords: impl Into<String>) -> Self {
+        self.keywords = keywords.into();
+        self
     }
 
     pub fn with_shortcut(mut self, shortcut: impl Into<String>) -> Self {
@@ -225,6 +234,13 @@ pub fn filter_entries<'a>(
             // The title is what the user is typing; the hint only breaks ties.
             fuzzy_score(&e.title, trimmed)
                 .or_else(|| fuzzy_score(&e.hint, trimmed))
+                .or_else(|| {
+                    if e.keywords.is_empty() {
+                        None
+                    } else {
+                        fuzzy_score(&e.keywords, trimmed)
+                    }
+                })
                 .map(|s| (s, e))
         })
         .collect();

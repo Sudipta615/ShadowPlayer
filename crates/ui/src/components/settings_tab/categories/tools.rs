@@ -21,7 +21,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header_with_info(
             ui,
             |ui, r, c| crate::components::icons::draw_speaker(ui, r, c, false),
-            "High-Resolution Stream Capture",
+            tr!("High-Resolution Stream Capture"),
             "Record live bit-perfect audio stream directly to uncompressed PCM WAV files",
             None,
             Some(&crate::components::info_box::INFO_STREAM_CAPTURE),
@@ -30,8 +30,8 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            &tr!("Output Recording Path"),
-            &tr!("Destination WAV file on local storage"),
+            tr!("Output Recording Path"),
+            tr!("Destination WAV file on local storage"),
             theme,
             |ui| {
                 let edit = egui::TextEdit::singleline(&mut state.capture_path)
@@ -44,8 +44,8 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            &tr!("Input / Loopback Device"),
-            &tr!("Capture endpoint (leave blank for loopback master monitor)"),
+            tr!("Input / Loopback Device"),
+            tr!("Capture endpoint (leave blank for loopback master monitor)"),
             theme,
             |ui| {
                 let edit = egui::TextEdit::singleline(&mut state.capture_device)
@@ -58,8 +58,8 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            &tr!("Recording Controls"),
-            &tr!("Start or finalize audio recording file"),
+            tr!("Recording Controls"),
+            tr!("Start or finalize audio recording file"),
             theme,
             |ui| {
                 if ui
@@ -102,16 +102,16 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header(
             ui,
             crate::components::icons::draw_list_icon,
-            &tr!("ReplayGain & Loudness Tagging Tool"),
-            &tr!("Batch analyze audio files and permanently write ID3/FLAC loudness normalization tags"),
+            tr!("ReplayGain & Loudness Tagging Tool"),
+            tr!("Batch analyze audio files and permanently write ID3/FLAC loudness normalization tags"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Target File Path"),
-            &tr!("Path to audio file to measure integrated LUFS and inject tags"),
+            tr!("Target File Path"),
+            tr!("Path to audio file to measure integrated LUFS and inject tags"),
             theme,
             |ui| {
                 let edit = egui::TextEdit::singleline(&mut state.loudness_tag_path)
@@ -131,8 +131,8 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            &tr!("Library ReplayGain Scan"),
-            &tr!("Analyse every track that has no loudness data (EBU R128 + ReplayGain 2.0). Results are cached for playback."),
+            tr!("Library ReplayGain Scan"),
+            tr!("Analyse every track that has no loudness data (EBU R128 + ReplayGain 2.0). Results are cached for playback."),
             theme,
             |ui| {
                 if extra.loudness_running {
@@ -161,8 +161,8 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            &tr!("Write Tags Into Files"),
-            &tr!("Also save the measured ReplayGain / EBU R128 values into each file's tags (FLAC, MP3, M4A, WAV …). Off by default — this is the only setting that modifies your audio files; DSD and raw PCM are skipped."),
+            tr!("Write Tags Into Files"),
+            tr!("Also save the measured ReplayGain / EBU R128 values into each file's tags (FLAC, MP3, M4A, WAV …). Off by default — this is the only setting that modifies your audio files; DSD and raw PCM are skipped."),
             theme,
             |ui| {
                 toggle_switch(ui, &mut state.loudness_write_tags, theme);
@@ -183,16 +183,16 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header(
             ui,
             crate::components::icons::draw_gear,
-            &tr!("Audio Engine Stream Recovery"),
-            &tr!("Re-arm playback queues, drain ringbuffers, and recover from hardware USB/DAC disconnects"),
+            tr!("Audio Engine Stream Recovery"),
+            tr!("Re-arm playback queues, drain ringbuffers, and recover from hardware USB/DAC disconnects"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Stream Recovery"),
-            &tr!("Force re-initializes output pipeline without restarting ShadowPlayer"),
+            tr!("Stream Recovery"),
+            tr!("Force re-initializes output pipeline without restarting ShadowPlayer"),
             theme,
             |ui| {
                 if ui
@@ -219,8 +219,8 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header(
             ui,
             crate::components::icons::draw_gear,
-            &tr!("Runtime Diagnostics"),
-            &tr!("Live figures measured by the audio engine's output path"),
+            tr!("Runtime Diagnostics"),
+            tr!("Live figures measured by the audio engine's output path"),
             None,
             theme,
         );
@@ -232,15 +232,15 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         for fact in
             crate::components::output_facts::output_facts(extra.output_info, extra.latency_ms)
         {
-            setting_item(ui, fact.label, fact.detail, theme, |ui| {
+            setting_item(ui, &fact.label, fact.detail, theme, |ui| {
                 badge_label_toned(ui, fact.value, fact.tone, theme);
             });
         }
 
         setting_item(
             ui,
-            &tr!("DSP Graph Rebuilds"),
-            &tr!("Mean cost of rebuilding the processing graph (codec, sample-rate or routing change)"),
+            tr!("DSP Graph Rebuilds"),
+            tr!("Mean cost of rebuilding the processing graph (codec, sample-rate or routing change)"),
             theme,
             |ui| {
                 badge_label(
@@ -268,7 +268,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            "Measurement Wizard",
+            tr!("Measurement Wizard"),
             "Choose the input device and sweep length, watch each stage, and cancel without keeping a partial recording",
             theme,
             |ui| {
@@ -287,7 +287,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header(
             ui,
             crate::components::icons::draw_disc,
-            "CD Ripper",
+            tr!("CD Ripper"),
             "Read audio CDs in paranoia mode and encode straight to FLAC, WAV or Opus",
             None,
             theme,
@@ -295,7 +295,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            "Disc Extraction",
+            tr!("Disc Extraction"),
             "Probe the drive, fetch CDDB metadata when available, pick tracks, and write new files without overwriting",
             theme,
             |ui| {
@@ -314,7 +314,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header(
             ui,
             crate::components::icons::draw_list_icon,
-            "Transcode Export",
+            tr!("Transcode Export"),
             "Make FLAC 16/24-bit or 48 kHz Opus copies of local audio, with tags copied where possible",
             None,
             theme,
@@ -322,7 +322,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            "Format Export",
+            tr!("Format Export"),
             "Batch export selected files to one output folder; existing files are never replaced unless you allow it",
             theme,
             |ui| {
@@ -341,7 +341,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
         card_header(
             ui,
             crate::components::icons::draw_gear,
-            "Automatic Updates",
+            tr!("Automatic Updates"),
             "Opt-in GitHub release checks with mandatory SHA-256 verification; nothing installs itself",
             None,
             theme,
@@ -349,7 +349,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
 
         setting_item(
             ui,
-            "Update Check",
+            tr!("Update Check"),
             "Off by default. When enabled, Check contacts GitHub, compares versions, and offers a verified download for this platform",
             theme,
             |ui| {

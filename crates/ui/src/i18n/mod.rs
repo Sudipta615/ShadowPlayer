@@ -272,6 +272,17 @@ pub fn tr_literal(english: &'static str) -> String {
     }
 }
 
+/// Like [`tr_literal`], but silent when the key is absent: for strings that
+/// come from data tables (help topics, settings-index entries) whose
+/// catalogue coverage is best-effort rather than build-checked. Falls back
+/// to the English source text.
+pub fn tr_literal_quiet(english: &str) -> String {
+    match msg_for_key(&message_key(english)) {
+        Some(msg) => tr(msg),
+        None => english.to_string(),
+    }
+}
+
 /// Translate a message with `{name}` placeholders.
 pub fn tr_args(msg: Msg, args: &[(&str, String)]) -> String {
     interpolate(&tr(msg), args)

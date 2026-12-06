@@ -223,12 +223,19 @@ impl ShadowPlayerApp {
         // when the palette first opens.
         if !self.app_state.command_palette.query.trim().is_empty() {
             for entry in crate::components::settings_tab::SETTINGS_INDEX.iter() {
-                entries.push(PaletteEntry::new(
-                    "Settings",
-                    entry.label,
-                    format!("{} \u{203a} {}", entry.category.title(), entry.card),
-                    PaletteAction::JumpToSetting(entry.category, entry.label),
-                ));
+                entries.push(
+                    PaletteEntry::new(
+                        "Settings",
+                        crate::i18n::tr_literal_quiet(entry.label),
+                        format!(
+                            "{} \u{203a} {}",
+                            entry.category.title(),
+                            crate::i18n::tr_literal_quiet(entry.card)
+                        ),
+                        PaletteAction::JumpToSetting(entry.category, entry.label),
+                    )
+                    .with_keywords(format!("{} {}", entry.label, entry.card)),
+                );
             }
         }
 

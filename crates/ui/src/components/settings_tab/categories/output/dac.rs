@@ -18,16 +18,16 @@ pub(super) fn render_dac_correction_card(
         card_header(
             ui,
             |ui, r, c| crate::components::icons::draw_speaker(ui, r, c, false),
-            &tr!("DAC Correction Profiles"),
-            &tr!("Device- and rate-specific correction supplied as pre-rendered FIR profiles. This is a separate bank from room/headphone correction, so both can run and both are reported distinctly."),
+            tr!("DAC Correction Profiles"),
+            tr!("Device- and rate-specific correction supplied as pre-rendered FIR profiles. This is a separate bank from room/headphone correction, so both can run and both are reported distinctly."),
             None,
             theme,
         );
 
         let toggle_changed = setting_item_toggle(
             ui,
-            &tr!("DAC Correction"),
-            &tr!("Enable the DAC correction bank. The engine matches a profile by output-device name and session rate, loads its FIRs on the control path, and reports the selected profile or the reason it stayed inactive."),
+            tr!("DAC Correction"),
+            tr!("Enable the DAC correction bank. The engine matches a profile by output-device name and session rate, loads its FIRs on the control path, and reports the selected profile or the reason it stayed inactive."),
             theme,
             &mut state.dac_correction.enabled,
         );
@@ -35,8 +35,8 @@ pub(super) fn render_dac_correction_card(
 
         setting_item(
             ui,
-            &tr!("DAC Correction Profiles"),
-            &tr!("One row per profile. Device is a case-insensitive substring (empty or * matches every device); rate 0 matches any rate. Paths are separated by semicolons: one FIR per channel, or one multichannel WAV. Latency is the delay already present in the profile."),
+            tr!("DAC Correction Profiles"),
+            tr!("One row per profile. Device is a case-insensitive substring (empty or * matches every device); rate 0 matches any rate. Paths are separated by semicolons: one FIR per channel, or one multichannel WAV. Latency is the delay already present in the profile."),
             theme,
             |ui| {
                 let mut remove = None;
@@ -127,8 +127,8 @@ pub(super) fn render_dac_correction_card(
 
         setting_item(
             ui,
-            &tr!("Add DAC Profile"),
-            &tr!("Add another device/rate profile. The first matching profile wins; keep the device match specific when several DACs share an output rate."),
+            tr!("Add DAC Profile"),
+            tr!("Add another device/rate profile. The first matching profile wins; keep the device match specific when several DACs share an output rate."),
             theme,
             |ui| {
                 if ui

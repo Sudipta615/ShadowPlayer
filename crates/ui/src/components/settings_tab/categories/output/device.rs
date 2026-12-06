@@ -104,7 +104,7 @@ pub(super) fn render_device_card(
         card_header(
             ui,
             |ui, r, c| crate::components::icons::draw_speaker(ui, r, c, false),
-            "Audio Driver Backend & Hardware Device",
+            tr!("Audio Driver Backend & Hardware Device"),
             "Select hardware driver architecture and specific digital-to-analog converter",
             None,
             theme,
@@ -112,8 +112,8 @@ pub(super) fn render_device_card(
 
         setting_item_with_info(
             ui,
-            &tr!("Driver Architecture"),
-            &tr!("Exclusive ALSA, WASAPI Exclusive, or cross-platform automatic detection"),
+            tr!("Driver Architecture"),
+            tr!("Exclusive ALSA, WASAPI Exclusive, or cross-platform automatic detection"),
             Some(&crate::components::info_box::INFO_AUDIO_BACKEND),
             theme,
             |ui| {
@@ -128,8 +128,8 @@ pub(super) fn render_device_card(
 
         setting_item(
             ui,
-            &tr!("Processing Profile"),
-            &tr!("Engine preset: resampler quality, dither, EQ, crossfeed and buffer sizes move together. Consumer keeps the lightest chain, Fidelity the strictest, Low Power the cheapest"),
+            tr!("Processing Profile"),
+            tr!("Engine preset: resampler quality, dither, EQ, crossfeed and buffer sizes move together. Consumer keeps the lightest chain, Fidelity the strictest, Low Power the cheapest"),
             theme,
             |ui| {
                 let options = [
@@ -145,8 +145,8 @@ pub(super) fn render_device_card(
 
         setting_item(
             ui,
-            &tr!("Output Endpoint"),
-            &tr!("The device the engine opens. Leave it on the system default unless you are routing to a specific DAC."),
+            tr!("Output Endpoint"),
+            tr!("The device the engine opens. Leave it on the system default unless you are routing to a specific DAC."),
             theme,
             |ui| {
                 render_device_picker(ui, state, extra, theme, actions);
@@ -154,8 +154,8 @@ pub(super) fn render_device_card(
         );
         setting_item(
             ui,
-            &tr!("DAC Warmup on Start"),
-            &tr!("Sends a short burst of zero frames (0–500 ms) upon stream start to allow external DAC clock PLLs to stabilize, eliminating startup pops and clicks."),
+            tr!("DAC Warmup on Start"),
+            tr!("Sends a short burst of zero frames (0–500 ms) upon stream start to allow external DAC clock PLLs to stabilize, eliminating startup pops and clicks."),
             theme,
             |ui| {
                 let mut ms = state.dac_warmup_ms;
@@ -170,8 +170,8 @@ pub(super) fn render_device_card(
         );
         setting_item(
             ui,
-            &tr!("Fallback Policy"),
-            &tr!("Action to take if exclusive mode device acquisition is rejected by the OS"),
+            tr!("Fallback Policy"),
+            tr!("Action to take if exclusive mode device acquisition is rejected by the OS"),
             theme,
             |ui| {
                 let options = [
@@ -186,8 +186,8 @@ pub(super) fn render_device_card(
 
         setting_item(
             ui,
-            &tr!("Hardware Actions"),
-            &tr!("Open external driver control panels and reset device configuration profiles"),
+            tr!("Hardware Actions"),
+            tr!("Open external driver control panels and reset device configuration profiles"),
             theme,
             |ui| {
                 if ui

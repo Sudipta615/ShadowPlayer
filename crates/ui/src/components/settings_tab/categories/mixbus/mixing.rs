@@ -19,8 +19,8 @@ pub(super) fn render_lfe_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("LFE Channel"),
-            &tr!("Gain and low-pass for content that already carries a dedicated .1 channel"),
+            tr!("LFE Channel"),
+            tr!("Gain and low-pass for content that already carries a dedicated .1 channel"),
             None,
             theme,
         );
@@ -29,8 +29,8 @@ pub(super) fn render_lfe_card(
 
         setting_item(
             ui,
-            &tr!("LFE Processing"),
-            &tr!("Apply gain and an optional low-pass to LFE-role channels"),
+            tr!("LFE Processing"),
+            tr!("Apply gain and an optional low-pass to LFE-role channels"),
             theme,
             |ui| {
                 let mut on = state.lfe.enabled;
@@ -44,8 +44,8 @@ pub(super) fn render_lfe_card(
         if state.lfe.enabled {
             setting_item(
                 ui,
-                &tr!("LFE Gain"),
-                &tr!("Trim the .1 channel relative to the other speakers"),
+                tr!("LFE Gain"),
+                tr!("Trim the .1 channel relative to the other speakers"),
                 theme,
                 |ui| {
                     let mut v = state.lfe.gain_db;
@@ -61,8 +61,8 @@ pub(super) fn render_lfe_card(
             let mut lp_hz = state.lfe.crossover_hz.unwrap_or(120.0);
             setting_item(
                 ui,
-                &tr!("LFE Low-Pass"),
-                &tr!("Standard LFE content is band-limited to 120 Hz"),
+                tr!("LFE Low-Pass"),
+                tr!("Standard LFE content is band-limited to 120 Hz"),
                 theme,
                 |ui| {
                     if toggle_switch(ui, &mut lp_on, theme) {
@@ -101,8 +101,8 @@ pub(super) fn render_updown_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("Up / Down Mixing"),
-            &tr!("Convert between stereo and multichannel with a deterministic, spec-based matrix"),
+            tr!("Up / Down Mixing"),
+            tr!("Convert between stereo and multichannel with a deterministic, spec-based matrix"),
             None,
             theme,
         );
@@ -111,8 +111,8 @@ pub(super) fn render_updown_card(
 
         setting_item(
             ui,
-            &tr!("Channel Mapping"),
-            &tr!("Identity by default; ITU-R BS.775 folds multichannel to stereo and can build 5.1/7.1 from stereo"),
+            tr!("Channel Mapping"),
+            tr!("Identity by default; ITU-R BS.775 folds multichannel to stereo and can build 5.1/7.1 from stereo"),
             theme,
             |ui| {
                 let mut on = state.channel_mix.enabled;
@@ -126,8 +126,8 @@ pub(super) fn render_updown_card(
         if state.channel_mix.enabled {
             setting_item(
                 ui,
-                &tr!("Mapping Template"),
-                &tr!("Choose the up-mix or down-mix matrix applied at the output boundary"),
+                tr!("Mapping Template"),
+                tr!("Choose the up-mix or down-mix matrix applied at the output boundary"),
                 theme,
                 |ui| {
                     let options = [

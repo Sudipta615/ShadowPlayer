@@ -262,7 +262,12 @@ fn render_search_results(ui: &mut egui::Ui, state: &mut HelpState, theme: &Theme
 
         let mut matches_found = 0;
         for (title, snippet, tab) in searchable_topics {
-            if title.to_lowercase().contains(&query) || snippet.to_lowercase().contains(&query) {
+            if title.to_lowercase().contains(&query)
+                || crate::i18n::tr_literal_quiet(title)
+                    .to_lowercase()
+                    .contains(&query)
+                || snippet.to_lowercase().contains(&query)
+            {
                 matches_found += 1;
                 ui.horizontal_top(|ui| {
                     let avail_w = ui.available_width();
@@ -275,7 +280,7 @@ fn render_search_results(ui: &mut egui::Ui, state: &mut HelpState, theme: &Theme
                         |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xs);
                             ui.label(
-                                egui::RichText::new(title)
+                                egui::RichText::new(crate::i18n::tr_literal_quiet(title))
                                     .font(crate::theme::font(14.0))
                                     .strong()
                                     .color(theme.accent_warm),

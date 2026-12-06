@@ -21,8 +21,8 @@ pub(super) fn render_lane_mixer_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("Multitrack Lane Mixer"),
-            &tr!(
+            tr!("Multitrack Lane Mixer"),
+            tr!(
                 "Adjust individual input tracks, gain attenuation, stereo panning, and mute states"
             ),
             None,
@@ -31,8 +31,8 @@ pub(super) fn render_lane_mixer_card(
 
         setting_item(
             ui,
-            &tr!("Add Audio Source File"),
-            &tr!("Ingest secondary stems, reference tracks, or voice commentary channels"),
+            tr!("Add Audio Source File"),
+            tr!("Ingest secondary stems, reference tracks, or voice commentary channels"),
             theme,
             |ui| {
                 let edit = egui::TextEdit::singleline(&mut state.add_track_path)
@@ -63,8 +63,8 @@ pub(super) fn render_lane_mixer_card(
 
         setting_item(
             ui,
-            &tr!("Active Channel Slot"),
-            &tr!("Select mixer channel strip to control"),
+            tr!("Active Channel Slot"),
+            tr!("Select mixer channel strip to control"),
             theme,
             |ui| {
                 // Slots 0/1 are the transition pair; lanes run to the engine's
@@ -99,8 +99,8 @@ pub(super) fn render_lane_mixer_card(
 
         setting_item(
             ui,
-            &tr!("Channel Gain & Pan"),
-            &tr!("Fine-tune channel volume level and stereo pan balance"),
+            tr!("Channel Gain & Pan"),
+            tr!("Fine-tune channel volume level and stereo pan balance"),
             theme,
             |ui| {
                 let slot = state.track_slot;
@@ -148,8 +148,8 @@ pub(super) fn render_lane_mixer_card(
 
         setting_item(
             ui,
-            &tr!("Channel Status"),
-            &tr!("Mute and active playback enable state"),
+            tr!("Channel Status"),
+            tr!("Mute and active playback enable state"),
             theme,
             |ui| {
                 let slot = state.track_slot;
@@ -184,16 +184,16 @@ pub(super) fn render_sidechain_card(
         card_header(
             ui,
             crate::components::icons::draw_trending_up,
-            &tr!("Sidechain Ducking Compressor"),
-            &tr!("Automatically reduces background music level when voice or commentary channel speaks"),
+            tr!("Sidechain Ducking Compressor"),
+            tr!("Automatically reduces background music level when voice or commentary channel speaks"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Trigger Source Slot"),
-            &tr!("Mixer channel monitored to trigger ducking attenuation"),
+            tr!("Trigger Source Slot"),
+            tr!("Mixer channel monitored to trigger ducking attenuation"),
             theme,
             |ui| {
                 let mut slot = state.duck_source_slot as f32;
@@ -213,8 +213,8 @@ pub(super) fn render_sidechain_card(
 
         setting_item_with_info(
             ui,
-            &tr!("Threshold & Depth"),
-            &tr!("Level that activates ducking (dB) and total volume reduction depth (dB)"),
+            tr!("Threshold & Depth"),
+            tr!("Level that activates ducking (dB) and total volume reduction depth (dB)"),
             Some(&crate::components::info_box::INFO_DUCKING),
             theme,
             |ui| {
@@ -251,8 +251,8 @@ pub(super) fn render_sidechain_card(
 
         setting_item(
             ui,
-            &tr!("Attack & Release Envelope"),
-            &tr!("Reaction speed (ms) and recovery return time (ms)"),
+            tr!("Attack & Release Envelope"),
+            tr!("Reaction speed (ms) and recovery return time (ms)"),
             theme,
             |ui| {
                 ui.label(tr!(Msg::SAB0AFE53776CF2E5));

@@ -19,8 +19,8 @@ pub(super) fn render_filter_shaping_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("Resampling Filter & Noise Shaping"),
-            &tr!(
+            tr!("Resampling Filter & Noise Shaping"),
+            tr!(
                 "Choose the rate-conversion filter family and the final quantization noise shaper"
             ),
             None,
@@ -29,8 +29,8 @@ pub(super) fn render_filter_shaping_card(
 
         setting_item(
             ui,
-            &tr!("Resampler Filter Family"),
-            &tr!("FFT is the historical rubato engine. The polyphase designs trade length and latency: Kaiser and Blackman-Harris are linear phase, Minimum Phase removes pre-ringing, Apodizing rejects images just above the source Nyquist, and Sinc-M is the reference-length converter."),
+            tr!("Resampler Filter Family"),
+            tr!("FFT is the historical rubato engine. The polyphase designs trade length and latency: Kaiser and Blackman-Harris are linear phase, Minimum Phase removes pre-ringing, Apodizing rejects images just above the source Nyquist, and Sinc-M is the reference-length converter."),
             theme,
             |ui| {
                 let options = [
@@ -49,8 +49,8 @@ pub(super) fn render_filter_shaping_card(
 
         setting_item(
             ui,
-            &tr!("Resampler Cutoff Ratio"),
-            &tr!("Cutoff frequency ratio for anti-aliasing low-pass filter (85% to 99.9%, default 95% of Nyquist). Higher preserves more ultrasonic bandwidth; lower reduces filter ringing."),
+            tr!("Resampler Cutoff Ratio"),
+            tr!("Cutoff frequency ratio for anti-aliasing low-pass filter (85% to 99.9%, default 95% of Nyquist). Higher preserves more ultrasonic bandwidth; lower reduces filter ringing."),
             theme,
             |ui| {
                 let mut ratio = state.resampler_cutoff_ratio * 100.0;
@@ -70,8 +70,8 @@ pub(super) fn render_filter_shaping_card(
 
         setting_item(
             ui,
-            &tr!("Noise Shaper"),
-            &tr!("Error-feedback design applied when the output is quantized to an integer format. TPDF is unshaped; Shibata and the NS/LNS designs move noise out of the audible band. Applies to the next stream open."),
+            tr!("Noise Shaper"),
+            tr!("Error-feedback design applied when the output is quantized to an integer format. TPDF is unshaped; Shibata and the NS/LNS designs move noise out of the audible band. Applies to the next stream open."),
             theme,
             |ui| {
                 let options = [
@@ -102,16 +102,16 @@ pub(super) fn render_apodizing_card(
         card_header(
             ui,
             |ui, r, c| crate::components::icons::draw_speaker(ui, r, c, false),
-            &tr!("Native DSD Modulation & Apodizing"),
-            &tr!("PCM to one-bit SDM conversion, and the per-track apodizing recommendation"),
+            tr!("Native DSD Modulation & Apodizing"),
+            tr!("PCM to one-bit SDM conversion, and the per-track apodizing recommendation"),
             None,
             theme,
         );
 
         let sdm_changed = setting_item_toggle(
             ui,
-            &tr!("SDM Conversion"),
-            &tr!("Convert PCM sources to a one-bit SDM bitstream for native DSD output. Requires a transport the DAC accepts; otherwise the engine reports the negotiated fallback."),
+            tr!("SDM Conversion"),
+            tr!("Convert PCM sources to a one-bit SDM bitstream for native DSD output. Requires a transport the DAC accepts; otherwise the engine reports the negotiated fallback."),
             theme,
             &mut state.sdm.enabled,
         );
@@ -121,8 +121,8 @@ pub(super) fn render_apodizing_card(
 
         let dop_changed = setting_item_toggle(
             ui,
-            &tr!("DoP from PCM"),
-            &tr!(
+            tr!("DoP from PCM"),
+            tr!(
                 "Frame the PCM→SDM bitstream as DoP when native DSD is unavailable. Requires a stereo source and an exclusive 24-bit PCM stream at dsd_rate/16; otherwise the engine reports the PCM fallback."
             ),
             theme,
@@ -134,8 +134,8 @@ pub(super) fn render_apodizing_card(
 
         let dsd_bypass_changed = setting_item_toggle(
             ui,
-            &tr!("Bypass for Native DSD"),
-            &tr!("When SDM conversion is enabled, native DSD tracks (DSF/DFF) bypass delta-sigma re-modulation and play bit-perfect directly to the DAC."),
+            tr!("Bypass for Native DSD"),
+            tr!("When SDM conversion is enabled, native DSD tracks (DSF/DFF) bypass delta-sigma re-modulation and play bit-perfect directly to the DAC."),
             theme,
             &mut state.sdm.dsd_bypass,
         );
@@ -145,8 +145,8 @@ pub(super) fn render_apodizing_card(
 
         setting_item(
             ui,
-            &tr!("SDM Modulator"),
-            &tr!("Fifth order suits converters with a simple analog reconstruction filter. Seventh order shapes more in-band noise but needs an analog stage that tolerates more out-of-band energy."),
+            tr!("SDM Modulator"),
+            tr!("Fifth order suits converters with a simple analog reconstruction filter. Seventh order shapes more in-band noise but needs an analog stage that tolerates more out-of-band energy."),
             theme,
             |ui| {
                 let options = [
@@ -161,8 +161,8 @@ pub(super) fn render_apodizing_card(
 
         setting_item(
             ui,
-            &tr!("SDM Rate"),
-            &tr!("Auto asks the device for the highest multiple it reports. A fixed selection is only used when the device accepts it; the negotiated rate is reported by the engine."),
+            tr!("SDM Rate"),
+            tr!("Auto asks the device for the highest multiple it reports. A fixed selection is only used when the device accepts it; the negotiated rate is reported by the engine."),
             theme,
             |ui| {
                 let options = [
@@ -180,8 +180,8 @@ pub(super) fn render_apodizing_card(
 
         setting_item(
             ui,
-            &tr!("Apodizing Guidance"),
-            &tr!("Read-only measurement from the decoded source. A high near-Nyquist burst count suggests an apodizing resampler; it is guidance, never a silent filter switch."),
+            tr!("Apodizing Guidance"),
+            tr!("Read-only measurement from the decoded source. A high near-Nyquist burst count suggests an apodizing resampler; it is guidance, never a silent filter switch."),
             theme,
             |ui| {
                 let Some(report) = extra.apodizing else {

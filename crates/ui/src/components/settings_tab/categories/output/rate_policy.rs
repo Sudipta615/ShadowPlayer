@@ -28,16 +28,16 @@ pub(super) fn render_rate_policy_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("Sample Rate Policies & Resampling Precision"),
-            &tr!("Lock output sample rate or dynamically match input track sample rate"),
+            tr!("Sample Rate Policies & Resampling Precision"),
+            tr!("Lock output sample rate or dynamically match input track sample rate"),
             None,
             theme,
         );
 
         setting_item_with_info(
             ui,
-            &tr!("Sample Rate Target"),
-            &tr!("Follow Track switches your DAC rate on song change; Fixed resamples everything"),
+            tr!("Sample Rate Target"),
+            tr!("Follow Track switches your DAC rate on song change; Fixed resamples everything"),
             Some(&crate::components::info_box::INFO_SAMPLE_RATE_POLICY),
             theme,
             |ui| {
@@ -57,8 +57,8 @@ pub(super) fn render_rate_policy_card(
 
         setting_item_with_info(
             ui,
-            &tr!("Allowed Sample Rates"),
-            &tr!(
+            tr!("Allowed Sample Rates"),
+            tr!(
                 "Restricts which DAC rates the engine may negotiate. Disabled chips leave every hardware-supported rate available"
             ),
             None,
@@ -93,8 +93,8 @@ pub(super) fn render_rate_policy_card(
 
         setting_item_with_info(
             ui,
-            &tr!("Resampler Engine"),
-            &tr!("Polyphase FIR filter quality used when rate conversion is required"),
+            tr!("Resampler Engine"),
+            tr!("Polyphase FIR filter quality used when rate conversion is required"),
             Some(&crate::components::info_box::INFO_RESAMPLER_QUALITY),
             theme,
             |ui| {
@@ -112,8 +112,8 @@ pub(super) fn render_rate_policy_card(
 
         setting_item(
             ui,
-            &tr!("DSP Precision Mode"),
-            &tr!("Internal processing precision. Quality routes the mix chain through the f64 core for extra headroom at a small CPU cost."),
+            tr!("DSP Precision Mode"),
+            tr!("Internal processing precision. Quality routes the mix chain through the f64 core for extra headroom at a small CPU cost."),
             theme,
             |ui| {
                 let mut mode = state.precision_mode.unwrap_or_default();
@@ -130,8 +130,8 @@ pub(super) fn render_rate_policy_card(
 
         setting_item_with_info(
             ui,
-            &tr!("Volume Attenuation Mode"),
-            &tr!(
+            tr!("Volume Attenuation Mode"),
+            tr!(
                 "Software Controlled vs Hardware Synchronized (DVC Mode): keeps digital DSP and EQ at full 0 dBFS float scale with maximum dynamic range, delegating attenuation to the DAC hardware"
             ),
             Some(&crate::components::info_box::INFO_VOLUME_MODE),
@@ -149,8 +149,8 @@ pub(super) fn render_rate_policy_card(
 
         setting_item_with_info(
             ui,
-            &tr!("TPDF Dither"),
-            &tr!("Triangular PDF dithering eliminates quantization distortion when converting bit depth"),
+            tr!("TPDF Dither"),
+            tr!("Triangular PDF dithering eliminates quantization distortion when converting bit depth"),
             Some(&crate::components::info_box::INFO_DITHER),
             theme,
             |ui| {
@@ -177,16 +177,16 @@ pub(super) fn render_dsd_transport_card(
         card_header(
             ui,
             crate::components::icons::draw_disc,
-            &tr!("DSD Transport & Decimation"),
-            &tr!("How DSD sources are carried to the DAC, and how they are filtered when converted to PCM"),
+            tr!("DSD Transport & Decimation"),
+            tr!("How DSD sources are carried to the DAC, and how they are filtered when converted to PCM"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("DSD Transport"),
-            &tr!("PCM conversion is the safe default. DoP works over an I32 PCM stream. Native DSD needs a direct hardware endpoint and is negotiated down with a reported reason when unavailable."),
+            tr!("DSD Transport"),
+            tr!("PCM conversion is the safe default. DoP works over an I32 PCM stream. Native DSD needs a direct hardware endpoint and is negotiated down with a reported reason when unavailable."),
             theme,
             |ui| {
                 let options = [
@@ -202,8 +202,8 @@ pub(super) fn render_dsd_transport_card(
 
         setting_item(
             ui,
-            &tr!("DSD Decimation Filter"),
-            &tr!("Filter used when a DSD stream is converted to PCM. It trades audio-band flatness against ultrasonic noise rejection; applies to the next DSD track."),
+            tr!("DSD Decimation Filter"),
+            tr!("Filter used when a DSD stream is converted to PCM. It trades audio-band flatness against ultrasonic noise rejection; applies to the next DSD track."),
             theme,
             |ui| {
                 let options = [
@@ -222,8 +222,8 @@ pub(super) fn render_dsd_transport_card(
 
         setting_item(
             ui,
-            &tr!("Ultrasonic Filter"),
-            &tr!("Output-domain low-pass that removes shaped noise above the audio band. Off is a bit-exact bypass; the 20 kHz setting is the sharp metering filter."),
+            tr!("Ultrasonic Filter"),
+            tr!("Output-domain low-pass that removes shaped noise above the audio band. Off is a bit-exact bypass; the 20 kHz setting is the sharp metering filter."),
             theme,
             |ui| {
                 let options = [

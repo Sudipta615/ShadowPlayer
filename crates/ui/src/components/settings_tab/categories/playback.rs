@@ -21,8 +21,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
         card_header(
             ui,
             crate::components::icons::draw_disc,
-            &tr!("Playback Speed & Pitch Transposition"),
-            &tr!("Adjust playback rate and pitch using high-precision time-stretching or vintage varispeed"),
+            tr!("Playback Speed & Pitch Transposition"),
+            tr!("Adjust playback rate and pitch using high-precision time-stretching or vintage varispeed"),
             Some((
                 if state.speed == 1.0 && state.pitch_semitones == 0.0 { "NORMAL" } else { "MODIFIED" },
                 if state.speed == 1.0 && state.pitch_semitones == 0.0 { theme.bg_pill } else { theme.accent.linear_multiply(0.3) },
@@ -34,8 +34,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
         // Speed Slider + Presets
         setting_item(
             ui,
-            &tr!("Playback Speed"),
-            &tr!("Tempo multiplier (0.25x slow down to 4.00x speed up)"),
+            tr!("Playback Speed"),
+            tr!("Tempo multiplier (0.25x slow down to 4.00x speed up)"),
             theme,
             |ui| {
                 let mut v = state.speed;
@@ -58,8 +58,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
         // Pitch Transposition
         setting_item(
             ui,
-            &tr!("Pitch Transposition"),
-            &tr!("Shift musical key in semitone increments (-24 to +24 semitones)"),
+            tr!("Pitch Transposition"),
+            tr!("Shift musical key in semitone increments (-24 to +24 semitones)"),
             theme,
             |ui| {
                 let mut v = state.pitch_semitones;
@@ -82,8 +82,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
         // Speed Processing Mode
         setting_item_with_info(
             ui,
-            &tr!("Processing Engine"),
-            &tr!("Varispeed (analog tape pitch shift) vs TimeStretch (formant-preserved tempo)"),
+            tr!("Processing Engine"),
+            tr!("Varispeed (analog tape pitch shift) vs TimeStretch (formant-preserved tempo)"),
             Some(&crate::components::info_box::INFO_SPEED_PITCH),
             theme,
             |ui| {
@@ -104,8 +104,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
         card_header(
             ui,
             crate::components::icons::draw_shuffle,
-            &tr!("Track Transitions & Crossfading"),
-            &tr!("Continuous gapless audio streaming or smooth multi-second DJ crossfading between songs"),
+            tr!("Track Transitions & Crossfading"),
+            tr!("Continuous gapless audio streaming or smooth multi-second DJ crossfading between songs"),
             Some((
                 match state.transition_mode {
                     TransitionMode::Gapless => "GAPLESS DIRECT",
@@ -121,8 +121,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
 
         setting_item_with_info(
             ui,
-            &tr!("Transition Mode"),
-            &tr!("Gapless mode provides seamless album playback without clicks or silence gaps"),
+            tr!("Transition Mode"),
+            tr!("Gapless mode provides seamless album playback without clicks or silence gaps"),
             Some(&crate::components::info_box::INFO_TRANSITION_CROSSFADE),
             theme,
             |ui| {
@@ -154,8 +154,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
 
                 setting_item(
                     ui,
-                    &tr!("Crossfade Duration"),
-                    &tr!("Overlap time in seconds between fading out song and fading in next song"),
+                    tr!("Crossfade Duration"),
+                    tr!("Overlap time in seconds between fading out song and fading in next song"),
                     theme,
                     |ui| {
                         let mut v = state.crossfade_duration_secs;
@@ -169,8 +169,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
 
                 setting_item(
                     ui,
-                    &tr!("Crossfade Curve"),
-                    &tr!("Constant Power maintains perceived volume energy; Linear creates gradual dip"),
+                    tr!("Crossfade Curve"),
+                    tr!("Constant Power maintains perceived volume energy; Linear creates gradual dip"),
                     theme,
                     |ui| {
                         let options = [
@@ -191,8 +191,8 @@ pub(in crate::components::settings_tab) fn render_playback_category(
                 let preview = extra.crossfade_preview;
                 setting_item(
                     ui,
-                    &tr!("Audition Transition"),
-                    &tr!("Play a three-second local demo through this output device. It does not touch the current song or the playback queue."),
+                    tr!("Audition Transition"),
+                    tr!("Play a three-second local demo through this output device. It does not touch the current song or the playback queue."),
                     theme,
                     |ui| {
                         ui.horizontal(|ui| {
@@ -282,16 +282,16 @@ pub(in crate::components::settings_tab) fn render_playback_category(
         card_header(
             ui,
             crate::components::icons::draw_bar_chart,
-            &tr!("Loudness Normalization (ReplayGain & EBU R128)"),
-            &tr!("Automated gain matching prevents sudden volume jumps between quiet acoustic and loud mastered tracks"),
+            tr!("Loudness Normalization (ReplayGain & EBU R128)"),
+            tr!("Automated gain matching prevents sudden volume jumps between quiet acoustic and loud mastered tracks"),
             None,
             theme,
         );
 
         setting_item_with_info(
             ui,
-            &tr!("Target Standard"),
-            &tr!("EBU R128 (-14 LUFS) or legacy ReplayGain 2.0 tags"),
+            tr!("Target Standard"),
+            tr!("EBU R128 (-14 LUFS) or legacy ReplayGain 2.0 tags"),
             Some(&crate::components::info_box::INFO_LOUDNESS_NORMALIZATION),
             theme,
             |ui| {

@@ -222,7 +222,7 @@ pub fn show_media_tools_modal(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new(label)
+                                egui::RichText::new(crate::i18n::tr_literal_quiet(label))
                                     .font(crate::theme::font(12.0))
                                     .color(if selected {
                                         egui::Color32::WHITE

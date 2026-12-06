@@ -19,7 +19,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
         card_header(
             ui,
             crate::components::icons::draw_reset,
-            "Converter Format & Quality",
+            tr!("Converter Format & Quality"),
             "Target encoding format, bit depth, resampler rate, and channel routing",
             None,
             theme,
@@ -27,8 +27,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Target Audio Format"),
-            &tr!("Select output format (FLAC, WAV, MP3, Opus, Ogg Vorbis, AIFF, Apple CAF)"),
+            tr!("Target Audio Format"),
+            tr!("Select output format (FLAC, WAV, MP3, Opus, Ogg Vorbis, AIFF, Apple CAF)"),
             theme,
             |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -57,8 +57,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Target Sample Rate"),
-            &tr!("Resample using windowed-sinc filter, or keep source rate untouched"),
+            tr!("Target Sample Rate"),
+            tr!("Resample using windowed-sinc filter, or keep source rate untouched"),
             theme,
             |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -83,8 +83,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Channel Configuration"),
-            &tr!("Downmix surround sound to stereo, fold to mono, or keep source channels"),
+            tr!("Channel Configuration"),
+            tr!("Downmix surround sound to stereo, fold to mono, or keep source channels"),
             theme,
             |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -110,7 +110,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
         card_header(
             ui,
             crate::components::icons::draw_folder,
-            "Destination & Naming",
+            tr!("Destination & Naming"),
             "Output directory location, path formatting tokens, and overwrite rules",
             None,
             theme,
@@ -118,8 +118,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Output Folder"),
-            &tr!("Directory where converted audio files will be written"),
+            tr!("Output Folder"),
+            tr!("Directory where converted audio files will be written"),
             theme,
             |ui| {
                 ui.horizontal(|ui| {
@@ -140,8 +140,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("File Naming Pattern"),
-            &tr!("Custom naming template with tokens: {artist}, {album}, {track}, {title}, etc."),
+            tr!("File Naming Pattern"),
+            tr!("Custom naming template with tokens: {artist}, {album}, {track}, {title}, etc."),
             theme,
             |ui| {
                 ui.vertical(|ui| {
@@ -175,8 +175,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Overwrite Existing Files"),
-            &tr!("Off: append index (1) on conflict. On: replace existing destination file."),
+            tr!("Overwrite Existing Files"),
+            tr!("Off: append index (1) on conflict. On: replace existing destination file."),
             theme,
             |ui| {
                 toggle_switch(ui, &mut state.converter_overwrite, theme);
@@ -189,7 +189,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
         card_header(
             ui,
             crate::components::icons::draw_disc,
-            "Metadata & Tag Preservation",
+            tr!("Metadata & Tag Preservation"),
             "Preserve artist, album, title, year, genre, and track numbering across formats",
             None,
             theme,
@@ -197,8 +197,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Preserve Metadata Tags"),
-            &tr!("Copy title, artist, album, genre, year, and track numbering to converted files"),
+            tr!("Preserve Metadata Tags"),
+            tr!("Copy title, artist, album, genre, year, and track numbering to converted files"),
             theme,
             |ui| {
                 toggle_switch(ui, &mut state.converter_copy_tags, theme);
@@ -211,7 +211,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
         card_header(
             ui,
             crate::components::icons::draw_list_icon,
-            "Batch File Conversion Queue",
+            tr!("Batch File Conversion Queue"),
             "Queue audio files to convert with the configured parameters above",
             None,
             theme,
@@ -219,8 +219,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Queue Source Files"),
-            &tr!("Select audio files from disk to batch convert into the destination folder"),
+            tr!("Queue Source Files"),
+            tr!("Select audio files from disk to batch convert into the destination folder"),
             theme,
             |ui| {
                 ui.horizontal(|ui| {
@@ -246,8 +246,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
 
         setting_item(
             ui,
-            &tr!("Batch Conversion Controls"),
-            &tr!("Start background multi-threaded conversion worker or abort running job"),
+            tr!("Batch Conversion Controls"),
+            tr!("Start background multi-threaded conversion worker or abort running job"),
             theme,
             |ui| {
                 if extra.converter_busy {

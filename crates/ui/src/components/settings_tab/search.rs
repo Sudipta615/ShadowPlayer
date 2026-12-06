@@ -97,16 +97,21 @@ pub(super) fn render_settings_search_results(
             ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xs);
 
             for (_, hit) in hits {
-                let (label, category, location, description) = match hit {
+                let (label, jump_label, category, location, description) = match hit {
                     SearchHit::Row(entry) => (
+                        crate::i18n::tr_literal_quiet(entry.label),
                         entry.label,
                         entry.category,
-                        entry.card.to_string(),
+                        crate::i18n::tr_literal_quiet(entry.card),
                         Some(entry.description),
                     ),
-                    SearchHit::Section { category, title } => {
-                        (title, category, tr!("Jump to this section"), None)
-                    }
+                    SearchHit::Section { category, title } => (
+                        crate::i18n::tr_literal_quiet(title),
+                        title,
+                        category,
+                        tr!("Jump to this section"),
+                        None,
+                    ),
                 };
 
                 let frame = egui::Frame::NONE
@@ -137,7 +142,7 @@ pub(super) fn render_settings_search_results(
 
                                 ui.horizontal(|ui| {
                                     ui.label(
-                                        egui::RichText::new(label)
+                                        egui::RichText::new(label.clone())
                                             .font(crate::theme::font(13.0))
                                             .strong()
                                             .color(theme.text_primary),
@@ -183,7 +188,9 @@ pub(super) fn render_settings_search_results(
                     });
 
                 let response = frame.response.interact(Sense::click());
-                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+                response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_str())
+                });
                 if response.hovered() {
                     ui.painter().rect_stroke(
                         frame.response.rect,
@@ -198,7 +205,7 @@ pub(super) fn render_settings_search_results(
                         state.view_mode = super::SettingsViewMode::ProStudio;
                     }
                     state.active_category = category;
-                    request_settings_jump(label);
+                    request_settings_jump(jump_label);
                     state.search_query.clear();
                     ui.ctx().request_repaint();
                 }

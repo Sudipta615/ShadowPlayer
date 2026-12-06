@@ -21,8 +21,8 @@ pub(in crate::components::settings_tab) fn render_appearance_category(
         card_header(
             ui,
             crate::components::icons::draw_grid_icon,
-            &tr!("Interface"),
-            &tr!("Size of text and controls across the whole player"),
+            tr!("Interface"),
+            tr!("Size of text and controls across the whole player"),
             Some((
                 if (state.ui_scale - crate::layout::UI_SCALE_DEFAULT).abs() < 0.001 {
                     "DEFAULT"
@@ -41,8 +41,8 @@ pub(in crate::components::settings_tab) fn render_appearance_category(
 
         setting_item(
             ui,
-            &tr!("Interface Scale"),
-            &tr!("Scales text and controls from 80% to 150%. Ctrl +/− and Ctrl+scroll also work."),
+            tr!("Interface Scale"),
+            tr!("Scales text and controls from 80% to 150%. Ctrl +/− and Ctrl+scroll also work."),
             theme,
             |ui| {
                 let mut scale = state.ui_scale;

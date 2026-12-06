@@ -34,8 +34,8 @@ pub(in crate::components::settings_tab) fn render_chain_presets_card(
         card_header(
             ui,
             crate::components::icons::draw_headphones,
-            &tr!("Chain Presets"),
-            &tr!("Save the entire signal path — equalizer, tone, dynamics, filters and the mix bus — as one named profile"),
+            tr!("Chain Presets"),
+            tr!("Save the entire signal path — equalizer, tone, dynamics, filters and the mix bus — as one named profile"),
             None,
             theme,
         );
@@ -43,8 +43,8 @@ pub(in crate::components::settings_tab) fn render_chain_presets_card(
         // ── Capture the current chain ──────────────────────────────
         setting_item(
             ui,
-            &tr!("Save Current Chain"),
-            &tr!("Stores everything currently engaged. A note is handy for headphone or room profiles."),
+            tr!("Save Current Chain"),
+            tr!("Stores everything currently engaged. A note is handy for headphone or room profiles."),
             theme,
             |ui| {
                 ui.add(

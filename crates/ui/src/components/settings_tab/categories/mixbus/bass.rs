@@ -19,16 +19,16 @@ pub(super) fn render_aux_card(
         card_header(
             ui,
             crate::components::icons::draw_bar_chart,
-            &tr!("Auxiliary Bus & Psychoacoustic Enhancer"),
-            &tr!("Stereo soundstage widening algorithm and parallel auxiliary return loop"),
+            tr!("Auxiliary Bus & Psychoacoustic Enhancer"),
+            tr!("Stereo soundstage widening algorithm and parallel auxiliary return loop"),
             None,
             theme,
         );
 
         setting_item_with_info(
             ui,
-            &tr!("Stereo Field Enhancer"),
-            &tr!("Mid-side psychoacoustic stereo image width expander"),
+            tr!("Stereo Field Enhancer"),
+            tr!("Mid-side psychoacoustic stereo image width expander"),
             Some(&crate::components::info_box::INFO_STEREO_WIDTH),
             theme,
             |ui| {
@@ -42,8 +42,8 @@ pub(super) fn render_aux_card(
 
         setting_item(
             ui,
-            &tr!("Auxiliary Return Bus"),
-            &tr!("Enable parallel effects return loop with dedicated return gain"),
+            tr!("Auxiliary Return Bus"),
+            tr!("Enable parallel effects return loop with dedicated return gain"),
             theme,
             |ui| {
                 let mut on = state.aux_enabled;
@@ -65,8 +65,8 @@ pub(super) fn render_aux_card(
 
         setting_item(
             ui,
-            &tr!("Bus Summation Headroom"),
-            &tr!(
+            tr!("Bus Summation Headroom"),
+            tr!(
                 "Scale every mix-bus input by 1/√N or 1/N when lanes are active, trading level for headroom. Each lane's applied gain weights its share of N, so trimming a lane returns headroom to the rest. Off keeps the historical unity-per-input sum."
             ),
             theme,
@@ -96,8 +96,8 @@ pub(super) fn render_bass_management_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("Bass Management & Subwoofer Integration"),
-            &tr!("Route low frequencies to a subwoofer with a proper crossover instead of relying on speaker roll-off"),
+            tr!("Bass Management & Subwoofer Integration"),
+            tr!("Route low frequencies to a subwoofer with a proper crossover instead of relying on speaker roll-off"),
             None,
             theme,
         );
@@ -106,8 +106,8 @@ pub(super) fn render_bass_management_card(
 
         setting_item(
             ui,
-            &tr!("Bass Management"),
-            &tr!("Enable a high-pass on the mains plus a matching low-pass for the subwoofer"),
+            tr!("Bass Management"),
+            tr!("Enable a high-pass on the mains plus a matching low-pass for the subwoofer"),
             theme,
             |ui| {
                 let mut on = state.bass_management.enabled;
@@ -130,8 +130,8 @@ pub(super) fn render_bass_management_card(
         if state.bass_management.enabled {
             setting_item(
                 ui,
-                &tr!("Crossover Frequency"),
-                &tr!("Hand-off point between mains and subwoofer (60–120 Hz is the usual home-theatre range)"),
+                tr!("Crossover Frequency"),
+                tr!("Hand-off point between mains and subwoofer (60–120 Hz is the usual home-theatre range)"),
                 theme,
                 |ui| {
                     let mut v = state.bass_management.crossover_hz;
@@ -145,8 +145,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Crossover Slope"),
-                &tr!("Steeper slopes protect the mains but add group delay"),
+                tr!("Crossover Slope"),
+                tr!("Steeper slopes protect the mains but add group delay"),
                 theme,
                 |ui| {
                     let options = [
@@ -162,8 +162,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Filter Topology"),
-                &tr!("Linkwitz-Riley sums flat at the crossover; Butterworth is −3 dB there"),
+                tr!("Filter Topology"),
+                tr!("Linkwitz-Riley sums flat at the crossover; Butterworth is −3 dB there"),
                 theme,
                 |ui| {
                     let options = [
@@ -178,8 +178,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Filter Q"),
-                &tr!("1/√2 ≈ 0.707 is the Butterworth default"),
+                tr!("Filter Q"),
+                tr!("1/√2 ≈ 0.707 is the Butterworth default"),
                 theme,
                 |ui| {
                     let mut v = state.bass_management.q;
@@ -193,8 +193,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Mains High-Pass"),
-                &tr!("Also high-pass the main speakers. Disable to high-pass only the sub path"),
+                tr!("Mains High-Pass"),
+                tr!("Also high-pass the main speakers. Disable to high-pass only the sub path"),
                 theme,
                 |ui| {
                     let mut on = state.bass_management.mains_highpass_enabled;
@@ -207,8 +207,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Subwoofer Distance/Delay"),
-                &tr!("Align the sub's arrival with the mains (0–50 ms; 1 ms ≈ 34 cm)"),
+                tr!("Subwoofer Distance/Delay"),
+                tr!("Align the sub's arrival with the mains (0–50 ms; 1 ms ≈ 34 cm)"),
                 theme,
                 |ui| {
                     let mut v = state.bass_management.sub_delay_ms;
@@ -226,8 +226,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Subwoofer Phase"),
-                &tr!("Continuously trim the sub's phase for the smoothest crossover sum"),
+                tr!("Subwoofer Phase"),
+                tr!("Continuously trim the sub's phase for the smoothest crossover sum"),
                 theme,
                 |ui| {
                     let mut v = state.bass_management.sub_phase_degrees;
@@ -245,8 +245,8 @@ pub(super) fn render_bass_management_card(
 
             setting_item(
                 ui,
-                &tr!("Subwoofer Polarity"),
-                &tr!("Invert the sub's polarity (use instead of, not with, coarse phase)"),
+                tr!("Subwoofer Polarity"),
+                tr!("Invert the sub's polarity (use instead of, not with, coarse phase)"),
                 theme,
                 |ui| {
                     let mut inv = state.bass_management.sub_polarity_invert;

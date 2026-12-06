@@ -22,16 +22,16 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_logo,
-            &tr!("Interface & Language"),
-            &tr!("The language the interface speaks; the system locale decides when unset"),
+            tr!("Interface & Language"),
+            tr!("The language the interface speaks; the system locale decides when unset"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Language"),
-            &tr!("Follow the system locale, or choose a language explicitly"),
+            tr!("Language"),
+            tr!("Follow the system locale, or choose a language explicitly"),
             theme,
             |ui| {
                 let current = extra.locale;
@@ -72,8 +72,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         if setting_item_toggle(
             ui,
-            &tr!("Reduce Motion"),
-            &tr!("Disable hover and transition animations across the interface"),
+            tr!("Reduce Motion"),
+            tr!("Disable hover and transition animations across the interface"),
             theme,
             &mut state.reduce_motion,
         ) {
@@ -86,16 +86,16 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_list_icon,
-            &tr!("Smart Playlists"),
-            &tr!("When the saved queries over your library are run again"),
+            tr!("Smart Playlists"),
+            tr!("When the saved queries over your library are run again"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Smart Playlist Refresh"),
-            &tr!("Re-evaluate the saved queries after every scan, on a timer, or only on request"),
+            tr!("Smart Playlist Refresh"),
+            tr!("Re-evaluate the saved queries after every scan, on a timer, or only on request"),
             theme,
             |ui| {
                 let policy = state.smart_refresh.policy;
@@ -117,8 +117,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Refresh Interval"),
-            &tr!("How many minutes pass between two refreshes under the timer policy"),
+            tr!("Refresh Interval"),
+            tr!("How many minutes pass between two refreshes under the timer policy"),
             theme,
             |ui| {
                 let mut minutes = state.smart_refresh.interval_minutes as f32;
@@ -142,8 +142,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_trending_up,
-            &tr!("Recommendation Engine"),
-            &tr!("A private, on-device mix that learns from what you play, skip, like and rate"),
+            tr!("Recommendation Engine"),
+            tr!("A private, on-device mix that learns from what you play, skip, like and rate"),
             Some((
                 if state.recommendation_enabled {
                     "ON"
@@ -158,8 +158,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         if setting_item_toggle(
             ui,
-            &tr!("Enable For You"),
-            &tr!("Show the For You chip beside Lossless and Hi-Res, and learn from playback. Everything stays on this device."),
+            tr!("Enable For You"),
+            tr!("Show the For You chip beside Lossless and Hi-Res, and learn from playback. Everything stays on this device."),
             theme,
             &mut state.recommendation_enabled,
         ) {
@@ -168,8 +168,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Batch Size"),
-            &tr!("How many new tracks each refill adds after playback and feedback"),
+            tr!("Batch Size"),
+            tr!("How many new tracks each refill adds after playback and feedback"),
             theme,
             |ui| {
                 let mut batch = state.recommendation_batch_size as u32;
@@ -185,8 +185,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Analysis Quality"),
-            &tr!("How much of each file the background analyser samples"),
+            tr!("Analysis Quality"),
+            tr!("How much of each file the background analyser samples"),
             theme,
             |ui| {
                 let current = state.recommendation_analysis_quality;
@@ -209,8 +209,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Library Analysis"),
-            &tr!("Decode every track missing audio features in the background; playback keeps running"),
+            tr!("Library Analysis"),
+            tr!("Decode every track missing audio features in the background; playback keeps running"),
             theme,
             |ui| {
                 if extra.recommendation.analysis_running {
@@ -269,8 +269,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Clear Listening History"),
-            &tr!("Delete the stored likes, skips and ratings that tune the feed. The audio features stay cached."),
+            tr!("Clear Listening History"),
+            tr!("Delete the stored likes, skips and ratings that tune the feed. The audio features stay cached."),
             theme,
             |ui| {
                 if ui
@@ -288,8 +288,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_moon,
-            &tr!("Theme & Visual Aesthetics"),
-            &tr!("Obsidian surfaces, jade highlights, and typography for the player shell"),
+            tr!("Theme & Visual Aesthetics"),
+            tr!("Obsidian surfaces, jade highlights, and typography for the player shell"),
             Some((
                 if extra.is_dark_theme {
                     "OBSIDIAN"
@@ -344,8 +344,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_folder,
-            &tr!("Music Library Storage & Directories"),
-            &tr!("Manage monitored folders and scan for new audio files, albums, and embedded artwork"),
+            tr!("Music Library Storage & Directories"),
+            tr!("Manage monitored folders and scan for new audio files, albums, and embedded artwork"),
             Some((
                 if extra.is_scanning {
                     "SCANNING..."
@@ -368,8 +368,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Cataloged Tracks"),
-            &tr!("Indexed audio files in local SQLite library database"),
+            tr!("Cataloged Tracks"),
+            tr!("Indexed audio files in local SQLite library database"),
             theme,
             |ui| {
                 badge_label(
@@ -385,8 +385,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Import Music"),
-            &tr!("Use the system file picker to add songs or whole folders to the library"),
+            tr!("Import Music"),
+            tr!("Use the system file picker to add songs or whole folders to the library"),
             theme,
             |ui| {
                 ui.add_enabled_ui(!extra.import_active, |ui| {
@@ -425,8 +425,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Find Duplicate Tracks"),
-            &tr!("Group tracks with identical audio content (matched by fingerprint, not tags) and remove the extra copies"),
+            tr!("Find Duplicate Tracks"),
+            tr!("Group tracks with identical audio content (matched by fingerprint, not tags) and remove the extra copies"),
             theme,
             |ui| {
                 ui.horizontal(|ui| {
@@ -442,8 +442,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Add a stream URL"),
-            &tr!("Play an internet radio or stream URL directly, without importing a file."),
+            tr!("Add a stream URL"),
+            tr!("Play an internet radio or stream URL directly, without importing a file."),
             theme,
             |ui| {
                 ui.horizontal(|ui| {
@@ -473,8 +473,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Or Type a Directory"),
-            &tr!("Advanced: index a folder by typing its absolute path"),
+            tr!("Or Type a Directory"),
+            tr!("Advanced: index a folder by typing its absolute path"),
             theme,
             |ui| {
                 let edit = egui::TextEdit::singleline(&mut state.new_scan_path)
@@ -566,16 +566,16 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_logo,
-            &tr!("Library backup"),
-            &tr!("One portable file holding the whole library, and a restore that takes effect on the next launch"),
+            tr!("Library backup"),
+            tr!("One portable file holding the whole library, and a restore that takes effect on the next launch"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Back up library"),
-            &tr!("Copy tracks, playlists, ratings, history and settings into one portable file."),
+            tr!("Back up library"),
+            tr!("Copy tracks, playlists, ratings, history and settings into one portable file."),
             theme,
             |ui| {
                 if ui
@@ -589,8 +589,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
 
         setting_item(
             ui,
-            &tr!("Restore library"),
-            &tr!("Restart to apply a backup; the current library is kept as a pre-restore copy."),
+            tr!("Restore library"),
+            tr!("Restart to apply a backup; the current library is kept as a pre-restore copy."),
             theme,
             |ui| {
                 if ui
@@ -608,16 +608,16 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_list_icon,
-            &tr!("Organize Files"),
-            &tr!("Rename and re-sort files on disk to a naming scheme, with a full preview before anything moves"),
+            tr!("Organize Files"),
+            tr!("Rename and re-sort files on disk to a naming scheme, with a full preview before anything moves"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Batch Rename & Sort"),
-            &tr!("Build names from tags — e.g. {artist}/{album}/{track} - {title}. Existing files are never overwritten."),
+            tr!("Batch Rename & Sort"),
+            tr!("Build names from tags — e.g. {artist}/{album}/{track} - {title}. Existing files are never overwritten."),
             theme,
             |ui| {
                 if ui.add(pill_btn(tr!(Msg::S8E7A2EB1BB92D5DF), false, theme)).clicked() {
@@ -632,16 +632,16 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_puzzle,
-            &tr!("Application Instances"),
-            &tr!("How a second launch behaves while this window is open"),
+            tr!("Application Instances"),
+            tr!("How a second launch behaves while this window is open"),
             None,
             theme,
         );
 
         setting_item(
             ui,
-            &tr!("Allow multiple instances"),
-            &tr!("Off (default): a second launch brings this window forward and exits. On: it opens another window; the SQLite library is WAL-mode, so concurrent windows are safe. Takes effect next launch."),
+            tr!("Allow multiple instances"),
+            tr!("Off (default): a second launch brings this window forward and exits. On: it opens another window; the SQLite library is WAL-mode, so concurrent windows are safe. Takes effect next launch."),
             theme,
             |ui| {
                 toggle_switch(ui, &mut state.allow_multiple_instances, theme);
@@ -654,8 +654,8 @@ pub(in crate::components::settings_tab) fn render_library_category(
         card_header(
             ui,
             crate::components::icons::draw_logo,
-            &tr!("About ShadowPlayer"),
-            &tr!("Audiophile Local Desktop Music Player"),
+            tr!("About ShadowPlayer"),
+            tr!("Audiophile Local Desktop Music Player"),
             Some((
                 concat!("v", env!("CARGO_PKG_VERSION")),
                 theme.bg_pill,

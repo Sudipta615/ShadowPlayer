@@ -159,8 +159,8 @@ pub fn setting_card(ui: &mut egui::Ui, theme: &Theme, add_contents: impl FnOnce(
 pub fn card_header(
     ui: &mut egui::Ui,
     icon_fn: impl FnOnce(&egui::Ui, Rect, Color32),
-    title: &str,
-    subtitle: &str,
+    title: impl AsRef<str>,
+    subtitle: impl AsRef<str>,
     status_badge: Option<(&str, Color32, Color32)>,
     theme: &Theme,
 ) {
@@ -170,8 +170,8 @@ pub fn card_header(
 pub fn card_header_with_info(
     ui: &mut egui::Ui,
     icon_fn: impl FnOnce(&egui::Ui, Rect, Color32),
-    title: &str,
-    subtitle: &str,
+    title: impl AsRef<str>,
+    subtitle: impl AsRef<str>,
     status_badge: Option<(&str, Color32, Color32)>,
     info: Option<&crate::components::info_box::InfoBoxContent>,
     theme: &Theme,
@@ -197,13 +197,13 @@ pub fn card_header_with_info(
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
                     ui.label(
-                        egui::RichText::new(title)
+                        egui::RichText::new(title.as_ref())
                             .font(crate::theme::font(14.5))
                             .strong()
                             .color(theme.text_primary),
                     );
                     if let Some(info_content) = info {
-                        let id_str = format!("card_header_info_{}", title);
+                        let id_str = format!("card_header_info_{}", title.as_ref());
                         crate::components::info_box::render_info_icon_button(
                             ui,
                             id_str,
@@ -236,9 +236,9 @@ pub fn card_header_with_info(
                             });
                     }
                 });
-                if !subtitle.is_empty() {
+                if !subtitle.as_ref().is_empty() {
                     ui.label(
-                        egui::RichText::new(subtitle)
+                        egui::RichText::new(subtitle.as_ref())
                             .font(crate::theme::font(11.5))
                             .color(theme.text_muted),
                     );
@@ -247,7 +247,7 @@ pub fn card_header_with_info(
         })
         .response;
 
-    apply_setting_jump(title, &header_resp, header_resp.rect, ui, theme);
+    apply_setting_jump(title.as_ref(), &header_resp, header_resp.rect, ui, theme);
 
     ui.add_space(theme.space_xs);
     let (sep_rect, _) =
@@ -259,8 +259,8 @@ pub fn card_header_with_info(
 
 pub fn setting_item(
     ui: &mut egui::Ui,
-    label: &str,
-    description: &str,
+    label: impl AsRef<str>,
+    description: impl AsRef<str>,
     theme: &Theme,
     add_control: impl FnOnce(&mut egui::Ui),
 ) {
@@ -269,8 +269,8 @@ pub fn setting_item(
 
 pub fn setting_item_with_info(
     ui: &mut egui::Ui,
-    label: &str,
-    description: &str,
+    label: impl AsRef<str>,
+    description: impl AsRef<str>,
     info: Option<&crate::components::info_box::InfoBoxContent>,
     theme: &Theme,
     add_control: impl FnOnce(&mut egui::Ui),
@@ -297,8 +297,8 @@ pub fn setting_item_with_info(
 /// here, because a 38 px switch does not need a wide control column.
 pub fn setting_item_toggle(
     ui: &mut egui::Ui,
-    label: &str,
-    description: &str,
+    label: impl AsRef<str>,
+    description: impl AsRef<str>,
     theme: &Theme,
     value: &mut bool,
 ) -> bool {
@@ -321,8 +321,8 @@ enum ControlAlignment {
 
 fn setting_item_impl<R>(
     ui: &mut egui::Ui,
-    label: &str,
-    description: &str,
+    label: impl AsRef<str>,
+    description: impl AsRef<str>,
     info: Option<&crate::components::info_box::InfoBoxContent>,
     theme: &Theme,
     alignment: ControlAlignment,
@@ -352,13 +352,13 @@ fn setting_item_impl<R>(
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
                     ui.label(
-                        egui::RichText::new(label)
+                        egui::RichText::new(label.as_ref())
                             .font(crate::theme::font(13.0))
                             .strong()
                             .color(theme.text_primary),
                     );
                     if let Some(info_content) = info {
-                        let id_str = format!("setting_info_{}", label);
+                        let id_str = format!("setting_info_{}", label.as_ref());
                         crate::components::info_box::render_info_icon_button(
                             ui,
                             id_str,
@@ -367,9 +367,9 @@ fn setting_item_impl<R>(
                         );
                     }
                 });
-                if !description.is_empty() {
+                if !description.as_ref().is_empty() {
                     ui.label(
-                        egui::RichText::new(description)
+                        egui::RichText::new(description.as_ref())
                             .font(crate::theme::font(11.0))
                             .color(theme.text_muted),
                     );
@@ -407,7 +407,7 @@ fn setting_item_impl<R>(
     // target can be registered. The highlight spans the controls as well as
     // the label: the horizontal row's own rect stops at the label column.
     let highlight = row.response.rect.union(controls_rect);
-    apply_setting_jump(label, &row.response, highlight, ui, theme);
+    apply_setting_jump(label.as_ref(), &row.response, highlight, ui, theme);
 
     value
 }

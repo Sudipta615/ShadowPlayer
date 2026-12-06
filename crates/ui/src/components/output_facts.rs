@@ -27,7 +27,7 @@ pub enum FactTone {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutputFact {
     pub id: &'static str,
-    pub label: &'static str,
+    pub label: String,
     /// The concise value shown in the control column.
     pub value: String,
     /// A sentence explaining what the value means.
@@ -45,21 +45,21 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
         return vec![
             OutputFact {
                 id: "requested_backend",
-                label: "Requested backend",
+                label: tr!("Requested backend"),
                 value: "Waiting for output".into(),
                 detail: "The engine has not opened an output yet.",
                 tone: FactTone::Neutral,
             },
             OutputFact {
                 id: "negotiated_backend",
-                label: "Negotiated backend",
+                label: tr!("Negotiated backend"),
                 value: "No device open".into(),
                 detail: "No backend has completed negotiation with the operating system.",
                 tone: FactTone::Warn,
             },
             OutputFact {
                 id: "verification",
-                label: "Verification",
+                label: tr!("Verification"),
                 value: "Not verified".into(),
                 detail: "Direct, unmixed hardware access has not been confirmed.",
                 tone: FactTone::Warn,
@@ -133,14 +133,14 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
     vec![
         OutputFact {
             id: "requested_backend",
-            label: "Requested backend",
+            label: tr!("Requested backend"),
             value: requested,
             detail: "The backend selected in Settings. Auto asks the engine to choose the best available path.",
             tone: FactTone::Neutral,
         },
         OutputFact {
             id: "negotiated_backend",
-            label: "Negotiated backend",
+            label: tr!("Negotiated backend"),
             value: negotiated,
             detail: "The backend that actually opened the device. A difference from the request means a fallback.",
             tone: if info.is_fallback {
@@ -151,7 +151,7 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
         },
         OutputFact {
             id: "access_mode",
-            label: "Access mode",
+            label: tr!("Access mode"),
             value: access.to_string(),
             detail: "Shared streams pass through the OS mixer. Direct hardware and exclusive streams bypass it.",
             tone: if info.access_state.actual.is_direct() {
@@ -162,7 +162,7 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
         },
         OutputFact {
             id: "verification",
-            label: "Verification",
+            label: tr!("Verification"),
             value: verification_value,
             detail: "Verification is a property of the opened stream, not the device name. Only a verified direct stream supports the bit-perfect claim.",
             tone: if verified {
@@ -173,21 +173,21 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
         },
         OutputFact {
             id: "device",
-            label: "Output device",
+            label: tr!("Output device"),
             value: device,
             detail: "The operating system device identity the engine opened, including the ALSA `hw:` or `plughw:` node where applicable.",
             tone: FactTone::Neutral,
         },
         OutputFact {
             id: "format",
-            label: "Negotiated rate / container",
+            label: tr!("Negotiated rate / container"),
             value: rate_note,
             detail: "The sample rate and sample container agreed with the driver. Dither is shown only when it modifies an integer stream.",
             tone: FactTone::Neutral,
         },
         OutputFact {
             id: "buffer",
-            label: "Period / buffer",
+            label: tr!("Period / buffer"),
             value: buffer_value,
             detail: "ALSA's settled period and buffer sizes. Other backends report their callback buffer; estimated means the driver did not expose one.",
             tone: if info.buffer_size_frames == 0 {
@@ -224,7 +224,7 @@ pub fn render_fact_table(ui: &mut egui::Ui, facts: &[OutputFact], theme: &Theme)
             for fact in facts {
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new(fact.label)
+                        egui::RichText::new(&fact.label)
                             .font(crate::theme::font(12.0))
                             .color(theme.text_secondary),
                     );

@@ -28,8 +28,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
         card_header(
             ui,
             crate::components::icons::draw_headphones,
-            &tr!("Spatial Audio Master"),
-            &tr!("One bypass for HRTF, room, listener and head-tracking settings"),
+            tr!("Spatial Audio Master"),
+            tr!("One bypass for HRTF, room, listener and head-tracking settings"),
             Some((
                 status.as_str(),
                 if state.spatial_enabled {
@@ -47,8 +47,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
         );
         setting_item(
             ui,
-            &tr!("Enable Spatial Audio"),
-            &tr!("Bypass all spatial processing"),
+            tr!("Enable Spatial Audio"),
+            tr!("Bypass all spatial processing"),
             theme,
             |ui| {
                 let mut enabled = state.spatial_enabled;
@@ -78,8 +78,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
             card_header(
                 ui,
                 crate::components::icons::draw_bar_chart,
-                &tr!("3D Soundstage & Spatial Radar (Interactive)"),
-                &tr!("Drag the virtual sound source across the circular acoustic field to position audio in 3D space"),
+                tr!("3D Soundstage & Spatial Radar (Interactive)"),
+                tr!("Drag the virtual sound source across the circular acoustic field to position audio in 3D space"),
                 None,
                 theme,
             );
@@ -120,8 +120,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
             setting_item_with_info(
                 ui,
-                &tr!("Listener Orientation"),
-                &tr!("Rotates the listener's head independently of the virtual centre, so the soundstage can be auditioned from an angle"),
+                tr!("Listener Orientation"),
+                tr!("Rotates the listener's head independently of the virtual centre, so the soundstage can be auditioned from an angle"),
                 None,
                 theme,
                 |ui| {
@@ -135,8 +135,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
             setting_item_with_info(
                 ui,
-                &tr!("Air Absorption"),
-                &tr!("Distance-dependent high-frequency roll-off along each path, as air itself absorbs treble over distance"),
+                tr!("Air Absorption"),
+                tr!("Distance-dependent high-frequency roll-off along each path, as air itself absorbs treble over distance"),
                 None,
                 theme,
                 |ui| {
@@ -154,16 +154,16 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
             card_header(
                 ui,
                 crate::components::icons::draw_disc,
-                &tr!("Binaural HRTF & Head Tracking"),
-                &tr!("Head-Related Transfer Function filters model human pinna and ear-canal acoustics for headphones"),
+                tr!("Binaural HRTF & Head Tracking"),
+                tr!("Head-Related Transfer Function filters model human pinna and ear-canal acoustics for headphones"),
                 None,
                 theme,
             );
 
             setting_item_with_info(
                 ui,
-                &tr!("Spatial Synthesis Quality"),
-                &tr!("Spherical harmonics order and convolution precision"),
+                tr!("Spatial Synthesis Quality"),
+                tr!("Spherical harmonics order and convolution precision"),
                 Some(&crate::components::info_box::INFO_SPATIAL_HRTF),
                 theme,
                 |ui| {
@@ -181,8 +181,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
             setting_item(
                 ui,
-                &tr!("HRTF Profile ID"),
-                &tr!("Dataset profile ID — built in: kemar_reference (synthetic KEMAR), spherical_model (analytic head)"),
+                tr!("HRTF Profile ID"),
+                tr!("Dataset profile ID — built in: kemar_reference (synthetic KEMAR), spherical_model (analytic head)"),
                 theme,
                 |ui| {
                     let edit = egui::TextEdit::singleline(&mut state.hrtf_profile)
@@ -201,8 +201,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
             setting_item_with_info(
                 ui,
-                &tr!("Listener Motion Smoothing"),
-                &tr!("Low-pass filter time constant for head motion tracker interpolation"),
+                tr!("Listener Motion Smoothing"),
+                tr!("Low-pass filter time constant for head motion tracker interpolation"),
                 Some(&crate::components::info_box::INFO_LISTENER_TRACKING),
                 theme,
                 |ui| {
@@ -217,8 +217,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
             setting_item(
                 ui,
-                &tr!("Listener Max Angular Velocity"),
-                &tr!("Clamps extreme head rotations (0 = uncapped natural tracking)"),
+                tr!("Listener Max Angular Velocity"),
+                tr!("Clamps extreme head rotations (0 = uncapped natural tracking)"),
                 theme,
                 |ui| {
                     let mut r = state.listener_max_rate;
@@ -236,8 +236,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
             card_header(
                 ui,
                 crate::components::icons::draw_folder,
-                &tr!("Virtual Room Acoustics Simulation"),
-                &tr!("Simulates listening room wall reflections, RT60 reverberation decay, and air absorption"),
+                tr!("Virtual Room Acoustics Simulation"),
+                tr!("Simulates listening room wall reflections, RT60 reverberation decay, and air absorption"),
                 Some((
                     if state.room_enabled { "REVERB ACTIVE" } else { "BYPASSED" },
                     theme.bg_pill,
@@ -248,8 +248,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
             setting_item_with_info(
                 ui,
-                &tr!("Enable Room Acoustics"),
-                &tr!("Apply virtual listening room reverberation model"),
+                tr!("Enable Room Acoustics"),
+                tr!("Apply virtual listening room reverberation model"),
                 Some(&crate::components::info_box::INFO_ROOM_ACOUSTICS),
                 theme,
                 |ui| {
@@ -277,8 +277,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
                     setting_item(
                         ui,
-                        &tr!("Reverb Wet/Dry Mix"),
-                        &tr!("Ratio of reverberant room reflection to direct dry audio"),
+                        tr!("Reverb Wet/Dry Mix"),
+                        tr!("Ratio of reverberant room reflection to direct dry audio"),
                         theme,
                         |ui| {
                             let mut v = state.room_wet;
@@ -292,8 +292,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
                     setting_item(
                         ui,
-                        &tr!("RT60 Decay Time"),
-                        &tr!("Time required for acoustic reflections to decay by 60 dB"),
+                        tr!("RT60 Decay Time"),
+                        tr!("Time required for acoustic reflections to decay by 60 dB"),
                         theme,
                         |ui| {
                             let mut v = state.room_rt60_ms;
@@ -307,8 +307,8 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
 
                     setting_item(
                         ui,
-                        &tr!("Room Dimensions (W x D x H)"),
-                        &tr!("Physical space modeling in meters"),
+                        tr!("Room Dimensions (W x D x H)"),
+                        tr!("Physical space modeling in meters"),
                         theme,
                         |ui| {
                             ui.label(tr!(Msg::S09380C07B5C97BE4));

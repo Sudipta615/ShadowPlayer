@@ -18,8 +18,8 @@ pub(super) fn render_clap_plugin_card(
         card_header(
             ui,
             crate::components::icons::draw_puzzle,
-            &tr!("CLAP Plugin Insert"),
-            &tr!(
+            tr!("CLAP Plugin Insert"),
+            tr!(
                 "Host a standard CLAP audio plugin as the master insert, driven from its own rack"
             ),
             None,
@@ -28,8 +28,8 @@ pub(super) fn render_clap_plugin_card(
 
         setting_item(
             ui,
-            &tr!("Hosted Plugin"),
-            &tr!("A plugin's own editor opens as a floating native window; the rack also exposes every parameter and named presets"),
+            tr!("Hosted Plugin"),
+            tr!("A plugin's own editor opens as a floating native window; the rack also exposes every parameter and named presets"),
             theme,
             |ui| {
                 ui.label(
@@ -48,8 +48,8 @@ pub(super) fn render_clap_plugin_card(
 
         setting_item(
             ui,
-            &tr!("Plugin Rack"),
-            &tr!("Parameters, host bypass, and named presets that capture the plugin's own state"),
+            tr!("Plugin Rack"),
+            tr!("Parameters, host bypass, and named presets that capture the plugin's own state"),
             theme,
             |ui| {
                 if ui
@@ -80,16 +80,16 @@ pub(super) fn render_clap_plugin_card(
         card_header(
             ui,
             crate::components::icons::draw_equalizer_sliders,
-            &tr!("Matrix FIR Routing"),
-            &tr!("Sparse per-route convolution for multichannel systems: send a source channel through a measured impulse response into a destination channel. Multichannel only; stereo playback uses the balance and crossfeed stages."),
+            tr!("Matrix FIR Routing"),
+            tr!("Sparse per-route convolution for multichannel systems: send a source channel through a measured impulse response into a destination channel. Multichannel only; stereo playback uses the balance and crossfeed stages."),
             None,
             theme,
         );
 
         let toggle_changed = setting_item_toggle(
             ui,
-            &tr!("Matrix FIR Routing"),
-            &tr!("Enable the multichannel routing stage. Each route convolves its source with a mono (or first-channel) IR and sums the result into the destination. The partition block adds latency, reported by the engine."),
+            tr!("Matrix FIR Routing"),
+            tr!("Enable the multichannel routing stage. Each route convolves its source with a mono (or first-channel) IR and sums the result into the destination. The partition block adds latency, reported by the engine."),
             theme,
             &mut state.channel_routing.enabled,
         );
@@ -97,8 +97,8 @@ pub(super) fn render_clap_plugin_card(
 
         setting_item(
             ui,
-            &tr!("FIR Routes"),
-            &tr!("One row per route. Source and destination are zero-based channel indices. Gain and delay are applied to the source before convolution. An empty IR path leaves the route inactive."),
+            tr!("FIR Routes"),
+            tr!("One row per route. Source and destination are zero-based channel indices. Gain and delay are applied to the source before convolution. An empty IR path leaves the route inactive."),
             theme,
             |ui| {
                 let mut remove = None;
@@ -191,8 +191,8 @@ pub(super) fn render_clap_plugin_card(
 
         setting_item(
             ui,
-            &tr!("Add FIR Route"),
-            &tr!("Add another sparse convolution route. The engine accepts at most 16 routes and IRs up to 262,144 samples."),
+            tr!("Add FIR Route"),
+            tr!("Add another sparse convolution route. The engine accepts at most 16 routes and IRs up to 262,144 samples."),
             theme,
             |ui| {
                 let full =

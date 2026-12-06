@@ -294,8 +294,18 @@ pub(crate) fn scored_settings(query: &str) -> Vec<(i32, &'static SettingsEntry)>
     let mut scored: Vec<(i32, &'static SettingsEntry)> = SETTINGS_INDEX
         .iter()
         .filter_map(|entry| {
-            let label = fuzzy_score(entry.label, query);
-            let card = fuzzy_score(entry.card, query).map(|score| score - 8);
+            // Score the localized label/card too, so a query in the UI
+            // language matches even though the index stores English keys.
+            let label = fuzzy_score(entry.label, query).max(fuzzy_score(
+                &crate::i18n::tr_literal_quiet(entry.label),
+                query,
+            ));
+            let card = fuzzy_score(entry.card, query)
+                .max(fuzzy_score(
+                    &crate::i18n::tr_literal_quiet(entry.card),
+                    query,
+                ))
+                .map(|score| score - 8);
             let description = fuzzy_score(entry.description, query).map(|score| score - 24);
             let best = label.max(card).max(description)?;
             Some((best, entry))
@@ -318,7 +328,9 @@ pub(crate) fn scored_setting_cards(query: &str) -> Vec<(i32, SettingsCategory, &
     let mut scored = Vec::new();
     for category in SettingsCategory::ALL {
         for &card in category.cards() {
-            if let Some(score) = fuzzy_score(card, query) {
+            let score = fuzzy_score(card, query)
+                .max(fuzzy_score(&crate::i18n::tr_literal_quiet(card), query));
+            if let Some(score) = score {
                 // A card is a navigation target, not a setting: prefer a
                 // row's label when both match equally well.
                 scored.push((score - 4, category, card));
