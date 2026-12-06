@@ -271,7 +271,8 @@ impl ShadowPlayerApp {
             }
             Err(e) => {
                 log::warn!("Could not save the rating: {e}");
-                self.toasts.error(format!("Could not save the rating: {e}"));
+                self.toasts
+                    .error(tr_args!("Could not save the rating: {error}", "error" => e));
             }
         }
     }
@@ -303,7 +304,8 @@ impl ShadowPlayerApp {
                     Ok(()) => self.coordinator.update_track_rating(id, next),
                     Err(e) => {
                         log::warn!("Could not save the rating for {id}: {e}");
-                        self.toasts.error(format!("Could not save the rating: {e}"));
+                        self.toasts
+                            .error(tr_args!("Could not save the rating: {error}", "error" => e));
                     }
                 }
             }
@@ -384,9 +386,10 @@ impl ShadowPlayerApp {
                                 record.name,
                                 track.title
                             );
-                            self.toasts.warning(format!(
-                                "Could not apply the EQ preset bound to {}: {e}",
-                                track.title
+                            self.toasts.warning(tr_args!(
+                                "Could not apply the EQ preset bound to {title}: {error}",
+                                "title" => &track.title,
+                                "error" => e
                             ));
                         }
                     }
@@ -395,9 +398,10 @@ impl ShadowPlayerApp {
             }
             Err(e) => {
                 log::warn!("Could not read the DSP profile for {}: {e}", track.title);
-                self.toasts.warning(format!(
-                    "Could not read the DSP profile for {}: {e}",
-                    track.title
+                self.toasts.warning(tr_args!(
+                    "Could not read the DSP profile for {title}: {error}",
+                    "title" => &track.title,
+                    "error" => e
                 ));
                 return;
             }
@@ -435,9 +439,9 @@ impl ShadowPlayerApp {
                 "The DSP profile for {} does not fit the current chain; leaving the global chain",
                 track.title
             );
-            self.toasts.warning(format!(
-                "The DSP profile for {} does not fit the current chain; playing with the global chain",
-                track.title
+            self.toasts.warning(tr_args!(
+                "The DSP profile for {title} does not fit the current chain; playing with the global chain",
+                "title" => &track.title
             ));
             self.restore_global_chain();
             return;
@@ -454,9 +458,9 @@ impl ShadowPlayerApp {
             &mut self.dsp_state.settings_tab,
         );
         self.dsp_state.sync_chain_to_session(&self.session);
-        self.toasts.info(format!(
-            "Using this track's own chain for \u{201c}{}\u{201d}",
-            track.title
+        self.toasts.info(tr_args!(
+            "Using this track's own chain for \u{201c}{title}\u{201d}",
+            "title" => &track.title
         ));
     }
 

@@ -211,7 +211,7 @@ impl ShadowPlayerApp {
                     }
                     self.sync_effective_theme();
                     self.settings_dirty = true;
-                    self.toasts.success("Theme applied");
+                    self.toasts.success(tr!("Theme applied"));
                 }
                 if sv_actions.cancel_theme_preview {
                     self.theme_manager.unstage_theme();
@@ -220,7 +220,7 @@ impl ShadowPlayerApp {
                 if sv_actions.reload_themes {
                     self.theme_manager.load_all();
                     self.sync_effective_theme();
-                    self.toasts.info("Themes reloaded");
+                    self.toasts.info(tr!("Themes reloaded"));
                 }
                 if sv_actions.reduce_motion_changed.is_some() {
                     self.sync_effective_theme();
@@ -248,9 +248,10 @@ impl ShadowPlayerApp {
                                     last_theme_id = Some(theme_id);
                                 }
                                 Err(err) => {
-                                    self.toasts.warning(format!(
-                                        "Failed to import {}: {err}",
-                                        path.display()
+                                    self.toasts.warning(tr_args!(
+                                        "Failed to import {path}: {error}",
+                                        "path" => path.display(),
+                                        "error" => err
                                     ));
                                 }
                             }
@@ -262,8 +263,9 @@ impl ShadowPlayerApp {
                             }
                             self.sync_effective_theme();
                             self.settings_dirty = true;
-                            self.toasts.success(format!(
-                                "Imported {imported_count} theme(s) into custom-theme/"
+                            self.toasts.success(tr_args!(
+                                "Imported {count} theme(s) into custom-theme/",
+                                "count" => imported_count
                             ));
                         }
                     }
@@ -383,7 +385,7 @@ impl ShadowPlayerApp {
                             overwrite,
                         );
                         if started {
-                            self.toasts.info("Batch conversion started");
+                            self.toasts.info(tr!("Batch conversion started"));
                         }
                     }
                 }
@@ -391,7 +393,7 @@ impl ShadowPlayerApp {
                     self.media_tools_service.cancel();
                     self.dsp_state.settings_tab.converter_status_message =
                         Some("Conversion cancelled".to_string());
-                    self.toasts.info("Conversion cancelled");
+                    self.toasts.info(tr!("Conversion cancelled"));
                 }
             }
             NavItem::Help => {

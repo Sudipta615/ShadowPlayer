@@ -393,11 +393,19 @@ impl ShadowPlayerApp {
                                     crate::state::chain_override::describe_overrides(patch).len()
                                 })
                                 .unwrap_or(0);
-                            self.toasts.success(format!(
-                                "Saved {count} chain parameter{} as {}'s own override",
-                                if count == 1 { "" } else { "s" },
-                                track.title
-                            ));
+                            self.toasts.success(if count == 1 {
+                                tr_args!(
+                                    "Saved {count} chain parameter as {title}'s own override",
+                                    "count" => count,
+                                    "title" => &track.title
+                                )
+                            } else {
+                                tr_args!(
+                                    "Saved {count} chain parameters as {title}'s own override",
+                                    "count" => count,
+                                    "title" => &track.title
+                                )
+                            });
                             if is_current_track && self.app_state.dsp_global_snapshot.is_none() {
                                 // The chain in the panels was authored for
                                 // this track. Keep the chain it started with

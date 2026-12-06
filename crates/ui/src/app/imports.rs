@@ -227,9 +227,11 @@ impl ShadowPlayerApp {
             self.toasts
                 .warning(format!("'{name}' matched no files in the library"));
         } else {
-            self.toasts.success(format!(
-                "Opened playlist '{name}' — {added} of {} tracks",
-                entries.len()
+            self.toasts.success(tr_args!(
+                "Opened playlist '{name}' — {added} of {total} tracks",
+                "name" => &name,
+                "added" => added,
+                "total" => entries.len()
             ));
         }
         self.reload_library();
@@ -280,7 +282,8 @@ impl ShadowPlayerApp {
             && !url.chars().any(|c| c.is_whitespace())
             && host.contains('.');
         if !valid {
-            self.toasts.error(format!("Not a valid stream URL: {url}"));
+            self.toasts
+                .error(tr_args!("Not a valid stream URL: {url}", "url" => url));
             return;
         }
         let name = name_raw.trim();
@@ -333,12 +336,14 @@ impl ShadowPlayerApp {
         let title = track.title.clone();
         match self.track_repo.upsert(&track) {
             Ok(()) => {
-                self.toasts.success(format!("Added stream “{title}”"));
+                self.toasts
+                    .success(tr_args!("Added stream “{title}”", "title" => &title));
                 self.reload_library();
             }
             Err(e) => {
                 log::warn!("Could not add stream {url}: {e}");
-                self.toasts.error(format!("Could not add the stream: {e}"));
+                self.toasts
+                    .error(tr_args!("Could not add the stream: {error}", "error" => e));
             }
         }
     }
@@ -392,9 +397,10 @@ impl ShadowPlayerApp {
                                             "Could not import {}: {e}",
                                             meta.track.path.display()
                                         );
-                                        self.toasts.error(format!(
-                                            "Could not import {}: {e}",
-                                            meta.track.path.display()
+                                        self.toasts.error(tr_args!(
+                                            "Could not import {path}: {error}",
+                                            "path" => meta.track.path.display(),
+                                            "error" => e
                                         ));
                                     }
                                 }
@@ -407,7 +413,7 @@ impl ShadowPlayerApp {
                             Err(e) => {
                                 log::warn!("Could not import CUE sheet {}: {e}", path.display());
                                 self.toasts
-                                    .error(format!("Could not import {}: {e}", path.display()));
+                                    .error(tr_args!("Could not import {path}: {error}", "path" => path.display(), "error" => e));
                             }
                         }
                     } else {
@@ -418,9 +424,10 @@ impl ShadowPlayerApp {
                                         "Could not import {}: {e}",
                                         meta.track.path.display()
                                     );
-                                    self.toasts.error(format!(
-                                        "Could not import {}: {e}",
-                                        meta.track.path.display()
+                                    self.toasts.error(tr_args!(
+                                        "Could not import {path}: {error}",
+                                        "path" => meta.track.path.display(),
+                                        "error" => e
                                     ));
                                 }
                                 self.play_track(meta.track.clone(), None);
@@ -435,10 +442,17 @@ impl ShadowPlayerApp {
             }
         });
         if ignored > 0 {
-            self.toasts.warning(format!(
-                "Ignored {ignored} dropped file{} (not a supported music file)",
-                if ignored == 1 { "" } else { "s" }
-            ));
+            self.toasts.warning(if ignored == 1 {
+                tr_args!(
+                    "Ignored {count} dropped file (not a supported music file)",
+                    "count" => ignored
+                )
+            } else {
+                tr_args!(
+                    "Ignored {count} dropped files (not a supported music file)",
+                    "count" => ignored
+                )
+            });
         }
     }
 }

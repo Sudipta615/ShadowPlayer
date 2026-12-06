@@ -79,13 +79,23 @@ impl ShadowPlayerApp {
                 }
                 self.library_state.clear_selection();
                 match first_err {
-                    Some(e) => self.toasts.error(format!(
-                        "Removed {removed} of {total} tracks; first failure: {e}"
+                    Some(e) => self.toasts.error(tr_args!(
+                        "Removed {removed} of {total} tracks; first failure: {error}",
+                        "removed" => removed,
+                        "total" => total,
+                        "error" => e
                     )),
-                    None => self.toasts.success(format!(
-                        "Removed {removed} track{} from the library",
-                        if removed == 1 { "" } else { "s" }
-                    )),
+                    None => self.toasts.success(if removed == 1 {
+                        tr_args!(
+                            "Removed {removed} track from the library",
+                            "removed" => removed
+                        )
+                    } else {
+                        tr_args!(
+                            "Removed {removed} tracks from the library",
+                            "removed" => removed
+                        )
+                    }),
                 }
                 self.reload_library();
             }
@@ -95,7 +105,7 @@ impl ShadowPlayerApp {
                         self.app_state.active_nav = NavItem::Home;
                     }
                     self.reload_library();
-                    self.toasts.success("Playlist deleted");
+                    self.toasts.success(tr!("Playlist deleted"));
                 }
                 Err(e) => {
                     log::warn!("Could not delete playlist: {e}");
@@ -109,7 +119,7 @@ impl ShadowPlayerApp {
                         self.app_state.active_nav = NavItem::Home;
                     }
                     self.reload_library();
-                    self.toasts.success("Smart playlist deleted");
+                    self.toasts.success(tr!("Smart playlist deleted"));
                 }
                 Err(e) => {
                     log::warn!("Could not delete smart playlist: {e}");
@@ -119,13 +129,14 @@ impl ShadowPlayerApp {
             },
             ConfirmAction::ClearQueue => {
                 self.coordinator.clear_queue();
-                self.toasts.info("Queue cleared");
+                self.toasts.info(tr!("Queue cleared"));
             }
             ConfirmAction::RestoreStaged(src) => {
                 if self.file_tasks.is_busy() {
-                    self.toasts.info("Another file task is still running");
+                    self.toasts.info(tr!("Another file task is still running"));
                 } else if !self.file_tasks.submit(FileTask::StageRestore(src)) {
-                    self.toasts.warning("Could not start the background task");
+                    self.toasts
+                        .warning(tr!("Could not start the background task"));
                 }
             }
         }

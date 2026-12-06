@@ -82,10 +82,11 @@ impl ShadowPlayerApp {
                     }
                 }
                 if imported > 0 {
-                    self.toasts.success(format!(
-                        "Imported {imported} playlist{}",
-                        if imported == 1 { "" } else { "s" }
-                    ));
+                    self.toasts.success(if imported == 1 {
+                        tr_args!("Imported {count} playlist", "count" => imported)
+                    } else {
+                        tr_args!("Imported {count} playlists", "count" => imported)
+                    });
                 }
                 self.app_state.import_playlists_modal.is_open = false;
             }

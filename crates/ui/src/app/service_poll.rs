@@ -131,9 +131,9 @@ impl ShadowPlayerApp {
                             if !report.warnings.is_empty() {
                                 self.toasts.warning(report.warnings.join("; "));
                             } else {
-                                self.toasts.info(format!(
-                                    "Ripped {} track(s) from CD",
-                                    report.files.len()
+                                self.toasts.info(tr_args!(
+                                    "Ripped {count} track(s) from CD",
+                                    "count" => report.files.len()
                                 ));
                             }
                         }
