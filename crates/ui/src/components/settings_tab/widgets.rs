@@ -31,7 +31,7 @@ pub fn dual_tone_slider(
         egui::WidgetInfo::slider(
             true,
             f64::from(((*value - min) / (max - min)).clamp(0.0, 1.0)),
-            format!("Setting slider, {value:.2}"),
+            tr_args!("Setting slider, {value}", "value" => format!("{value:.2}")),
         )
     });
 

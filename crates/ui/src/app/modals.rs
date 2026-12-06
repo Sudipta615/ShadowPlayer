@@ -110,7 +110,7 @@ impl ShadowPlayerApp {
                 Err(e) => {
                     log::warn!("Could not delete playlist: {e}");
                     self.toasts
-                        .error(format!("Could not delete the playlist: {e}"));
+                        .error(tr_args!("Could not delete the playlist: {error}", "error" => e));
                 }
             },
             ConfirmAction::DeleteSmartPlaylist(id) => match self.smart_playlist_repo.delete(&id) {
@@ -123,8 +123,9 @@ impl ShadowPlayerApp {
                 }
                 Err(e) => {
                     log::warn!("Could not delete smart playlist: {e}");
-                    self.toasts
-                        .error(format!("Could not delete the smart playlist: {e}"));
+                    self.toasts.error(
+                        tr_args!("Could not delete the smart playlist: {error}", "error" => e),
+                    );
                 }
             },
             ConfirmAction::ClearQueue => {
@@ -289,7 +290,7 @@ impl ShadowPlayerApp {
                 self.session.load_correction_ir(&path);
                 self.room_measurement.close();
                 self.toasts
-                    .info(format!("Loading correction from {}", path.display()));
+                    .info(tr_args!("Loading correction from {path}", "path" => path.display()));
             }
         }
 

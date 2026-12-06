@@ -43,10 +43,11 @@ impl<'a> SideBar<'a> {
                     egui::Role::Button,
                     true,
                     is_active,
-                    format!("Smart playlist: {}", playlist.name),
+                    tr_args!("Smart playlist: {name}", "name" => &playlist.name),
                 )
             });
-            let _ = response.on_hover_text(format!("Smart playlist: {}", playlist.name));
+            let _ = response
+                .on_hover_text(tr_args!("Smart playlist: {name}", "name" => &playlist.name));
             return;
         }
         let is_active = self.active_item == item;
@@ -58,7 +59,7 @@ impl<'a> SideBar<'a> {
                 egui::Role::Button,
                 true,
                 is_active,
-                format!("Smart playlist: {}", playlist.name),
+                tr_args!("Smart playlist: {name}", "name" => &playlist.name),
             )
         });
 
@@ -182,10 +183,10 @@ impl<'a> SideBar<'a> {
                     egui::Role::Button,
                     true,
                     is_active,
-                    format!("Playlist: {}", playlist.name),
+                    tr_args!("Playlist: {name}", "name" => &playlist.name),
                 )
             });
-            let _ = response.on_hover_text(format!("Playlist: {}", playlist.name));
+            let _ = response.on_hover_text(tr_args!("Playlist: {name}", "name" => &playlist.name));
             return;
         }
         let is_active = self.active_item == item;
@@ -197,7 +198,7 @@ impl<'a> SideBar<'a> {
                 egui::Role::Button,
                 true,
                 is_active,
-                format!("Playlist: {}", playlist.name),
+                tr_args!("Playlist: {name}", "name" => &playlist.name),
             )
         });
 

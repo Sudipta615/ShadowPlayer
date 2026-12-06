@@ -175,7 +175,7 @@ impl<'a> RightPanel<'a> {
                         egui::WidgetInfo::labeled(
                             egui::Role::Button,
                             true,
-                            format!("Play {} by {}", track.title, track.artist),
+                            tr_args!("Play {title} by {artist}", "title" => &track.title, "artist" => &track.artist),
                         )
                     });
                     if item_resp.clicked() {
@@ -301,21 +301,21 @@ impl<'a> RightPanel<'a> {
                         egui::WidgetInfo::labeled(
                             egui::Role::Button,
                             can_up,
-                            format!("Move {} up in the queue", track.title),
+                            tr_args!("Move {title} up in the queue", "title" => &track.title),
                         )
                     });
                     down_resp.widget_info(|| {
                         egui::WidgetInfo::labeled(
                             egui::Role::Button,
                             can_down,
-                            format!("Move {} down in the queue", track.title),
+                            tr_args!("Move {title} down in the queue", "title" => &track.title),
                         )
                     });
                     del_resp.widget_info(|| {
                         egui::WidgetInfo::labeled(
                             egui::Role::Button,
                             true,
-                            format!("Remove {} from the queue", track.title),
+                            tr_args!("Remove {title} from the queue", "title" => &track.title),
                         )
                     });
                     let controls_visible = item_resp.hovered()

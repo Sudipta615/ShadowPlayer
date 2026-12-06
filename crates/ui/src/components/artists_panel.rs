@@ -144,8 +144,8 @@ impl<'a> ArtistsView<'a> {
                         ui.label(
                             egui::RichText::new(crate::components::count_label(
                                 self.artist_tracks.len(),
-                                "song",
-                                "songs",
+                                &tr!("song"),
+                                &tr!("songs"),
                             ))
                             .font(crate::theme::font(12.5))
                             .color(self.theme.text_muted),
@@ -214,8 +214,8 @@ impl<'a> ArtistsView<'a> {
                 ui.label(
                     egui::RichText::new(crate::components::count_label(
                         self.artists.len(),
-                        "artist",
-                        "artists",
+                        &tr!("artist"),
+                        &tr!("artists"),
                     ))
                     .font(crate::theme::font(13.5))
                     .color(self.theme.text_muted),
@@ -371,8 +371,8 @@ impl<'a> ArtistsView<'a> {
 
                                     let sub_str = crate::components::count_label(
                                         artist.track_count as usize,
-                                        "song",
-                                        "songs",
+                                        &tr!("song"),
+                                        &tr!("songs"),
                                     );
                                     p.text(
                                         Pos2::new(rect.center().x, rect.min.y + 116.0),

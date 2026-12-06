@@ -220,23 +220,27 @@ fn relative_time(unix_secs: i64) -> String {
         .unwrap_or(0);
     let ago = now - unix_secs;
     if ago < 60 {
-        "just now".to_string()
+        tr!("just now")
     } else if ago < 3600 {
-        format!(
-            "{} ago",
-            crate::components::count_label((ago / 60) as usize, "min", "min")
+        tr_args!(
+            "{ago} ago",
+            "ago" => crate::components::count_label((ago / 60) as usize, "min", "min")
         )
     } else if ago < 86_400 {
-        format!(
-            "{} ago",
-            crate::components::count_label((ago / 3600) as usize, "h", "h")
+        tr_args!(
+            "{ago} ago",
+            "ago" => crate::components::count_label((ago / 3600) as usize, "h", "h")
         )
     } else if ago < 172_800 {
-        "yesterday".to_string()
+        tr!("yesterday")
     } else {
-        format!(
-            "{} ago",
-            crate::components::count_label((ago / 86_400) as usize, "day", "days")
+        tr_args!(
+            "{ago} ago",
+            "ago" => crate::components::count_label(
+                (ago / 86_400) as usize,
+                &tr!("day"),
+                &tr!("days")
+            )
         )
     }
 }

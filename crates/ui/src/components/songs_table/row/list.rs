@@ -152,7 +152,7 @@ pub(crate) fn render_list(
                     egui::WidgetInfo::slider(
                         true,
                         f64::from(track.rating) / 5.0,
-                        format!("Rating for {}: {} of 5 stars", track.title, track.rating),
+                        tr_args!("Rating for {title}: {rating} of 5 stars", "title" => &track.title, "rating" => track.rating),
                     )
                 });
                 let pointer = ui.input(|i| i.pointer.interact_pos());
@@ -239,7 +239,7 @@ pub(crate) fn render_list(
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
                         true,
-                        format!("Rating: {} of 5", track.rating),
+                        tr_args!("Rating: {rating} of 5", "rating" => track.rating),
                     )
                 });
                 let _ = rating_resp
@@ -471,7 +471,7 @@ pub(crate) fn render_list(
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
                         true,
-                        format!("Track actions for {}", track.title),
+                        tr_args!("Track actions for {title}", "title" => &track.title),
                     )
                 });
                 crate::components::icons::draw_more_menu(

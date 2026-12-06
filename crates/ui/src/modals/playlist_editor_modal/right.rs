@@ -64,7 +64,14 @@ pub(super) fn render_contents(
                         .color(theme.accent),
                 );
                 ui.label(
-                    egui::RichText::new(format!("• {}", crate::components::count_label(playlist_tracks.len(), "song", "songs")))
+                    egui::RichText::new(tr_args!(
+                        "• {count}",
+                        "count" => crate::components::count_label(
+                            playlist_tracks.len(),
+                            &tr!("song"),
+                            &tr!("songs")
+                        )
+                    ))
                         .font(crate::theme::font(12.0))
                         .color(theme.text_muted),
                 );
@@ -250,7 +257,14 @@ pub(super) fn render_contents(
                         .color(theme.text_primary),
                 );
                 ui.label(
-                    egui::RichText::new(format!("({} total)", crate::components::count_label(library_tracks.len(), "song", "songs")))
+                    egui::RichText::new(tr_args!(
+                        "({count} total)",
+                        "count" => crate::components::count_label(
+                            library_tracks.len(),
+                            &tr!("song"),
+                            &tr!("songs")
+                        )
+                    ))
                         .font(crate::theme::font(11.0))
                         .color(theme.text_muted),
                 );

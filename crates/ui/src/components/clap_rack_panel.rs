@@ -271,7 +271,7 @@ fn render_header(
             });
             if let Some(error) = &gui.error {
                 ui.label(
-                    egui::RichText::new(format!("Plugin editor: {error}"))
+                    egui::RichText::new(tr_args!("Plugin editor: {error}", "error" => error))
                         .font(crate::theme::font(11.0))
                         .color(theme.destructive),
                 );
@@ -417,7 +417,7 @@ fn render_parameters(
 
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new(format!("Parameters ({})", editable.len()))
+            egui::RichText::new(tr_args!("Parameters ({count})", "count" => editable.len()))
                 .font(crate::theme::font(12.5))
                 .color(theme.text_primary)
                 .strong(),
@@ -555,10 +555,12 @@ fn render_presets(
     let relevant = state.presets_for(&plugin_id);
 
     ui.label(
-        egui::RichText::new(format!("Presets for this plugin ({})", relevant.len()))
-            .font(crate::theme::font(12.5))
-            .color(theme.text_primary)
-            .strong(),
+        egui::RichText::new(
+            tr_args!("Presets for this plugin ({count})", "count" => relevant.len()),
+        )
+        .font(crate::theme::font(12.5))
+        .color(theme.text_primary)
+        .strong(),
     );
     ui.label(
         egui::RichText::new(

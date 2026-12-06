@@ -227,8 +227,8 @@ impl<'a> FoldersView<'a> {
                 ui.label(
                     egui::RichText::new(crate::components::count_label(
                         self.scan_roots.len(),
-                        "indexed folder",
-                        "indexed folders",
+                        &tr!("indexed folder"),
+                        &tr!("indexed folders"),
                     ))
                     .font(crate::theme::font(13.5))
                     .color(self.theme.text_muted),

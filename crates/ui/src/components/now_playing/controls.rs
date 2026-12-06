@@ -318,7 +318,7 @@ impl<'a> NowPlayingCard<'a> {
                         menu_open = !menu_open;
                     }
                     let hover_text = match self.sleep_timer_label {
-                        Some(l) => format!("Sleep timer: {}", l),
+                        Some(l) => tr_args!("Sleep timer: {label}", "label" => l),
                         None => "Sleep timer".to_string(),
                     };
                     tm_resp.widget_info(|| {

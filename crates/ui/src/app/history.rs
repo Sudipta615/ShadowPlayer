@@ -76,8 +76,9 @@ impl ShadowPlayerApp {
                             }
                         }
                         Err(e) => {
-                            self.toasts
-                                .warning(format!("Could not import a playlist: {e}"));
+                            self.toasts.warning(
+                                tr_args!("Could not import a playlist: {error}", "error" => e),
+                            );
                         }
                     }
                 }

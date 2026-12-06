@@ -52,7 +52,7 @@ impl ShadowPlayerApp {
                     log::info!("Imported {} track(s) into the library", imported);
                     if imported > 0 {
                         self.toasts
-                            .success(format!("Imported {imported} track(s) into the library"));
+                            .success(tr_args!("Imported {count} track(s) into the library", "count" => imported));
                     } else {
                         self.toasts.warning(tr!(Msg::SF20A9D80B386ACFE));
                     }

@@ -90,7 +90,11 @@ pub(crate) fn render_header(
             );
             let response = ui.interact(rect, ui.make_persistent_id(salt), Sense::click());
             response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Sort by {label}"))
+                egui::WidgetInfo::labeled(
+                    egui::Role::Button,
+                    true,
+                    tr_args!("Sort by {label}", "label" => crate::i18n::tr_literal_quiet(label)),
+                )
             });
             response
         };

@@ -50,7 +50,11 @@ impl ShadowPlayerApp {
             entries.push(PaletteEntry::new(
                 "Playlist",
                 pl.name.clone(),
-                crate::components::count_label(pl.track_count as usize, "track", "tracks"),
+                crate::components::count_label(
+                    pl.track_count as usize,
+                    &tr!("track"),
+                    &tr!("tracks"),
+                ),
                 PaletteAction::Nav(NavItem::Playlist(pl.id)),
             ));
         }

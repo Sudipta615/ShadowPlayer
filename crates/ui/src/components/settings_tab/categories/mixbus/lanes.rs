@@ -81,7 +81,11 @@ pub(super) fn render_lane_mixer_card(
                 {
                     state.track_slot = slot as u8;
                 }
-                badge_label(ui, format!("Slot #{}", state.track_slot), theme);
+                badge_label(
+                    ui,
+                    tr_args!("Slot #{slot}", "slot" => state.track_slot),
+                    theme,
+                );
                 if ui
                     .add(pill_btn(tr!(Msg::SB4BA4B46A7C22BDB), false, theme))
                     .clicked()
@@ -207,7 +211,11 @@ pub(super) fn render_sidechain_card(
                 {
                     state.duck_source_slot = slot as u8;
                 }
-                badge_label(ui, format!("Source #{}", state.duck_source_slot), theme);
+                badge_label(
+                    ui,
+                    tr_args!("Source #{slot}", "slot" => state.duck_source_slot),
+                    theme,
+                );
             },
         );
 

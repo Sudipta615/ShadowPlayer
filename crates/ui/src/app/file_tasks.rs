@@ -105,7 +105,7 @@ impl ShadowPlayerApp {
                 FileTaskEvent::LibraryBackedUp(result) => match result {
                     Ok(Some(path)) => self
                         .toasts
-                        .success(format!("Library backed up to {}", path.display())),
+                        .success(tr_args!("Library backed up to {path}", "path" => path.display())),
                     Ok(None) => {}
                     Err(error) => self.toasts.error(error),
                 },

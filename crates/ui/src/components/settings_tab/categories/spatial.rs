@@ -108,12 +108,12 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
                 badge_label(
                     ui,
-                    format!("Virtual Center: {:+.1}°", state.screen_center_az),
+                    tr_args!("Virtual Center: {degrees}°", "degrees" => format!("{:+.1}", state.screen_center_az)),
                     theme,
                 );
                 badge_label(
                     ui,
-                    format!("Listener Facing: {:+.1}°", state.listener_yaw_deg),
+                    tr_args!("Listener Facing: {degrees}°", "degrees" => format!("{:+.1}", state.listener_yaw_deg)),
                     theme,
                 );
             });

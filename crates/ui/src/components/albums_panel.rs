@@ -213,8 +213,8 @@ impl<'a> AlbumsView<'a> {
                 ui.label(
                     egui::RichText::new(crate::components::count_label(
                         self.albums.len(),
-                        "album",
-                        "albums",
+                        &tr!("album"),
+                        &tr!("albums"),
                     ))
                     .font(crate::theme::font(13.5))
                     .color(self.theme.text_muted),
@@ -415,23 +415,23 @@ impl<'a> AlbumsView<'a> {
                                                 "{} • {}",
                                                 crate::components::count_label(
                                                     s.track_count,
-                                                    "song",
-                                                    "songs"
+                                                    &tr!("song"),
+                                                    &tr!("songs")
                                                 ),
                                                 yr
                                             )
                                         } else {
                                             crate::components::count_label(
                                                 s.track_count,
-                                                "song",
-                                                "songs",
+                                                &tr!("song"),
+                                                &tr!("songs"),
                                             )
                                         }
                                     } else {
                                         crate::components::count_label(
                                             album.track_count as usize,
-                                            "song",
-                                            "songs",
+                                            &tr!("song"),
+                                            &tr!("songs"),
                                         )
                                     };
                                     p.text(

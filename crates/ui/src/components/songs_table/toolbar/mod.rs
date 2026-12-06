@@ -56,13 +56,17 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
 
         ui.label(
             egui::RichText::new(if quick_filter.is_active_filter() {
-                format!(
-                    "{} · {} filter",
-                    crate::components::count_label(track_count, "song", "songs"),
-                    quick_filter.label()
+                tr_args!(
+                    "{count} · {filter} filter",
+                    "count" => crate::components::count_label(
+                        track_count,
+                        &tr!("song"),
+                        &tr!("songs")
+                    ),
+                    "filter" => quick_filter.label()
                 )
             } else {
-                crate::components::count_label(track_count, "song", "songs")
+                crate::components::count_label(track_count, &tr!("song"), &tr!("songs"))
             })
             .font(crate::theme::font(13.0))
             .color(theme.text_muted),
@@ -213,10 +217,10 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                 )
             });
             if density_resp
-                .on_hover_text(format!(
-                    "{} — click for {}",
-                    density.label(),
-                    density.toggled().label().to_lowercase()
+                .on_hover_text(tr_args!(
+                    "{current} — click for {next}",
+                    "current" => density.label(),
+                    "next" => density.toggled().label().to_lowercase()
                 ))
                 .clicked()
             {
@@ -226,7 +230,8 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
             ui.add_space(6.0);
 
             // Sort Dropdown Pill
-            let sort_label = format!("Sort by: {}", sort_field_label(current_sort));
+            let sort_label =
+                tr_args!("Sort by: {label}", "label" => sort_field_label(current_sort));
 
             let (sort_rect, sort_resp) =
                 ui.allocate_exact_size(Vec2::new(124.0, 30.0), Sense::click());
@@ -289,7 +294,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                                 if ui
                                     .selectable_label(
                                         selected,
-                                        egui::RichText::new(*name)
+                                        egui::RichText::new(crate::i18n::tr_literal_quiet(name))
                                             .font(crate::theme::font(12.5))
                                             .color(if selected {
                                                 theme.accent_highlight
@@ -408,14 +413,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
             }
             let is_active = quick_filter == filter;
             let id_label = filter.label();
-            // "For You" is the one chip whose name is part of the new feature,
-            // so it goes through the catalogue; the older chips keep their
-            // static labels until they are localised as a group.
-            let label = if filter == QuickFilter::ForYou {
-                tr!("For You")
-            } else {
-                id_label.to_string()
-            };
+            let label = id_label.clone();
             // One animation id per chip, so the state stays bounded.
             let chip_t = ui.ctx().animate_bool_with_time(
                 ui.make_persistent_id(("chip", id_label)),
@@ -453,7 +451,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                     egui::Role::Button,
                     ui.is_enabled(),
                     is_active,
-                    format!("Filter: {label}"),
+                    tr_args!("Filter: {label}", "label" => &label),
                 )
             });
             if resp.on_hover_text(quick_filter_tooltip(filter)).clicked() {

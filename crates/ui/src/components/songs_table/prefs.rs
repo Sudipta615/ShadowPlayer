@@ -30,15 +30,15 @@ impl QuickFilter {
         QuickFilter::Rating,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            QuickFilter::All => "All",
-            QuickFilter::ForYou => "For You",
-            QuickFilter::Lossless => "Lossless",
-            QuickFilter::HiRes => "Hi-Res",
-            QuickFilter::Favorites => "Favorites",
-            QuickFilter::Played => "Played",
-            QuickFilter::Rating => "Rating",
+            QuickFilter::All => tr!("All"),
+            QuickFilter::ForYou => tr!("For You"),
+            QuickFilter::Lossless => tr!("Lossless"),
+            QuickFilter::HiRes => tr!("Hi-Res"),
+            QuickFilter::Favorites => tr!("Favorites"),
+            QuickFilter::Played => tr!("Played"),
+            QuickFilter::Rating => tr!("Rating"),
         }
     }
 
@@ -191,10 +191,10 @@ impl RowDensity {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Comfortable => "Comfortable rows",
-            Self::Compact => "Compact rows",
+            Self::Comfortable => tr!("Comfortable rows"),
+            Self::Compact => tr!("Compact rows"),
         }
     }
 }

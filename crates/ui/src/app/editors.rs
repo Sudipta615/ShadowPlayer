@@ -29,8 +29,9 @@ impl ShadowPlayerApp {
                 }
                 Err(e) => {
                     log::warn!("Could not save smart playlist: {}", e);
-                    self.toasts
-                        .error(format!("Could not save the smart playlist: {e}"));
+                    self.toasts.error(
+                        tr_args!("Could not save the smart playlist: {error}", "error" => e),
+                    );
                 }
             }
         }
@@ -49,8 +50,9 @@ impl ShadowPlayerApp {
                 }
                 Err(e) => {
                     log::warn!("Could not delete the smart playlist: {e}");
-                    self.toasts
-                        .error(format!("Could not delete the smart playlist: {e}"));
+                    self.toasts.error(
+                        tr_args!("Could not delete the smart playlist: {error}", "error" => e),
+                    );
                 }
             }
         }
@@ -96,7 +98,7 @@ impl ShadowPlayerApp {
                 Err(e) => {
                     log::warn!("Could not create playlist: {}", e);
                     self.toasts
-                        .error(format!("Could not create the playlist: {e}"));
+                        .error(tr_args!("Could not create the playlist: {error}", "error" => e));
                 }
             }
         }
@@ -106,7 +108,7 @@ impl ShadowPlayerApp {
                 Err(e) => {
                     log::warn!("Could not rename the playlist: {e}");
                     self.toasts
-                        .error(format!("Could not rename the playlist: {e}"));
+                        .error(tr_args!("Could not rename the playlist: {error}", "error" => e));
                 }
             }
         }
@@ -122,7 +124,7 @@ impl ShadowPlayerApp {
                 Err(e) => {
                     log::warn!("Could not delete the playlist: {e}");
                     self.toasts
-                        .error(format!("Could not delete the playlist: {e}"));
+                        .error(tr_args!("Could not delete the playlist: {error}", "error" => e));
                 }
             }
         }
@@ -131,8 +133,9 @@ impl ShadowPlayerApp {
                 Ok(()) => pl_changed = true,
                 Err(e) => {
                     log::warn!("Could not add the track to the playlist: {e}");
-                    self.toasts
-                        .error(format!("Could not add the track to the playlist: {e}"));
+                    self.toasts.error(
+                        tr_args!("Could not add the track to the playlist: {error}", "error" => e),
+                    );
                 }
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
@@ -142,7 +145,7 @@ impl ShadowPlayerApp {
                 Ok(()) => self.toasts.success(tr!(Msg::S087398277D809E0D)),
                 Err(e) => self
                     .toasts
-                    .warning(format!("Could not link the playlist: {e}")),
+                    .warning(tr_args!("Could not link the playlist: {error}", "error" => e)),
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
             pl_changed = true;
@@ -153,7 +156,7 @@ impl ShadowPlayerApp {
                 Err(e) => {
                     log::warn!("Could not remove the track from the playlist: {e}");
                     self.toasts
-                        .error(format!("Could not remove the track from the playlist: {e}"));
+                        .error(tr_args!("Could not remove the track from the playlist: {error}", "error" => e));
                 }
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
@@ -164,7 +167,7 @@ impl ShadowPlayerApp {
                 Err(e) => {
                     log::warn!("Could not reorder the playlist: {e}");
                     self.toasts
-                        .error(format!("Could not reorder the playlist: {e}"));
+                        .error(tr_args!("Could not reorder the playlist: {error}", "error" => e));
                 }
             }
             self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
@@ -236,7 +239,7 @@ impl ShadowPlayerApp {
             if let Err(e) = self.track_repo.update_metadata(&track) {
                 log::warn!("Could not save track metadata: {}", e);
                 self.toasts
-                    .error(format!("Could not save the track info: {e}"));
+                    .error(tr_args!("Could not save the track info: {error}", "error" => e));
             }
             // The file is the source of truth: an edit that only lives in the
             // database is lost the moment the file moves or the library is
@@ -360,7 +363,7 @@ impl ShadowPlayerApp {
                         }
                         Err(e) => self
                             .toasts
-                            .warning(format!("Could not save the ReplayGain override: {e}")),
+                            .warning(tr_args!("Could not save the ReplayGain override: {error}", "error" => e)),
                     }
                 }
             }
@@ -419,7 +422,7 @@ impl ShadowPlayerApp {
                         }
                         Err(e) => self
                             .toasts
-                            .warning(format!("Could not save the profile: {e}")),
+                            .warning(tr_args!("Could not save the profile: {error}", "error" => e)),
                     }
                 }
             }
@@ -436,9 +439,9 @@ impl ShadowPlayerApp {
                                 self.apply_track_dsp_profile();
                             }
                         }
-                        Err(e) => self
-                            .toasts
-                            .warning(format!("Could not remove the profile: {e}")),
+                        Err(e) => self.toasts.warning(
+                            tr_args!("Could not remove the profile: {error}", "error" => e),
+                        ),
                     }
                 }
             }

@@ -3,18 +3,28 @@
 use super::super::columns::{ColumnPreset, SongColumn};
 use super::super::prefs::QuickFilter;
 use super::super::SongsTableAction;
-use super::SORT_FIELDS;
 use crate::theme::Theme;
 use domain::models::SortField;
 use eframe::egui::{self, CornerRadius, Ui};
 
 /// The short name of a sort field, as shown on the sort pill.
-pub(super) fn sort_field_label(field: SortField) -> &'static str {
-    SORT_FIELDS
-        .iter()
-        .find(|(f, _)| *f == field)
-        .map(|(_, label)| *label)
-        .unwrap_or("Title")
+pub(super) fn sort_field_label(field: SortField) -> String {
+    match field {
+        SortField::TrackNumber => tr!("Track"),
+        SortField::Title => tr!("Title"),
+        SortField::Artist => tr!("Artist"),
+        SortField::Album => tr!("Album"),
+        SortField::Duration => tr!("Duration"),
+        SortField::DateAdded => tr!("Added"),
+        SortField::Favorite => tr!("Favorites"),
+        SortField::Rating => tr!("Rating"),
+        SortField::Year => tr!("Year"),
+        SortField::Genre => tr!("Genre"),
+        SortField::PlayCount => tr!("Plays"),
+        SortField::Bpm => tr!("BPM"),
+        SortField::BitDepth => tr!("Bit Depth"),
+        SortField::SampleRate => tr!("Sample Rate"),
+    }
 }
 
 /// A one-line explanation of what a quick-filter chip does.

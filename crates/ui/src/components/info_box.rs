@@ -229,7 +229,7 @@ pub fn render_info_icon_button(
                                 egui::WidgetInfo::labeled(
                                     egui::Role::Button,
                                     true,
-                                    format!("Dismiss {}", content.title),
+                                    tr_args!("Dismiss {title}", "title" => content.title),
                                 )
                             });
                             let cp = ui.painter_at(c_rect);
