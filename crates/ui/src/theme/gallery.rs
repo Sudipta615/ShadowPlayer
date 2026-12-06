@@ -142,14 +142,14 @@ pub fn render_theme_gallery(
             if ui
                 .add(
                     egui::Button::new(
-                        egui::RichText::new("Reload")
+                        egui::RichText::new(tr!("Reload"))
                             .font(crate::theme::font(11.0))
                             .color(theme.text_secondary),
                     )
                     .corner_radius(CornerRadius::same(theme.radius_sm))
                     .min_size(Vec2::new(0.0, 24.0)),
                 )
-                .on_hover_text("Rescan the themes folder")
+                .on_hover_text(tr!("Rescan the themes folder"))
                 .clicked()
             {
                 actions.reload_themes = true;
@@ -158,14 +158,14 @@ pub fn render_theme_gallery(
             if ui
                 .add(
                     egui::Button::new(
-                        egui::RichText::new("Import…")
+                        egui::RichText::new(tr!("Import…"))
                             .font(crate::theme::font(11.0))
                             .color(theme.text_secondary),
                     )
                     .corner_radius(CornerRadius::same(theme.radius_sm))
                     .min_size(Vec2::new(0.0, 24.0)),
                 )
-                .on_hover_text("Import a .stm theme file")
+                .on_hover_text(tr!("Import a .stm theme file"))
                 .clicked()
             {
                 actions.import_theme = true;
@@ -175,7 +175,7 @@ pub fn render_theme_gallery(
                 && ui
                     .add(
                         egui::Button::new(
-                            egui::RichText::new("Clear Preview")
+                            egui::RichText::new(tr!("Clear Preview"))
                                 .font(crate::theme::font(11.0))
                                 .strong()
                                 .color(theme.accent_warm),
@@ -184,7 +184,7 @@ pub fn render_theme_gallery(
                         .corner_radius(CornerRadius::same(theme.radius_sm))
                         .min_size(Vec2::new(0.0, 24.0)),
                     )
-                    .on_hover_text("Return to the active theme without applying anything")
+                    .on_hover_text(tr!("Return to the active theme without applying anything"))
                     .clicked()
             {
                 actions.cancel_preview = true;
@@ -225,7 +225,7 @@ pub fn render_theme_gallery(
         ui.add_space(theme.space_lg);
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                egui::RichText::new("No themes match the selected filter.")
+                egui::RichText::new(tr!("No themes match the selected filter."))
                     .font(crate::theme::font(12.0))
                     .color(theme.text_muted),
             );
@@ -234,7 +234,7 @@ pub fn render_theme_gallery(
                 && ui
                     .add(
                         egui::Button::new(
-                            egui::RichText::new("Reset filters")
+                            egui::RichText::new(tr!("Reset filters"))
                                 .font(crate::theme::font(11.0))
                                 .strong()
                                 .color(theme.accent_highlight),
@@ -420,7 +420,7 @@ fn render_theme_card(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Apply")
+                                egui::RichText::new(tr!("Apply"))
                                     .font(crate::theme::font(10.5))
                                     .strong()
                                     .color(crate::theme::on_fill(card.accent)),
@@ -429,7 +429,7 @@ fn render_theme_card(
                             .corner_radius(CornerRadius::same(host.radius_sm))
                             .min_size(Vec2::new(0.0, 22.0)),
                         )
-                        .on_hover_text("Apply this theme")
+                        .on_hover_text(tr!("Apply this theme"))
                         .clicked()
                     {
                         actions.apply_theme = Some(card.id.clone());
@@ -440,7 +440,7 @@ fn render_theme_card(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Edit")
+                                egui::RichText::new(tr!("Edit"))
                                     .font(crate::theme::font(10.5))
                                     .color(card.text_secondary),
                             )
@@ -448,7 +448,7 @@ fn render_theme_card(
                             .frame(false)
                             .min_size(Vec2::new(0.0, 22.0)),
                         )
-                        .on_hover_text("Clone this theme into the editor")
+                        .on_hover_text(tr!("Clone this theme into the editor"))
                         .clicked()
                     {
                         actions.open_editor = Some(card.id.clone());

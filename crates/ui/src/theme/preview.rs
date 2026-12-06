@@ -34,7 +34,7 @@ pub fn render_theme_preview(
                 // Header
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new("Live Component Preview:")
+                        egui::RichText::new(tr!("Live Component Preview:"))
                             .font(crate::theme::font(13.0))
                             .strong()
                             .color(theme.text_primary),
@@ -54,7 +54,7 @@ pub fn render_theme_preview(
                             ));
                         tag_frame.show(ui, |ui| {
                             ui.label(
-                                egui::RichText::new("PREVIEWING")
+                                egui::RichText::new(tr!("PREVIEWING"))
                                     .font(crate::theme::mono_font(9.0))
                                     .color(Color32::WHITE),
                             );
@@ -276,7 +276,7 @@ pub fn render_theme_preview(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Apply & Save Theme")
+                                egui::RichText::new(tr!("Apply & Save Theme"))
                                     .font(crate::theme::font(12.0))
                                     .strong()
                                     .color(Color32::WHITE),
@@ -294,7 +294,7 @@ pub fn render_theme_preview(
                         && ui
                             .add(
                                 egui::Button::new(
-                                    egui::RichText::new("Revert / Cancel")
+                                    egui::RichText::new(tr!("Revert / Cancel"))
                                         .font(crate::theme::font(12.0))
                                         .color(theme.destructive),
                                 )
@@ -310,7 +310,7 @@ pub fn render_theme_preview(
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
                             .button(
-                                egui::RichText::new("Customize in Editor")
+                                egui::RichText::new(tr!("Customize in Editor"))
                                     .font(crate::theme::font(11.5))
                                     .color(theme.info),
                             )

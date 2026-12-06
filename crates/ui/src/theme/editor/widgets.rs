@@ -65,7 +65,7 @@ pub(super) fn render_live_preview(
                             .truncate(),
                         );
                         ui.label(
-                            egui::RichText::new("Sample artist")
+                            egui::RichText::new(tr!("Sample artist"))
                                 .font(crate::theme::font(9.5))
                                 .color(preview.text_muted),
                         );
@@ -343,14 +343,14 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
             // Header: Studio label + Token Selector + Live Swatch
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new("Color Wheel Studio")
+                    egui::RichText::new(tr!("Color Wheel Studio"))
                         .font(crate::theme::font(11.5))
                         .strong()
                         .color(theme.accent_highlight),
                 );
                 ui.add_space(theme.space_xs);
                 ui.label(
-                    egui::RichText::new("Editing:")
+                    egui::RichText::new(tr!("Editing:"))
                         .font(crate::theme::font(10.5))
                         .color(theme.text_muted),
                 );
@@ -407,7 +407,7 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
                     let mut v_pct = (v * 100.0).round();
                     ui.horizontal(|ui| {
                         ui.label(
-                            egui::RichText::new("Brightness:")
+                            egui::RichText::new(tr!("Brightness:"))
                                 .font(crate::theme::font(10.5))
                                 .color(theme.text_secondary),
                         );
@@ -431,7 +431,7 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
                     let mut alpha = current_color.a();
                     ui.horizontal(|ui| {
                         ui.label(
-                            egui::RichText::new("Opacity:")
+                            egui::RichText::new(tr!("Opacity:"))
                                 .font(crate::theme::font(10.5))
                                 .color(theme.text_secondary),
                         );
@@ -452,7 +452,7 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
                     // Color Code Input (Supports Hex, RGB, HSL)
                     ui.horizontal(|ui| {
                         ui.label(
-                            egui::RichText::new("Color code:")
+                            egui::RichText::new(tr!("Color code:"))
                                 .font(crate::theme::font(10.5))
                                 .color(theme.text_secondary),
                         );
@@ -492,7 +492,7 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
                                 .min_size(Vec2::new(0.0, 18.0)),
                             );
                             if chip_resp
-                                .on_hover_text("Click to copy to clipboard and set input")
+                                .on_hover_text(tr!("Click to copy to clipboard and set input"))
                                 .clicked()
                             {
                                 ui.ctx().copy_text(fmt_val.to_string());
@@ -504,7 +504,7 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
                     // Quick Spectrum Presets
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
-                            egui::RichText::new("Presets:")
+                            egui::RichText::new(tr!("Presets:"))
                                 .font(crate::theme::font(10.0))
                                 .color(theme.text_muted),
                         );

@@ -161,7 +161,7 @@ pub fn render_theme_editor(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Keep editing")
+                                egui::RichText::new(tr!("Keep editing"))
                                     .font(crate::theme::font(10.5))
                                     .color(theme.text_secondary),
                             )
@@ -280,7 +280,7 @@ pub fn render_theme_editor(
     // Transport silhouette, live preview included.
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new("Play button")
+            egui::RichText::new(tr!("Play button"))
                 .font(crate::theme::font(11.0))
                 .strong()
                 .color(theme.text_secondary),
@@ -325,7 +325,7 @@ pub fn render_theme_editor(
     // Base palette loader.
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new("Clone base colors")
+            egui::RichText::new(tr!("Clone base colors"))
                 .font(crate::theme::font(11.0))
                 .color(theme.text_muted),
         );
@@ -393,7 +393,7 @@ pub fn render_theme_editor(
             match validate_contrast(&state.colors) {
                 Ok(()) => {
                     ui.label(
-                        egui::RichText::new("PASS · WCAG AA (≥ 4.5:1)")
+                        egui::RichText::new(tr!("PASS · WCAG AA (≥ 4.5:1)"))
                             .font(crate::theme::font(10.5))
                             .color(theme.bit_perfect_green),
                     );
@@ -409,7 +409,7 @@ pub fn render_theme_editor(
             if ui
                 .add(
                     egui::Button::new(
-                        egui::RichText::new("Auto-Fix Contrast")
+                        egui::RichText::new(tr!("Auto-Fix Contrast"))
                             .font(crate::theme::font(11.0))
                             .color(theme.info),
                     )
@@ -418,7 +418,9 @@ pub fn render_theme_editor(
                     .corner_radius(CornerRadius::same(theme.radius_sm))
                     .min_size(Vec2::new(0.0, 24.0)),
                 )
-                .on_hover_text("Adjust text luminance until every text token clears WCAG AA")
+                .on_hover_text(tr!(
+                    "Adjust text luminance until every text token clears WCAG AA"
+                ))
                 .clicked()
             {
                 state.auto_fix_contrast();
@@ -431,7 +433,7 @@ pub fn render_theme_editor(
     // Radii: compact numeric fields rather than six full-width sliders.
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new("Corner radii")
+            egui::RichText::new(tr!("Corner radii"))
                 .font(crate::theme::font(11.0))
                 .strong()
                 .color(theme.text_secondary),
@@ -468,7 +470,7 @@ pub fn render_theme_editor(
     // Per-role typefaces. An empty field means Inter for that role.
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new("Fonts")
+            egui::RichText::new(tr!("Fonts"))
                 .font(crate::theme::font(11.0))
                 .strong()
                 .color(theme.text_secondary),
@@ -480,7 +482,7 @@ pub fn render_theme_editor(
     let bundled = bundled_font_family_names().collect::<Vec<_>>().join(", ");
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            egui::RichText::new("Bundled families")
+            egui::RichText::new(tr!("Bundled families"))
                 .font(crate::theme::font(9.5))
                 .color(theme.text_dim),
         )
@@ -507,7 +509,7 @@ pub fn render_theme_editor(
         let save = ui.add_enabled(
             can_save,
             egui::Button::new(
-                egui::RichText::new("Save to Gallery")
+                egui::RichText::new(tr!("Save to Gallery"))
                     .font(crate::theme::font(12.0))
                     .strong()
                     .color(Color32::WHITE),
@@ -529,7 +531,7 @@ pub fn render_theme_editor(
         let save_new = ui.add_enabled(
             can_save,
             egui::Button::new(
-                egui::RichText::new("Save as New")
+                egui::RichText::new(tr!("Save as New"))
                     .font(crate::theme::font(11.5))
                     .color(theme.accent_highlight),
             )
@@ -550,7 +552,7 @@ pub fn render_theme_editor(
 
         if !can_save {
             ui.label(
-                egui::RichText::new("Name and file ID are required")
+                egui::RichText::new(tr!("Name and file ID are required"))
                     .font(crate::theme::font(10.5))
                     .color(theme.warning_yellow),
             );
@@ -592,7 +594,7 @@ pub fn render_theme_editor(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Overwrite")
+                                egui::RichText::new(tr!("Overwrite"))
                                     .font(crate::theme::font(10.5))
                                     .strong()
                                     .color(theme.accent_warm),
@@ -609,7 +611,7 @@ pub fn render_theme_editor(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Cancel")
+                                egui::RichText::new(tr!("Cancel"))
                                     .font(crate::theme::font(10.5))
                                     .color(theme.text_secondary),
                             )
