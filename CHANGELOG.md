@@ -17,6 +17,9 @@ pass over the player (engine untouched). Not yet released.*
 - **Internet radio streams**: paste any stream URL and it joins the
   library as a track, played through the engine's stream source with
   gapless preload.
+- **Fuller localization**: the auto-tag modal, room-correction wizard,
+  zones modal, and theme editor/gallery/preview are now translated in
+  all seven locales (catalogue at 1,119 keys in parity).
 - **Keyboard navigation** in the track list: a plain click now selects
   (double-click plays), and while a row holds focus the arrow keys,
   Home/End/PgUp/PgDn move the selection (Shift extends), Enter plays,
@@ -26,6 +29,12 @@ pass over the player (engine untouched). Not yet released.*
   save-queue-as-playlist.
 - **Lyrics**: click a synced line to seek to it, plus a per-track
   ±0.5 s sync offset.
+- **Selection-aware context menu** (acts on the whole selection when
+  invoked on a selected track, with a create-playlist entry) and
+  **modal focus parking** (keyboard focus lands in the first text
+  field on open).
+- **Main menu bar** (File / View / Playback / Help) above the search
+  row, mirroring the command palette.
 - **Sortable columns**: Year, Genre, Plays, BPM, Bit Depth, and Sample
   Rate now sort in the menu and by column header.
 - **Search**: diacritic folding (`beyonce` finds Beyoncé), `field:value`
