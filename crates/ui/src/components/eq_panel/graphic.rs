@@ -78,7 +78,7 @@ pub(super) fn render_graphic_eq_tab(
                     .map(|p| p.name.clone())
                     .unwrap_or_else(|| "Custom".to_string())
             } else {
-                state.selected_preset.name().to_string()
+                state.selected_preset.display_name()
             };
 
             ui.scope(|ui| {
@@ -121,7 +121,7 @@ pub(super) fn render_graphic_eq_tab(
                             }
                             let is_sel = state.selected_preset == preset
                                 && state.selected_custom_preset_idx.is_none();
-                            if ui.selectable_label(is_sel, preset.name()).clicked() {
+                            if ui.selectable_label(is_sel, preset.display_name()).clicked() {
                                 state.push_undo();
                                 state.selected_preset = preset;
                                 state.selected_custom_preset_idx = None;
@@ -163,7 +163,9 @@ pub(super) fn render_graphic_eq_tab(
                 let is_sel =
                     state.selected_preset == preset && state.selected_custom_preset_idx.is_none();
                 if super::controls::choice_pill(ui, lbl, is_sel, theme.accent_warm, theme)
-                    .on_hover_text(tr_args!("One-click {name} preset", "name" => preset.name()))
+                    .on_hover_text(
+                        tr_args!("One-click {name} preset", "name" => preset.display_name()),
+                    )
                     .clicked()
                     && !is_sel
                 {

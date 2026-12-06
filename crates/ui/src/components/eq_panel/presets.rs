@@ -40,6 +40,23 @@ impl EqPreset {
         EqPreset::Custom,
     ];
 
+    /// Localized display name; `name()` stays the stable identifier.
+    pub fn display_name(&self) -> String {
+        match self {
+            EqPreset::Flat => tr!("Flat"),
+            EqPreset::Pop => tr!("Pop"),
+            EqPreset::Rock => tr!("Rock"),
+            EqPreset::Jazz => tr!("Jazz"),
+            EqPreset::Classical => tr!("Classical"),
+            EqPreset::Electronic => tr!("Electronic"),
+            EqPreset::HipHop => tr!("Hip Hop"),
+            EqPreset::VocalBoost => tr!("Vocal Boost"),
+            EqPreset::BassBoost => tr!("Bass Boost"),
+            EqPreset::TrebleBoost => tr!("Treble Boost"),
+            EqPreset::Custom => tr!("Custom"),
+        }
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             EqPreset::Flat => "Flat",
