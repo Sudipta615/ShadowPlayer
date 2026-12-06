@@ -93,7 +93,7 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
     };
 
     let device = if info.device_name.trim().is_empty() {
-        "Not reported".to_string()
+        tr!("Not reported")
     } else {
         info.device_name.clone()
     };
@@ -102,10 +102,10 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
         && info.actual_rate > 0
         && info.requested_rate != info.actual_rate
     {
-        format!(
-            "{} (requested {} Hz)",
-            info.format_summary(),
-            info.requested_rate
+        tr_args!(
+            "{summary} (requested {rate} Hz)",
+            "summary" => info.format_summary(),
+            "rate" => info.requested_rate
         )
     } else {
         info.format_summary()
