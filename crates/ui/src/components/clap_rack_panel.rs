@@ -111,7 +111,7 @@ fn render_header(
         );
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let close_resp = pill(ui, "Close", theme, false);
+            let close_resp = pill(ui, &tr!("Close"), theme, false);
             // The rack takes the keyboard focus when it opens, so the
             // keyboard works straight away.
             if !state.was_open {
@@ -220,16 +220,16 @@ fn render_header(
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
 
-        if pill(ui, "Choose Plugin File…", theme, true).clicked() {
+        if pill(ui, &tr!("Choose Plugin File…"), theme, true).clicked() {
             actions.choose_library = true;
         }
-        if pill(ui, "Re-read", theme, false)
+        if pill(ui, &tr!("Re-read"), theme, false)
             .on_hover_text(tr!(Msg::S5B9FDDD07DB08335))
             .clicked()
         {
             actions.refresh = true;
         }
-        if view.rack.is_loaded() && pill(ui, "Unload", theme, false).clicked() {
+        if view.rack.is_loaded() && pill(ui, &tr!("Unload"), theme, false).clicked() {
             actions.unload = true;
         }
     });
@@ -244,7 +244,7 @@ fn render_header(
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
                 if gui.open {
-                    if pill(ui, "Close Plugin Editor", theme, false).clicked() {
+                    if pill(ui, &tr!("Close Plugin Editor"), theme, false).clicked() {
                         actions.close_gui = true;
                     }
                     if gui.width > 0
@@ -337,7 +337,7 @@ fn render_unloaded(
         // A probe can fail for a reason outside the player's hands — the file
         // was still being written, say — so retrying it should not mean finding
         // the file all over again.
-        if pill(ui, "Try Again", theme, false).clicked() {
+        if pill(ui, &tr!("Try Again"), theme, false).clicked() {
             actions.probe_library = Some(library.path.clone());
         }
         return;
@@ -397,7 +397,7 @@ fn render_unloaded(
                     });
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if pill(ui, "Load", theme, true).clicked() {
+                        if pill(ui, &tr!("Load"), theme, true).clicked() {
                             actions.load_plugin = Some((library.path.clone(), plugin.id.clone()));
                         }
                     });
@@ -584,7 +584,7 @@ fn render_presets(
             egui::TextEdit::singleline(&mut state.preset_note)
                 .hint_text(tr!(Msg::S0A6BD2583999C878)),
         );
-        if pill(ui, "Save Preset", theme, true).clicked() {
+        if pill(ui, &tr!("Save Preset"), theme, true).clicked() {
             actions.save_preset = true;
         }
     });
