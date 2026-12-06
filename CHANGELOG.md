@@ -20,7 +20,7 @@ pass over the player (engine untouched). Not yet released.*
 - **Fuller localization**: the auto-tag modal, room-correction wizard,
   zones modal, theme editor/gallery/preview, media-tools tabs, output
   diagnostics rows, and settings-search/palette titles are now
-  translated in all seven locales (catalogue at 1,504 keys in parity).
+  translated in all seven locales (catalogue at 1,508 keys in parity).
   Settings search and the command palette match in either language.
 - **Parallel library scanning**: metadata extraction runs on a bounded
   worker pool behind a streaming walk; identity resolution and batched
