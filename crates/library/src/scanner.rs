@@ -84,24 +84,38 @@ impl LibraryScanner {
         let mut walk_errors = 0usize;
         let mut skipped_count = 0usize;
 
-        // Perform a single filesystem walk rather than walking the tree twice.
-        // This cuts spinning HDD directory traversal seeks by half.
-        let walker = WalkDir::new(root).follow_links(false).into_iter();
-        let mut entries = Vec::new();
-
-        // Batch buffer for track upserts. Drastically reduces SQLite transaction
-        // commits and mechanical disk fsyncs on spinning HDDs and dual-core CPUs.
-        const BATCH_SIZE: usize = 200;
-        let mut track_batch: Vec<domain::models::Track> = Vec::with_capacity(BATCH_SIZE);
-
-        for entry in walker {
+        // Cue-only prepass, then a streaming main walk. Album images
+        // referenced by a `.cue` sheet are indexed as that sheet's tracks,
+        // so they must not *also* be indexed as one long track — the
+        // covered set has to be known before any audio file is processed.
+        // The prepass collects only cue sheets (a handful of files), and
+        // the main walk then streams each file straight into extraction
+        // instead of materializing the whole tree's entries in memory
+        // first: first tracks land after the prepass, not after a
+        // 100k-entry walk is buffered. The second traversal runs on the
+        // page cache the first one warmed.
+        let mut cue_covered: HashSet<PathBuf> = HashSet::new();
+        for entry in WalkDir::new(root).follow_links(false) {
             if cancel_flag.load(Ordering::Relaxed) {
                 info!("Library scan cancelled");
                 return;
             }
-
             match entry {
-                Ok(entry) => entries.push(entry),
+                Ok(entry) => {
+                    if entry.file_type().is_file() {
+                        let p = entry.path();
+                        let is_cue = p
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .map(|e| e.eq_ignore_ascii_case("cue"))
+                            .unwrap_or(false);
+                        if is_cue {
+                            for audio in metadata::cue_referenced_audios(p) {
+                                cue_covered.insert(audio);
+                            }
+                        }
+                    }
+                }
                 Err(e) => {
                     walk_errors += 1;
                     warn!("Skipping unreadable entry under {}: {}", root.display(), e);
@@ -109,30 +123,24 @@ impl LibraryScanner {
             }
         }
 
-        // Album images referenced by a `.cue` sheet are indexed as that sheet's
-        // tracks, so they must not *also* be indexed as one long track.
-        let mut cue_covered: HashSet<PathBuf> = HashSet::new();
-        for entry in &entries {
-            if entry.file_type().is_file() {
-                let p = entry.path();
-                let is_cue = p
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .map(|e| e.eq_ignore_ascii_case("cue"))
-                    .unwrap_or(false);
-                if is_cue {
-                    for audio in metadata::cue_referenced_audios(p) {
-                        cue_covered.insert(audio);
-                    }
-                }
-            }
-        }
+        // Batch buffer for track upserts. Drastically reduces SQLite transaction
+        // commits and mechanical disk fsyncs on spinning HDDs and dual-core CPUs.
+        const BATCH_SIZE: usize = 200;
+        let mut track_batch: Vec<domain::models::Track> = Vec::with_capacity(BATCH_SIZE);
 
-        for entry in entries {
+        for entry in WalkDir::new(root).follow_links(false) {
             if cancel_flag.load(Ordering::Relaxed) {
                 info!("Library scan cancelled");
                 return;
             }
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(e) => {
+                    walk_errors += 1;
+                    warn!("Skipping unreadable entry under {}: {}", root.display(), e);
+                    continue;
+                }
+            };
 
             // Directories are not descended into when they are symlinks, but a
             // symlink to a file is still a file worth indexing.
