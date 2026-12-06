@@ -45,9 +45,9 @@ pub(super) fn render_playlist_list(
 
                     if ui
                         .add_enabled(can_export, btn)
-                        .on_hover_text(format!(
-                            "Export selected playlist to .{}",
-                            state.export_format.extension()
+                        .on_hover_text(tr_args!(
+                            "Export selected playlist to .{extension}",
+                            "extension" => state.export_format.extension()
                         ))
                         .clicked()
                     {

@@ -336,7 +336,7 @@ pub fn render_zones_tab(
 
         let can_create = !state.new_zone_name.trim().is_empty();
         if ui
-            .add_enabled(can_create, egui::Button::new("+ Add Zone"))
+            .add_enabled(can_create, egui::Button::new(tr!("+ Add Zone")))
             .clicked()
         {
             let name = state.new_zone_name.trim().to_string();

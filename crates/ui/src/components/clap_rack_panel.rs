@@ -249,16 +249,17 @@ fn render_header(
                     }
                     if gui.width > 0
                         && gui.height > 0
-                        && pill(ui, "Fit Editor to Plugin", theme, false)
-                            .on_hover_text(format!(
-                                "Resize the floating editor to the plugin's {}x{} default",
-                                gui.width, gui.height
+                        && pill(ui, &tr!("Fit Editor to Plugin"), theme, false)
+                            .on_hover_text(tr_args!(
+                                "Resize the floating editor to the plugin's {width}x{height} default",
+                                "width" => gui.width,
+                                "height" => gui.height
                             ))
                             .clicked()
                     {
                         actions.resize_gui = Some((gui.width, gui.height));
                     }
-                } else if pill(ui, "Open Plugin Editor", theme, true).clicked() {
+                } else if pill(ui, &tr!("Open Plugin Editor"), theme, true).clicked() {
                     actions.open_gui = true;
                 }
                 if let Some(api) = &gui.api {

@@ -48,7 +48,7 @@ pub(super) fn render_update(
     if ui
         .add_enabled(
             state.update_enabled && !state.busy,
-            egui::Button::new("Check for Updates"),
+            egui::Button::new(tr!("Check for Updates")),
         )
         .clicked()
     {

@@ -33,7 +33,7 @@ pub(super) fn render_cd(
             device_edit.request_focus();
         }
         if ui
-            .add_enabled(!state.busy, egui::Button::new("Read Disc"))
+            .add_enabled(!state.busy, egui::Button::new(tr!("Read Disc")))
             .clicked()
         {
             actions.probe_disc = true;

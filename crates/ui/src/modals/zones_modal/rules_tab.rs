@@ -247,7 +247,7 @@ pub fn render_rules_tab(
                 || matches!(state.rule_op, SmartOp::IsTrue | SmartOp::IsFalse));
 
         if ui
-            .add_enabled(can_add, egui::Button::new("+ Add Rule"))
+            .add_enabled(can_add, egui::Button::new(tr!("+ Add Rule")))
             .clicked()
         {
             if let Some(target_zone_id) = state.rule_target_zone {
