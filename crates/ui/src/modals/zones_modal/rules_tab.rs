@@ -9,6 +9,20 @@ use super::actions::ZoneManagerAction;
 use super::types::ZoneManagerModalState;
 use crate::theme::Theme;
 
+/// Localized display label for a zone-match field (domain label is the
+/// English source key).
+fn zone_field_label(field: domain::zone::ZoneMatchField) -> String {
+    match field {
+        domain::zone::ZoneMatchField::Format => tr!("Format"),
+        domain::zone::ZoneMatchField::SampleRate => tr!("Sample Rate (Hz)"),
+        domain::zone::ZoneMatchField::BitDepth => tr!("Bit Depth"),
+        domain::zone::ZoneMatchField::Channels => tr!("Channels"),
+        domain::zone::ZoneMatchField::Genre => tr!("Genre"),
+        domain::zone::ZoneMatchField::Artist => tr!("Artist"),
+        domain::zone::ZoneMatchField::IsLossless => tr!("Is Lossless"),
+    }
+}
+
 pub fn render_rules_tab(
     ui: &mut Ui,
     state: &mut ZoneManagerModalState,
@@ -107,8 +121,8 @@ pub fn render_rules_tab(
                             for cond in &rule.conditions {
                                 let cond_text = format!(
                                     "{} {} \"{}\"",
-                                    cond.field.label(),
-                                    cond.op.label(),
+                                    zone_field_label(cond.field),
+                                    crate::modals::smart_playlist_modal::smart_op_label(cond.op),
                                     cond.value
                                 );
                                 egui::Frame::NONE
@@ -189,12 +203,12 @@ pub fn render_rules_tab(
 
         // Field dropdown
         egui::ComboBox::from_id_salt("rule_field_cb")
-            .selected_text(state.rule_field.label())
+            .selected_text(zone_field_label(state.rule_field))
             .width(130.0)
             .show_ui(ui, |ui| {
                 for f in ZoneMatchField::ALL {
                     if ui
-                        .selectable_label(state.rule_field == f, f.label())
+                        .selectable_label(state.rule_field == f, zone_field_label(f))
                         .clicked()
                     {
                         state.rule_field = f;
@@ -204,7 +218,9 @@ pub fn render_rules_tab(
 
         // Op dropdown
         egui::ComboBox::from_id_salt("rule_op_cb")
-            .selected_text(state.rule_op.label())
+            .selected_text(crate::modals::smart_playlist_modal::smart_op_label(
+                state.rule_op,
+            ))
             .width(110.0)
             .show_ui(ui, |ui| {
                 let ops = [
@@ -218,7 +234,10 @@ pub fn render_rules_tab(
                 ];
                 for op in ops {
                     if ui
-                        .selectable_label(state.rule_op == op, op.label())
+                        .selectable_label(
+                            state.rule_op == op,
+                            crate::modals::smart_playlist_modal::smart_op_label(op),
+                        )
                         .clicked()
                     {
                         state.rule_op = op;

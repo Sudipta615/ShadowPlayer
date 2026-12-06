@@ -90,11 +90,11 @@ pub enum FontRole {
 impl FontRole {
     pub const ALL: [FontRole; 3] = [FontRole::Display, FontRole::Body, FontRole::Mono];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Display => "Display",
-            Self::Body => "Body",
-            Self::Mono => "Mono",
+            Self::Display => tr!("Display"),
+            Self::Body => tr!("Body"),
+            Self::Mono => tr!("Mono"),
         }
     }
 }

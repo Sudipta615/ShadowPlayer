@@ -353,7 +353,7 @@ fn render_theme_card(
                 meta.push_str("Built-in");
             } else {
                 meta.push_str(" · ");
-                meta.push_str(card.play_button_shape.label());
+                meta.push_str(&card.play_button_shape.label());
             }
             ui.add(
                 egui::Label::new(

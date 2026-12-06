@@ -191,7 +191,7 @@ pub(crate) fn render_header(
             theme.text_muted
         };
         let salt = format!("hdr_col_{:?}", span.column);
-        let resp = header_cell(ui, &salt, span.column.label(), span.x, span.w);
+        let resp = header_cell(ui, &salt, &span.column.label(), span.x, span.w);
         let label = hp.layout_no_wrap(
             span.column.label().to_uppercase(),
             crate::theme::font(11.0),

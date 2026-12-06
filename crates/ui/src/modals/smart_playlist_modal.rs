@@ -13,6 +13,79 @@ use eframe::egui::{self, Color32, CornerRadius, Margin, Stroke, Vec2};
 
 use crate::theme::Theme;
 
+/// Localized display label for a smart-rule field. The domain label stays
+/// the English source key; the editor renders the catalogue translation.
+pub(crate) fn smart_field_label(field: SmartField) -> String {
+    match field {
+        SmartField::Title => tr!("Title"),
+        SmartField::Artist => tr!("Artist"),
+        SmartField::Album => tr!("Album"),
+        SmartField::Genre => tr!("Genre"),
+        SmartField::Year => tr!("Year"),
+        SmartField::Duration => tr!("Duration (s)"),
+        SmartField::PlayCount => tr!("Play Count"),
+        SmartField::Favorite => tr!("Favorite"),
+        SmartField::Added => tr!("Date Added"),
+        SmartField::LastPlayed => tr!("Last Played"),
+        SmartField::Format => tr!("Format"),
+        SmartField::SampleRate => tr!("Sample Rate"),
+        SmartField::Lossless => tr!("Lossless"),
+        SmartField::SkipCount => tr!("Skip count"),
+        SmartField::Rating => tr!("Rating"),
+        SmartField::HasLyrics => tr!("Has Lyrics"),
+        SmartField::NeverPlayed => tr!("Never Played"),
+        SmartField::BitDepth => tr!("Bit Depth"),
+        SmartField::Bpm => tr!("BPM"),
+        SmartField::Bitrate => tr!("Bitrate (kbps)"),
+        SmartField::Channels => tr!("Channels"),
+        SmartField::FileSize => tr!("File Size (bytes)"),
+        SmartField::TrackNumber => tr!("Track Number"),
+        SmartField::DiscNumber => tr!("Disc Number"),
+    }
+}
+
+/// Localized display label for a smart-rule operator.
+pub(crate) fn smart_op_label(op: SmartOp) -> String {
+    match op {
+        SmartOp::Contains => tr!("contains"),
+        SmartOp::NotContains => tr!("does not contain"),
+        SmartOp::Equals => tr!("is"),
+        SmartOp::NotEquals => tr!("is not"),
+        SmartOp::GreaterThan => tr!("is greater than"),
+        SmartOp::LessThan => tr!("is less than"),
+        SmartOp::InLastDays => tr!("in the last (days)"),
+        SmartOp::NotInLastDays => tr!("not in the last (days)"),
+        SmartOp::IsTrue => tr!("is yes"),
+        SmartOp::IsFalse => tr!("is no"),
+        SmartOp::IsEmpty => tr!("is empty"),
+        SmartOp::IsNotEmpty => tr!("is not empty"),
+    }
+}
+
+/// Localized label for a smart-refresh policy.
+pub(crate) fn smart_policy_label(policy: domain::smart::SmartRefreshPolicy) -> String {
+    match policy {
+        domain::smart::SmartRefreshPolicy::LibraryChange => tr!("When the library changes"),
+        domain::smart::SmartRefreshPolicy::Interval => tr!("On a timer"),
+        domain::smart::SmartRefreshPolicy::Manual => tr!("Only when I ask"),
+    }
+}
+
+/// Localized description for a smart-refresh policy.
+pub(crate) fn smart_policy_description(policy: domain::smart::SmartRefreshPolicy) -> String {
+    match policy {
+        domain::smart::SmartRefreshPolicy::LibraryChange => {
+            tr!("Re-evaluate the smart playlists after every scan")
+        }
+        domain::smart::SmartRefreshPolicy::Interval => {
+            tr!("Re-evaluate the smart playlists every few minutes")
+        }
+        domain::smart::SmartRefreshPolicy::Manual => {
+            tr!("Keep the last result until you press Refresh")
+        }
+    }
+}
+
 /// State for the floating smart-playlist editor window.
 pub struct SmartPlaylistEditorState {
     pub is_open: bool,
@@ -265,8 +338,8 @@ pub fn show_smart_playlist_editor(
                     let label = state
                         .draft
                         .sort_by
-                        .map(|f| f.label())
-                        .unwrap_or(default_sort.as_str());
+                        .map(smart_field_label)
+                        .unwrap_or(default_sort);
                     egui::ComboBox::from_id_salt("smart_sort")
                         .selected_text(label)
                         .width(132.0)
@@ -280,7 +353,10 @@ pub fn show_smart_playlist_editor(
                             }
                             for f in SmartField::ALL {
                                 if ui
-                                    .selectable_label(state.draft.sort_by == Some(f), f.label())
+                                    .selectable_label(
+                                        state.draft.sort_by == Some(f),
+                                        smart_field_label(f),
+                                    )
                                     .clicked()
                                 {
                                     state.draft.sort_by = Some(f);
@@ -445,11 +521,14 @@ fn render_rule_row(
                 let op_w = (total * 0.28).clamp(84.0, 140.0);
 
                 egui::ComboBox::from_id_salt(("sf", index))
-                    .selected_text(rule.field.label())
+                    .selected_text(smart_field_label(rule.field))
                     .width(field_w)
                     .show_ui(ui, |ui| {
                         for f in SmartField::ALL {
-                            if ui.selectable_value(&mut rule.field, f, f.label()).clicked() {
+                            if ui
+                                .selectable_value(&mut rule.field, f, smart_field_label(f))
+                                .clicked()
+                            {
                                 // Keep the operator valid for the new field.
                                 if !f.operators().contains(&rule.op) {
                                     rule.op =
@@ -461,11 +540,14 @@ fn render_rule_row(
                     });
 
                 egui::ComboBox::from_id_salt(("so", index))
-                    .selected_text(rule.op.label())
+                    .selected_text(smart_op_label(rule.op))
                     .width(op_w)
                     .show_ui(ui, |ui| {
                         for op in rule.field.operators() {
-                            if ui.selectable_value(&mut rule.op, *op, op.label()).clicked() {
+                            if ui
+                                .selectable_value(&mut rule.op, *op, smart_op_label(*op))
+                                .clicked()
+                            {
                                 *draft_dirty = true;
                             }
                         }

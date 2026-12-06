@@ -34,12 +34,12 @@ impl PlayButtonShape {
         PlayButtonShape::Square,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Circle => "Circle",
-            Self::Rounded => "Rounded",
-            Self::Pill => "Pill",
-            Self::Square => "Square",
+            Self::Circle => tr!("Circle"),
+            Self::Rounded => tr!("Rounded"),
+            Self::Pill => tr!("Pill"),
+            Self::Square => tr!("Square"),
         }
     }
 

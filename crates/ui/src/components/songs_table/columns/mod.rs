@@ -43,18 +43,18 @@ impl SongColumn {
         SongColumn::PlayCount,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            SongColumn::Title => "Title",
-            SongColumn::Artist => "Artist",
-            SongColumn::Album => "Album",
-            SongColumn::Year => "Year",
-            SongColumn::Genre => "Genre",
-            SongColumn::BitDepth => "Bit Depth",
-            SongColumn::SampleRate => "Sample Rate",
-            SongColumn::Codec => "Codec",
-            SongColumn::Bpm => "BPM",
-            SongColumn::PlayCount => "Plays",
+            SongColumn::Title => tr!("Title"),
+            SongColumn::Artist => tr!("Artist"),
+            SongColumn::Album => tr!("Album"),
+            SongColumn::Year => tr!("Year"),
+            SongColumn::Genre => tr!("Genre"),
+            SongColumn::BitDepth => tr!("Bit Depth"),
+            SongColumn::SampleRate => tr!("Sample Rate"),
+            SongColumn::Codec => tr!("Codec"),
+            SongColumn::Bpm => tr!("BPM"),
+            SongColumn::PlayCount => tr!("Plays"),
         }
     }
 

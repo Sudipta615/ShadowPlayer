@@ -35,12 +35,12 @@ impl ListeningPeriod {
         ListeningPeriod::All,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Week => "Last 7 days",
-            Self::Month => "Last 30 days",
-            Self::Year => "Last year",
-            Self::All => "All time",
+            Self::Week => tr!("Last 7 days"),
+            Self::Month => tr!("Last 30 days"),
+            Self::Year => tr!("Last year"),
+            Self::All => tr!("All time"),
         }
     }
 
@@ -176,11 +176,11 @@ pub enum ExportFormat {
 }
 
 impl ExportFormat {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Csv => "CSV",
-            Self::Json => "JSON",
-            Self::LastFm => "Last.fm rows",
+            Self::Csv => tr!("CSV"),
+            Self::Json => tr!("JSON"),
+            Self::LastFm => tr!("Last.fm rows"),
         }
     }
 
@@ -192,11 +192,11 @@ impl ExportFormat {
         }
     }
 
-    fn description(self) -> &'static str {
+    fn description(self) -> String {
         match self {
-            Self::Csv => "one row per scrobble, with an ISO timestamp",
-            Self::Json => "the full records, for another program",
-            Self::LastFm => "artist|title|album|timestamp, one per line",
+            Self::Csv => tr!("one row per scrobble, with an ISO timestamp"),
+            Self::Json => tr!("the full records, for another program"),
+            Self::LastFm => tr!("artist|title|album|timestamp, one per line"),
         }
     }
 }

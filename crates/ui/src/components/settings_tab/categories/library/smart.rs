@@ -30,12 +30,21 @@ pub(super) fn render_smart_playlists_card(
             |ui| {
                 let policy = state.smart_refresh.policy;
                 egui::ComboBox::from_id_salt("settings_smart_refresh")
-                    .selected_text(policy.label())
+                    .selected_text(crate::modals::smart_playlist_modal::smart_policy_label(
+                        policy,
+                    ))
                     .show_ui(ui, |ui| {
                         for option in domain::smart::SmartRefreshPolicy::ALL {
                             if ui
-                                .selectable_label(policy == option, option.label())
-                                .on_hover_text(option.description())
+                                .selectable_label(
+                                    policy == option,
+                                    crate::modals::smart_playlist_modal::smart_policy_label(option),
+                                )
+                                .on_hover_text(
+                                    crate::modals::smart_playlist_modal::smart_policy_description(
+                                        option,
+                                    ),
+                                )
                                 .clicked()
                             {
                                 state.smart_refresh.policy = option;
