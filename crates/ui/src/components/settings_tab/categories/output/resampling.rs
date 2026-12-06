@@ -20,9 +20,7 @@ pub(super) fn render_filter_shaping_card(
             ui,
             crate::components::icons::draw_equalizer_sliders,
             tr!("Resampling Filter & Noise Shaping"),
-            tr!(
-                "Choose the rate-conversion filter family and the final quantization noise shaper"
-            ),
+            tr!("Choose the rate-conversion filter family and the final quantization noise shaper"),
             None,
             theme,
         );

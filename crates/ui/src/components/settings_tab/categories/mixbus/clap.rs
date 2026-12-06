@@ -19,9 +19,7 @@ pub(super) fn render_clap_plugin_card(
             ui,
             crate::components::icons::draw_puzzle,
             tr!("CLAP Plugin Insert"),
-            tr!(
-                "Host a standard CLAP audio plugin as the master insert, driven from its own rack"
-            ),
+            tr!("Host a standard CLAP audio plugin as the master insert, driven from its own rack"),
             None,
             theme,
         );
