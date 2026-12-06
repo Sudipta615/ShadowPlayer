@@ -51,7 +51,7 @@ impl SleepTimer {
     /// Human-readable label shown on the timer button.
     pub fn label(&self) -> String {
         match self.mode {
-            SleepTimerMode::EndOfTrack => "End of track".to_string(),
+            SleepTimerMode::EndOfTrack => tr!("End of track"),
             SleepTimerMode::Duration => {
                 let secs = self.remaining.max(0.0) as u64;
                 let base = if secs >= 3600 {
@@ -60,7 +60,7 @@ impl SleepTimer {
                     format!("{}:{:02}", secs / 60, secs % 60)
                 };
                 if self.fade_secs > 0.0 {
-                    format!("{base} · fade")
+                    tr_args!("{label} · fade", "label" => base)
                 } else {
                     base
                 }

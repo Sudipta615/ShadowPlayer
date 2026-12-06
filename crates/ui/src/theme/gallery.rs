@@ -33,13 +33,13 @@ impl ThemeFilter {
         ThemeFilter::Custom,
     ];
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Self::All => "All",
-            Self::Dark => "Dark",
-            Self::Light => "Light",
-            Self::Oled => "OLED",
-            Self::Custom => "Custom",
+            Self::All => tr!("All"),
+            Self::Dark => tr!("Dark"),
+            Self::Light => tr!("Light"),
+            Self::Oled => "OLED".to_string(),
+            Self::Custom => tr!("Custom"),
         }
     }
 }

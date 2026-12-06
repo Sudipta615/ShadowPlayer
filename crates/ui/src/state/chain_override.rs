@@ -204,50 +204,50 @@ fn eq_section(key: &str) -> &'static str {
 
 fn label_for(key: &str) -> String {
     match key {
-        "eq_enabled" => "Enabled".to_string(),
-        "eq_mode" => "Mode".to_string(),
-        "preamp_db" => "Preamp".to_string(),
-        "auto_headroom" => "Auto headroom".to_string(),
-        "bands" => "Parametric bands".to_string(),
-        "graphic_enabled" => "Enabled".to_string(),
-        "graphic_layout" => "Graphic layout".to_string(),
-        "graphic_gains" => "Graphic bands".to_string(),
-        "graphic_preamp_db" => "Graphic preamp".to_string(),
-        "bass_shelf_db" => "Bass shelf".to_string(),
-        "treble_shelf_db" => "Treble shelf".to_string(),
-        "midside_eq" => "Mid/side EQ".to_string(),
-        "stereo_width" => "Stereo width".to_string(),
-        "dither_enabled" => "Dither".to_string(),
-        "limiter_enabled" => "Enabled".to_string(),
-        "limiter_mode" => "Limiter mode".to_string(),
-        "limiter_true_peak" => "True peak".to_string(),
-        "limiter_lookahead_ms" => "Lookahead".to_string(),
-        "limiter_attack_ms" => "Attack".to_string(),
-        "limiter_release_ms" => "Release".to_string(),
-        "limiter_ceiling_db" => "Ceiling".to_string(),
-        "limiter_soft_clip" => "Soft clip".to_string(),
-        "compressor_enabled" => "Enabled".to_string(),
-        "comp_threshold" => "Threshold".to_string(),
-        "comp_ratio" => "Ratio".to_string(),
-        "comp_attack_ms" => "Attack".to_string(),
-        "comp_release_ms" => "Release".to_string(),
-        "comp_makeup_db" => "Makeup gain".to_string(),
-        "comp_knee_db" => "Knee".to_string(),
-        "comp_stereo_link" => "Stereo link".to_string(),
-        "crossfeed_enabled" => "Enabled".to_string(),
-        "crossfeed_profile" => "Profile".to_string(),
-        "crossfeed_freq" => "Frequency".to_string(),
+        "eq_enabled" => tr!("Enabled"),
+        "eq_mode" => tr!("Mode"),
+        "preamp_db" => tr!("Preamp"),
+        "auto_headroom" => tr!("Auto headroom"),
+        "bands" => tr!("Parametric bands"),
+        "graphic_enabled" => tr!("Enabled"),
+        "graphic_layout" => tr!("Graphic layout"),
+        "graphic_gains" => tr!("Graphic bands"),
+        "graphic_preamp_db" => tr!("Graphic preamp"),
+        "bass_shelf_db" => tr!("Bass shelf"),
+        "treble_shelf_db" => tr!("Treble shelf"),
+        "midside_eq" => tr!("Mid/side EQ"),
+        "stereo_width" => tr!("Stereo width"),
+        "dither_enabled" => tr!("Dither"),
+        "limiter_enabled" => tr!("Enabled"),
+        "limiter_mode" => tr!("Limiter mode"),
+        "limiter_true_peak" => tr!("True peak"),
+        "limiter_lookahead_ms" => tr!("Lookahead"),
+        "limiter_attack_ms" => tr!("Attack"),
+        "limiter_release_ms" => tr!("Release"),
+        "limiter_ceiling_db" => tr!("Ceiling"),
+        "limiter_soft_clip" => tr!("Soft clip"),
+        "compressor_enabled" => tr!("Enabled"),
+        "comp_threshold" => tr!("Threshold"),
+        "comp_ratio" => tr!("Ratio"),
+        "comp_attack_ms" => tr!("Attack"),
+        "comp_release_ms" => tr!("Release"),
+        "comp_makeup_db" => tr!("Makeup gain"),
+        "comp_knee_db" => tr!("Knee"),
+        "comp_stereo_link" => tr!("Stereo link"),
+        "crossfeed_enabled" => tr!("Enabled"),
+        "crossfeed_profile" => tr!("Profile"),
+        "crossfeed_freq" => tr!("Frequency"),
         "crossfeed_q" => "Q".to_string(),
-        "crossfeed_delay_ms" => "Delay".to_string(),
-        "correction_enabled" => "Enabled".to_string(),
-        "correction_depth" => "Correction depth".to_string(),
-        "correction_ir_path" => "Impulse response".to_string(),
-        "enabled" => "Enabled".to_string(),
-        "crossover_hz" => "Crossover".to_string(),
-        "sub_delay_ms" => "Sub delay".to_string(),
-        "sub_gain_db" => "Sub gain".to_string(),
-        "gain_db" => "Gain".to_string(),
-        "template" => "Template".to_string(),
+        "crossfeed_delay_ms" => tr!("Delay"),
+        "correction_enabled" => tr!("Enabled"),
+        "correction_depth" => tr!("Correction depth"),
+        "correction_ir_path" => tr!("Impulse response"),
+        "enabled" => tr!("Enabled"),
+        "crossover_hz" => tr!("Crossover"),
+        "sub_delay_ms" => tr!("Sub delay"),
+        "sub_gain_db" => tr!("Sub gain"),
+        "gain_db" => tr!("Gain"),
+        "template" => tr!("Template"),
         _ => prettify(key),
     }
 }
@@ -272,8 +272,8 @@ fn prettify(key: &str) -> String {
 
 fn format_value(key: &str, value: &Value) -> String {
     match value {
-        Value::Bool(true) => "On".to_string(),
-        Value::Bool(false) => "Off".to_string(),
+        Value::Bool(true) => tr!("On"),
+        Value::Bool(false) => tr!("Off"),
         Value::Number(number) => {
             let number = number.as_f64().unwrap_or(0.0);
             if key.ends_with("_db") || key == "preamp_db" {
@@ -290,10 +290,10 @@ fn format_value(key: &str, value: &Value) -> String {
                 format!("{number}")
             }
         }
-        Value::Array(items) => format!("{} values", items.len()),
+        Value::Array(items) => tr_args!("{count} values", "count" => items.len()),
         Value::String(text) => {
             if text.is_empty() {
-                "(none)".to_string()
+                tr!("(none)")
             } else {
                 text.clone()
             }
