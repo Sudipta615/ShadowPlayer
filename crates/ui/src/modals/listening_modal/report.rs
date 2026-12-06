@@ -213,9 +213,10 @@ pub fn render_report_body(
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "peak {busiest} · today {}",
-                        day_values.last().copied().unwrap_or(0)
+                    egui::RichText::new(tr_args!(
+                        "peak {busiest} · today {today}",
+                        "busiest" => busiest,
+                        "today" => day_values.last().copied().unwrap_or(0)
                     ))
                     .font(crate::theme::mono_font(10.0))
                     .color(theme.text_muted),
@@ -236,9 +237,10 @@ pub fn render_report_body(
     );
     if let Some((hour, count)) = report.peak_hour() {
         ui.label(
-            egui::RichText::new(format!(
-                "You listen most around {:02}:00 — {count} scrobbles",
-                hour
+            egui::RichText::new(tr_args!(
+                "You listen most around {hour} — {count} scrobbles",
+                "hour" => format!("{hour:02}:00"),
+                "count" => count
             ))
             .font(crate::theme::font(10.5))
             .color(theme.text_dim),

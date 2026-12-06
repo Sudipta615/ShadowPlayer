@@ -165,9 +165,9 @@ pub fn show_organize_modal(
         ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_md);
 
         ui.label(
-                egui::RichText::new(format!(
-                    "{} · nothing is moved until you press Apply, and existing files are never overwritten.",
-                    state.scope_label
+                egui::RichText::new(tr_args!(
+                    "{scope} · nothing is moved until you press Apply, and existing files are never overwritten.",
+                    "scope" => &state.scope_label
                 ))
                 .font(crate::theme::font(12.0))
                 .color(theme.text_muted),
@@ -257,8 +257,11 @@ pub fn show_organize_modal(
             let conflicts = state.plan.conflict_count();
             let unchanged = state.plan.unchanged_count();
             ui.label(
-                egui::RichText::new(format!(
-                    "{pending} to move · {conflicts} conflict(s) · {unchanged} already in place"
+                egui::RichText::new(tr_args!(
+                    "{pending} to move · {conflicts} conflict(s) · {unchanged} already in place",
+                    "pending" => pending,
+                    "conflicts" => conflicts,
+                    "unchanged" => unchanged
                 ))
                 .font(crate::theme::font(12.5))
                 .strong()
@@ -270,9 +273,9 @@ pub fn show_organize_modal(
             );
             if pending > 0 {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "· {} folder(s) will be used",
-                        state.plan.destination_folders()
+                    egui::RichText::new(tr_args!(
+                        "· {count} folder(s) will be used",
+                        "count" => state.plan.destination_folders()
                     ))
                     .font(crate::theme::font(11.5))
                     .color(theme.text_muted),
