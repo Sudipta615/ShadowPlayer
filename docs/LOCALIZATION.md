@@ -14,13 +14,13 @@ Coverage is counted against the English source keys:
 
 | Locale | Code | Strings | Coverage |
 | --- | --- | ---: | ---: |
-| English | `en` | 1433 | 100% |
-| German | `de` | 1433 | 100% |
-| French | `fr` | 1433 | 100% |
-| Spanish | `es` | 1433 | 100% |
-| Japanese | `ja` | 1433 | 100% |
-| Chinese | `zh` | 1433 | 100% |
-| Hindi | `hi` | 1433 | 100% |
+| English | `en` | 1435 | 100% |
+| German | `de` | 1435 | 100% |
+| French | `fr` | 1435 | 100% |
+| Spanish | `es` | 1435 | 100% |
+| Japanese | `ja` | 1435 | 100% |
+| Chinese | `zh` | 1435 | 100% |
+| Hindi | `hi` | 1435 | 100% |
 
 The counts move whenever a `tr!` call site is added or removed. The live
 numbers come from `ui::i18n::coverage`, not from this table; recompute them
