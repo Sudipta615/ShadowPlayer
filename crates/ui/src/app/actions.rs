@@ -45,6 +45,94 @@ impl ShadowPlayerApp {
         }
     }
 
+    /// Execute a main-menu-bar choice. Mirrors the command palette's
+    /// actions so the two surfaces can never disagree about what a
+    /// command does.
+    pub(super) fn handle_menu_action(
+        &mut self,
+        action: crate::components::topbar::MenuAction,
+        ctx: &egui::Context,
+        window_w: f32,
+    ) {
+        use crate::components::topbar::MenuAction;
+        match action {
+            MenuAction::ImportFiles => self.request_import(crate::services::ImportKind::Files),
+            MenuAction::ImportFolder => self.request_import(crate::services::ImportKind::Folder),
+            MenuAction::AddStreamUrl => {
+                self.app_state.active_nav = NavItem::Settings;
+                self.refresh_view();
+                self.dsp_state.settings_tab.active_category =
+                    crate::components::settings_tab::SettingsCategory::Library;
+                crate::components::settings_tab::request_settings_jump("Add a stream URL");
+            }
+            MenuAction::BackupLibrary => {
+                if self.file_tasks.is_busy() {
+                    self.toasts.info(tr!("Another file task is still running"));
+                } else if !self.file_tasks.submit(FileTask::BackupLibrary) {
+                    self.toasts
+                        .warning(tr!("Could not start the background task"));
+                }
+            }
+            MenuAction::Nav(item) => {
+                self.app_state.active_nav = item;
+                self.library_state.selected_album = None;
+                self.library_state.selected_artist = None;
+                self.library_state.selected_genre = None;
+                self.library_state.selected_folder = None;
+                self.refresh_view();
+            }
+            MenuAction::ToggleTheme => {
+                self.theme.toggle();
+                self.settings_dirty = true;
+            }
+            MenuAction::ToggleQueuePanel => {
+                if window_w >= 1100.0 {
+                    self.app_state.right_panel_visible = !self.app_state.right_panel_visible;
+                } else {
+                    self.app_state.right_overlay_open = !self.app_state.right_overlay_open;
+                }
+            }
+            MenuAction::ToggleMiniPlayer => {
+                let next = !self.app_state.mini_player;
+                self.set_mini_player(next);
+            }
+            MenuAction::PlayPause => self.coordinator.toggle_play_pause(),
+            MenuAction::Next => self.coordinator.next(),
+            MenuAction::Previous => self.coordinator.previous(),
+            MenuAction::Shuffle => {
+                let new_shuffle = !self.coordinator.is_shuffle();
+                self.coordinator.set_shuffle(new_shuffle);
+                self.settings_dirty = true;
+            }
+            MenuAction::Repeat => {
+                let next_mode = match self.coordinator.repeat_mode() {
+                    domain::models::RepeatModeChoice::Off => domain::models::RepeatModeChoice::All,
+                    domain::models::RepeatModeChoice::All => domain::models::RepeatModeChoice::One,
+                    domain::models::RepeatModeChoice::One => domain::models::RepeatModeChoice::Off,
+                };
+                self.coordinator.set_repeat_mode(next_mode);
+                self.settings_dirty = true;
+            }
+            MenuAction::Mute => {
+                self.app_state.is_muted = !self.app_state.is_muted;
+                let target_vol = if self.app_state.is_muted {
+                    0.0
+                } else {
+                    self.app_state.volume
+                };
+                self.session.set_volume(target_vol);
+                self.settings_dirty = true;
+            }
+            MenuAction::PureDirect => {
+                self.toggle_bit_perfect();
+                self.settings_dirty = true;
+            }
+            MenuAction::Quit => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
     /// Move the track-list cursor by `delta` rows (keyboard navigation).
     ///
     /// Without Shift the selection collapses to the new cursor row;

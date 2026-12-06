@@ -212,3 +212,178 @@ pub fn render_action_button(
     let _ = response.on_hover_text(tooltip);
     clicked
 }
+
+/// What the main menu bar can ask the app to do. Mirrors the command
+/// palette's reach: everything discoverable here is also in the palette,
+/// but menus are the surface new users actually find.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuAction {
+    ImportFiles,
+    ImportFolder,
+    AddStreamUrl,
+    BackupLibrary,
+    Nav(crate::components::sidebar::NavItem),
+    ToggleTheme,
+    ToggleQueuePanel,
+    ToggleMiniPlayer,
+    PlayPause,
+    Next,
+    Previous,
+    Shuffle,
+    Repeat,
+    Mute,
+    PureDirect,
+    Quit,
+}
+
+/// Toggle states the menu bar renders as checkmarks.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MenuBarState {
+    pub is_playing: bool,
+    pub shuffle: bool,
+    pub repeat_on: bool,
+    pub muted: bool,
+    pub bit_perfect: bool,
+    pub queue_panel_visible: bool,
+    pub mini_player: bool,
+    pub is_light: bool,
+}
+
+/// The File / View / Playback / Help menu bar above the search row.
+/// Returns the chosen action, if any item was activated this frame.
+pub fn render_menu_bar(ui: &mut Ui, _theme: &Theme, state: &MenuBarState) -> Option<MenuAction> {
+    use crate::components::sidebar::NavItem;
+    let mut chosen: Option<MenuAction> = None;
+
+    egui::MenuBar::new().ui(ui, |ui| {
+        ui.menu_button(tr!("File"), |ui| {
+            if ui.button(tr!("Add a music folder")).clicked() {
+                chosen = Some(MenuAction::ImportFolder);
+                ui.close();
+            }
+            if ui.button(tr!("Import files…")).clicked() {
+                chosen = Some(MenuAction::ImportFiles);
+                ui.close();
+            }
+            if ui.button(tr!("Import a folder")).clicked() {
+                chosen = Some(MenuAction::ImportFolder);
+                ui.close();
+            }
+            if ui.button(tr!("Add a stream URL")).clicked() {
+                chosen = Some(MenuAction::AddStreamUrl);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button(tr!("Back up library")).clicked() {
+                chosen = Some(MenuAction::BackupLibrary);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button(tr!("Quit")).clicked() {
+                chosen = Some(MenuAction::Quit);
+                ui.close();
+            }
+        });
+
+        ui.menu_button(tr!("View"), |ui| {
+            for (item, label) in [
+                (NavItem::Home, tr!("Songs")),
+                (NavItem::Albums, tr!("Albums")),
+                (NavItem::Artists, tr!("Artists")),
+                (NavItem::Genres, tr!("Genres")),
+                (NavItem::Folders, tr!("Folders")),
+                (NavItem::Favorites, tr!("Favorites")),
+                (NavItem::RecentlyPlayed, tr!("Recently played")),
+                (NavItem::MostPlayed, tr!("Most played")),
+                (NavItem::RecentlyAdded, tr!("Recently added")),
+            ] {
+                if ui.button(label).clicked() {
+                    chosen = Some(MenuAction::Nav(item));
+                    ui.close();
+                }
+            }
+            ui.separator();
+            if ui
+                .selectable_label(state.queue_panel_visible, tr!("Queue panel"))
+                .clicked()
+            {
+                chosen = Some(MenuAction::ToggleQueuePanel);
+                ui.close();
+            }
+            if ui
+                .selectable_label(state.mini_player, tr!("Mini player"))
+                .clicked()
+            {
+                chosen = Some(MenuAction::ToggleMiniPlayer);
+                ui.close();
+            }
+            if ui
+                .button(if state.is_light {
+                    tr!("Switch to the dark theme")
+                } else {
+                    tr!("Switch to the light theme")
+                })
+                .clicked()
+            {
+                chosen = Some(MenuAction::ToggleTheme);
+                ui.close();
+            }
+        });
+
+        ui.menu_button(tr!("Playback"), |ui| {
+            let play_pause = if state.is_playing {
+                tr!("Pause")
+            } else {
+                tr!("Play")
+            };
+            if ui.button(play_pause).clicked() {
+                chosen = Some(MenuAction::PlayPause);
+                ui.close();
+            }
+            if ui.button(tr!("Next track")).clicked() {
+                chosen = Some(MenuAction::Next);
+                ui.close();
+            }
+            if ui.button(tr!("Previous track")).clicked() {
+                chosen = Some(MenuAction::Previous);
+                ui.close();
+            }
+            ui.separator();
+            if ui.selectable_label(state.shuffle, tr!("Shuffle")).clicked() {
+                chosen = Some(MenuAction::Shuffle);
+                ui.close();
+            }
+            if ui
+                .selectable_label(state.repeat_on, tr!("Repeat"))
+                .clicked()
+            {
+                chosen = Some(MenuAction::Repeat);
+                ui.close();
+            }
+            if ui.selectable_label(state.muted, tr!("Mute")).clicked() {
+                chosen = Some(MenuAction::Mute);
+                ui.close();
+            }
+            if ui
+                .selectable_label(state.bit_perfect, tr!("Pure Direct"))
+                .clicked()
+            {
+                chosen = Some(MenuAction::PureDirect);
+                ui.close();
+            }
+        });
+
+        ui.menu_button(tr!("Help"), |ui| {
+            if ui.button(tr!("Settings")).clicked() {
+                chosen = Some(MenuAction::Nav(NavItem::Settings));
+                ui.close();
+            }
+            if ui.button(tr!("Help & manual")).clicked() {
+                chosen = Some(MenuAction::Nav(NavItem::Help));
+                ui.close();
+            }
+        });
+    });
+
+    chosen
+}
