@@ -235,12 +235,16 @@ pub fn show_organize_modal(
                 );
                 let in_place = state.destination.is_none();
                 if ui
-                    .selectable_label(in_place, "Keep in current folder")
+                    .selectable_label(in_place, tr!("Keep in current folder"))
                     .clicked()
                 {
                     actions.clear_destination = true;
                 }
-                if ui.selectable_label(!in_place, "Move into folder").clicked() && in_place {
+                if ui
+                    .selectable_label(!in_place, tr!("Move into folder"))
+                    .clicked()
+                    && in_place
+                {
                     actions.pick_destination = true;
                 }
                 if let Some(ref dest) = state.destination {
