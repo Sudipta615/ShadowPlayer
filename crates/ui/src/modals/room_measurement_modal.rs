@@ -99,7 +99,7 @@ impl RoomMeasurementState {
             RoomMeasurementEvent::Complete { path, snr_db } => {
                 self.phase = MeasurementPhase::Complete;
                 self.result = Some(MeasurementResult { path, snr_db });
-                self.stage = "Correction derived and enabled".to_string();
+                self.stage = tr!("Correction derived and enabled").to_string();
                 self.error = None;
             }
             RoomMeasurementEvent::Failed(message) => {
@@ -118,7 +118,7 @@ impl RoomMeasurementState {
     /// first progress event arrives.
     pub fn mark_started(&mut self) {
         self.phase = MeasurementPhase::Running;
-        self.stage = "Starting capture…".to_string();
+        self.stage = tr!("Starting capture…").to_string();
         self.error = None;
         self.result = None;
     }
@@ -165,18 +165,16 @@ pub fn show_room_measurement_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "room_measurement_wizard",
-        "Room Correction Measurement",
+        &tr!("Room Correction Measurement"),
         560.0,
         theme,
         |ui| {
             ui.spacing_mut().item_spacing = egui::Vec2::new(0.0, theme.space_lg);
 
             ui.label(
-                egui::RichText::new(
-                    "Plays a short exponential sine sweep through your speakers and records it \
-                     with the selected microphone. ShadowPlayer deconvolves the recording into \
-                     an impulse response, derives the correction and enables it.",
-                )
+                egui::RichText::new(tr!(
+                    "Plays a short exponential sine sweep through your speakers and records it with the selected microphone. ShadowPlayer deconvolves the recording into an impulse response, derives the correction and enables it."
+                ))
                 .font(crate::theme::font(12.0))
                 .color(theme.text_muted),
             );
@@ -187,18 +185,17 @@ pub fn show_room_measurement_modal(
                     static_hint(
                         ui,
                         theme,
-                        "Turn off crossfeed, EQ and other correction while measuring. Keep the \
-                         room quiet and place the microphone at the listening position.",
+                        tr!("Turn off crossfeed, EQ and other correction while measuring. Keep the room quiet and place the microphone at the listening position."),
                     );
 
                     setting_row(
                         ui,
                         theme,
-                        "Input device",
-                        "The microphone or interface input used for the recording.",
+                        tr!("Input device"),
+                        tr!("The microphone or interface input used for the recording."),
                         |ui| {
                             let selected = if state.selected_device.is_empty() {
-                                "System default / loopback".to_string()
+                                tr!("System default / loopback").to_string()
                             } else {
                                 state.selected_device.clone()
                             };
@@ -207,14 +204,14 @@ pub fn show_room_measurement_modal(
                             .width(250.0)
                             .show_ui(ui, |ui| {
                                 if ui
-                                    .selectable_label(state.selected_device.is_empty(), "System default / loopback")
+                                    .selectable_label(state.selected_device.is_empty(), tr!("System default / loopback"))
                                     .clicked()
                                 {
                                     state.selected_device.clear();
                                 }
                                 for device in &state.devices {
                                     let label = if device.is_default {
-                                        format!("{} (default)", device.name)
+                                        tr_args!("{name} (default)", "name" => device.name)
                                     } else {
                                         device.name.clone()
                                     };
@@ -226,7 +223,7 @@ pub fn show_room_measurement_modal(
                                         response
                                     } else {
                                         response.on_disabled_hover_text(
-                                            "This device does not advertise a standard capture rate",
+                                            tr!("This device does not advertise a standard capture rate"),
                                         )
                                     };
                                     if device.measurement_capable && response.clicked() {
@@ -236,7 +233,7 @@ pub fn show_room_measurement_modal(
                             });
                             if state.devices.is_empty() {
                                 ui.label(
-                                    egui::RichText::new("No input devices reported yet")
+                                    egui::RichText::new(tr!("No input devices reported yet"))
                                         .font(crate::theme::font(10.5))
                                         .color(theme.text_dim),
                                 );
@@ -247,8 +244,8 @@ pub fn show_room_measurement_modal(
                     setting_row(
                         ui,
                         theme,
-                        "Sweep length",
-                        "Longer sweeps average more of the room; five seconds is a good default.",
+                        tr!("Sweep length"),
+                        tr!("Longer sweeps average more of the room; five seconds is a good default."),
                         |ui| {
                             ui.add(
                                 egui::Slider::new(&mut state.seconds, 1.0..=30.0)
@@ -258,7 +255,7 @@ pub fn show_room_measurement_modal(
                         },
                     );
 
-                    setting_row(ui, theme, "Pre-emphasis", "Boosts high frequencies in the sweep to improve their signal-to-noise ratio.", |ui| {
+                    setting_row(ui, theme, tr!("Pre-emphasis"), tr!("Boosts high frequencies in the sweep to improve their signal-to-noise ratio."), |ui| {
                         ui.add(
                             egui::Slider::new(&mut state.pre_emphasis, 0.0..=12.0)
                                 .suffix(" dB")
@@ -271,7 +268,7 @@ pub fn show_room_measurement_modal(
                         if ui
                             .add(
                                 egui::Button::new(
-                                    egui::RichText::new("Start Measurement")
+                                    egui::RichText::new(tr!("Start Measurement"))
                                         .font(crate::theme::font(12.5))
                                         .strong()
                                         .color(egui::Color32::WHITE),
@@ -283,23 +280,23 @@ pub fn show_room_measurement_modal(
                         {
                             actions.start = true;
                         }
-                        if ui.button("Load Impulse Response…").clicked() {
+                        if ui.button(tr!("Load Impulse Response…")).clicked() {
                             actions.load_ir = true;
                         }
                     });
                 }
                 MeasurementPhase::Running => {
                     ui.label(
-                        egui::RichText::new("Measuring")
+                        egui::RichText::new(tr!("Measuring"))
                             .font(crate::theme::font(15.0))
                             .strong()
                             .color(theme.text_primary),
                     );
                     ui.label(
                         egui::RichText::new(if state.stage.is_empty() {
-                            "Waiting for the engine…"
+                            tr!("Waiting for the engine…")
                         } else {
-                            state.stage.as_str()
+                            state.stage.clone()
                         })
                         .font(crate::theme::font(12.0))
                         .color(theme.accent_highlight),
@@ -311,9 +308,9 @@ pub fn show_room_measurement_modal(
                             .fill(theme.accent),
                     );
                     ui.label(
-                        egui::RichText::new(
-                            "The sweep is playing now. Stay quiet until the measurement finishes.",
-                        )
+                        egui::RichText::new(tr!(
+                            "The sweep is playing now. Stay quiet until the measurement finishes."
+                        ))
                         .font(crate::theme::font(11.0))
                         .color(theme.text_muted),
                     );
@@ -321,7 +318,7 @@ pub fn show_room_measurement_modal(
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Cancel Measurement")
+                                egui::RichText::new(tr!("Cancel Measurement"))
                                     .font(crate::theme::font(12.0))
                                     .color(theme.destructive),
                             )
@@ -339,13 +336,13 @@ pub fn show_room_measurement_modal(
                         static_hint_ok(
                             ui,
                             theme,
-                            "The correction is now live. Audition familiar music before deciding on the depth.",
+                            tr!("The correction is now live. Audition familiar music before deciding on the depth."),
                         );
                         setting_row(
                             ui,
                             theme,
-                            "Measurement SNR",
-                            "Higher is better; low values mean the room was too noisy.",
+                            tr!("Measurement SNR"),
+                            tr!("Higher is better; low values mean the room was too noisy."),
                             |ui| {
                                 ui.label(
                                     egui::RichText::new(format!("{:.1} dB", result.snr_db))
@@ -362,8 +359,8 @@ pub fn show_room_measurement_modal(
                         setting_row(
                             ui,
                             theme,
-                            "Recording",
-                            "The captured sweep backing the correction.",
+                            tr!("Recording"),
+                            tr!("The captured sweep backing the correction."),
                             |ui| {
                                 ui.label(
                                     egui::RichText::new(result.path.display().to_string())
@@ -374,10 +371,10 @@ pub fn show_room_measurement_modal(
                             },
                         );
                         ui.horizontal(|ui| {
-                            if ui.button("Save Measurement WAV…").clicked() {
+                            if ui.button(tr!("Save Measurement WAV…")).clicked() {
                                 actions.save_ir = true;
                             }
-                            if ui.button("Measure Again").clicked() {
+                            if ui.button(tr!("Measure Again")).clicked() {
                                 actions.restart = true;
                             }
                         });
@@ -387,13 +384,16 @@ pub fn show_room_measurement_modal(
                     static_hint_error(
                         ui,
                         theme,
-                        state.error.as_deref().unwrap_or("The measurement failed."),
+                        state
+                            .error
+                            .clone()
+                            .unwrap_or_else(|| tr!("The measurement failed.")),
                     );
                     ui.horizontal(|ui| {
-                        if ui.button("Try Again").clicked() {
+                        if ui.button(tr!("Try Again")).clicked() {
                             actions.restart = true;
                         }
-                        if ui.button("Load Impulse Response…").clicked() {
+                        if ui.button(tr!("Load Impulse Response…")).clicked() {
                             actions.load_ir = true;
                         }
                     });
@@ -402,14 +402,13 @@ pub fn show_room_measurement_modal(
                     static_hint(
                         ui,
                         theme,
-                        "Measurement cancelled. No partial recording was kept and your previous \
-                         correction is unchanged.",
+                        tr!("Measurement cancelled. No partial recording was kept and your previous correction is unchanged."),
                     );
                     ui.horizontal(|ui| {
-                        if ui.button("Start Again").clicked() {
+                        if ui.button(tr!("Start Again")).clicked() {
                             actions.restart = true;
                         }
-                        if ui.button("Load Impulse Response…").clicked() {
+                        if ui.button(tr!("Load Impulse Response…")).clicked() {
                             actions.load_ir = true;
                         }
                     });
@@ -418,9 +417,9 @@ pub fn show_room_measurement_modal(
 
             ui.add_space(theme.space_md);
             ui.label(
-                egui::RichText::new(
-                    "Microphone access is used only while this wizard is measuring.",
-                )
+                egui::RichText::new(tr!(
+                    "Microphone access is used only while this wizard is measuring."
+                ))
                 .font(crate::theme::font(10.5))
                 .color(theme.text_dim),
             );
@@ -439,21 +438,21 @@ pub fn show_room_measurement_modal(
 fn setting_row(
     ui: &mut egui::Ui,
     theme: &Theme,
-    label: &str,
-    detail: &str,
+    label: impl AsRef<str>,
+    detail: impl AsRef<str>,
     mut content: impl FnMut(&mut egui::Ui),
 ) {
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.set_width(210.0);
             ui.label(
-                egui::RichText::new(label)
+                egui::RichText::new(label.as_ref())
                     .font(crate::theme::font(12.0))
                     .strong()
                     .color(theme.text_primary),
             );
             ui.label(
-                egui::RichText::new(detail)
+                egui::RichText::new(detail.as_ref())
                     .font(crate::theme::font(10.5))
                     .color(theme.text_muted),
             );
@@ -464,42 +463,42 @@ fn setting_row(
     ui.add_space(theme.space_sm);
 }
 
-fn static_hint(ui: &mut egui::Ui, theme: &Theme, text: &str) {
+fn static_hint(ui: &mut egui::Ui, theme: &Theme, text: impl AsRef<str>) {
     egui::Frame::new()
         .fill(theme.bg_pill)
         .corner_radius(egui::CornerRadius::same(theme.radius_md))
         .inner_margin(egui::Margin::same(theme.space_lg as i8))
         .show(ui, |ui| {
             ui.label(
-                egui::RichText::new(text)
+                egui::RichText::new(text.as_ref())
                     .font(crate::theme::font(11.5))
                     .color(theme.text_secondary),
             );
         });
 }
 
-fn static_hint_ok(ui: &mut egui::Ui, theme: &Theme, text: &str) {
+fn static_hint_ok(ui: &mut egui::Ui, theme: &Theme, text: impl AsRef<str>) {
     egui::Frame::new()
         .fill(theme.bit_perfect_green.gamma_multiply(0.14))
         .corner_radius(egui::CornerRadius::same(theme.radius_md))
         .inner_margin(egui::Margin::same(theme.space_lg as i8))
         .show(ui, |ui| {
             ui.label(
-                egui::RichText::new(text)
+                egui::RichText::new(text.as_ref())
                     .font(crate::theme::font(11.5))
                     .color(theme.bit_perfect_green),
             );
         });
 }
 
-fn static_hint_error(ui: &mut egui::Ui, theme: &Theme, text: &str) {
+fn static_hint_error(ui: &mut egui::Ui, theme: &Theme, text: impl AsRef<str>) {
     egui::Frame::new()
         .fill(theme.destructive.gamma_multiply(0.12))
         .corner_radius(egui::CornerRadius::same(theme.radius_md))
         .inner_margin(egui::Margin::same(theme.space_lg as i8))
         .show(ui, |ui| {
             ui.label(
-                egui::RichText::new(text)
+                egui::RichText::new(text.as_ref())
                     .font(crate::theme::font(11.5))
                     .color(theme.destructive),
             );
