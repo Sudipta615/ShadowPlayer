@@ -21,6 +21,7 @@
   "S0824948F3C9B48DA": "Spielt einen kurzen exponentiellen Sinussweep über Ihre Lautsprecher und nimmt ihn mit dem gewählten Mikrofon auf. ShadowPlayer dekonvolviert die Aufnahme zu einer Impulsantwort, leitet die Korrektur ab und aktiviert sie.",
   "S08FB5A07B5965250": "EP",
   "S0BCB97DFC7379C22": "Raumkorrektur-Messung",
+  "S0C0B0E392D5C77FD": "Nur favorisierte Titel anzeigen",
   "S0F2AB8EE212C09B8": "z. B. DSD oder 5.1-Mehrkanal routen",
   "S126A2D717D8E4049": "Meistgespielt",
   "S133C06B49F122880": "Importieren…",
@@ -47,7 +48,9 @@
   "S3981EB8498D1BD2F": "Lautstärke:",
   "S39B0F8B5FC5D6768": "{name} (Standard)",
   "S39B5BEFFE9E5DB12": "Ihre Musik wird eingelesen",
+  "S3ACBFFEEDD53061E": "Nur Titel mit mindestens einem Stern anzeigen",
   "S3C71C668ABD9B053": "Standard (Verzeichnis der Quelldatei)",
+  "S3EAB393A006D444B": "Nur bereits gehörte Titel anzeigen",
   "S3FB16D9D927006CD": "Klicken, um in die Zwischenablage zu kopieren und als Eingabe zu setzen",
   "S40FAE718ED02DA15": "Netzwerkzugriff: api.acoustid.org · musicbrainz.org\nEs werden keine personenbezogenen Daten übertragen.",
   "S42A1EBE17EFDA727": "Feld",
@@ -166,6 +169,7 @@
   "S6D9E20B8CB9B5CF1": "Unabhängige Audiozonen mit isolierten Warteschlangen, DAC-Zuordnungen und Master-Slave-Taktsync.",
   "S6DFEA46124C35150": "Übereinstimmung: {score_pct}%  ·  {kind}  ·  MB: {id}",
   "S6E0F0DD2B9CF7D44": "Stream hinzufügen",
+  "S70F467C94CB8BFB5": "Nur verlustfreie Titel anzeigen (FLAC, ALAC, WAV, DSD…)",
   "S70F6DD9AD40D13A5": "Längere Sweeps mitteln mehr vom Raum; fünf Sekunden sind ein guter Standard.",
   "S712CDA933CDA1AE5": "Basisfarben klonen",
   "S714E3791E304F0E8": "Korrektur abgeleitet und aktiviert",
@@ -204,6 +208,7 @@
   "S8CCD90061B476DCC": "Diese Version veröffentlicht keinen Build für diese Plattform.",
   "S8CDCBE65C5E46F7A": "Erneut versuchen",
   "S8FE689115A8BB988": "Cover-Scan abgeschlossen!",
+  "S90500051A355E217": "Nur Hi-Res-Titel anzeigen (über 48 kHz oder 1000 kbit/s)",
   "S91E3D06858111463": "Farbkreis-Studio",
   "S92157DF67D2B2FEE": "Zugriffsmodus",
   "S928C2ED4B5493F9D": "Ordner importieren",
@@ -1165,5 +1170,6 @@
   "SFFCE72DBF9B56B3F": "Stereo-Klangfeld-Veredler",
   "SFFDF8E71C18FAB23": "Abtastraten-Richtlinien & Resampling-Präzision",
   "SFFE6E788D7AF4B82": "3. Bedienelemente und Aufbau der Oberfläche",
-  "S7E6B100836E9B234": "Skaliert jeden Mix-Bus-Eingang mit 1/√N oder 1/N, solange Lanes aktiv sind, und tauscht Pegel gegen Headroom. Der aktuell angewandte Gain jeder Lane gewichtet ihren Anteil an N; eine abgesenkte Lane gibt dem Rest des Busses Headroom zurück. Off behält die historische Summe mit Einheitsverstärkung."
+  "S7E6B100836E9B234": "Skaliert jeden Mix-Bus-Eingang mit 1/√N oder 1/N, solange Lanes aktiv sind, und tauscht Pegel gegen Headroom. Der aktuell angewandte Gain jeder Lane gewichtet ihren Anteil an N; eine abgesenkte Lane gibt dem Rest des Busses Headroom zurück. Off behält die historische Summe mit Einheitsverstärkung.",
+  "SFFEEC3650BBD32DC": "Alle Titel anzeigen"
 }

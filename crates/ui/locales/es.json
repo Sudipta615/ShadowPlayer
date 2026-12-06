@@ -21,6 +21,7 @@
   "S0824948F3C9B48DA": "Reproduce un barrido sinusoidal exponencial corto por tus altavoces y lo graba con el micrófono seleccionado. ShadowPlayer deconvoluciona la grabación en una respuesta al impulso, deriva la corrección y la activa.",
   "S08FB5A07B5965250": "EP",
   "S0BCB97DFC7379C22": "Medición de corrección de sala",
+  "S0C0B0E392D5C77FD": "Mostrar solo tus pistas favoritas",
   "S0F2AB8EE212C09B8": "ej. enrutar DSD o multicanal 5.1",
   "S126A2D717D8E4049": "Más escuchados",
   "S133C06B49F122880": "Importar…",
@@ -47,7 +48,9 @@
   "S3981EB8498D1BD2F": "Volumen:",
   "S39B0F8B5FC5D6768": "{name} (predeterminado)",
   "S39B5BEFFE9E5DB12": "Escaneando tu música",
+  "S3ACBFFEEDD53061E": "Mostrar solo pistas con al menos una estrella",
   "S3C71C668ABD9B053": "Predeterminado (directorio del archivo fuente)",
+  "S3EAB393A006D444B": "Mostrar solo pistas ya reproducidas",
   "S3FB16D9D927006CD": "Clic para copiar al portapapeles y establecer la entrada",
   "S40FAE718ED02DA15": "Acceso a la red: api.acoustid.org · musicbrainz.org\nNo se transmite ningún dato personal.",
   "S42A1EBE17EFDA727": "Campo",
@@ -166,6 +169,7 @@
   "S6D9E20B8CB9B5CF1": "Zonas de audio independientes con colas aisladas, asignaciones DAC y sincronización de reloj maestro-esclavo.",
   "S6DFEA46124C35150": "Confianza: {score_pct}%  ·  {kind}  ·  MB: {id}",
   "S6E0F0DD2B9CF7D44": "Añadir transmisión",
+  "S70F467C94CB8BFB5": "Mostrar solo pistas sin pérdida (FLAC, ALAC, WAV, DSD…)",
   "S70F6DD9AD40D13A5": "Los barridos más largos promedian más la sala; cinco segundos es un buen valor predeterminado.",
   "S712CDA933CDA1AE5": "Clonar colores base",
   "S714E3791E304F0E8": "Corrección derivada y activada",
@@ -204,6 +208,7 @@
   "S8CCD90061B476DCC": "Esta versión no publica ninguna compilación para esta plataforma.",
   "S8CDCBE65C5E46F7A": "Intentar de nuevo",
   "S8FE689115A8BB988": "¡Escaneo de portadas completado!",
+  "S90500051A355E217": "Mostrar solo pistas de alta resolución (más de 48 kHz o 1000 kbps)",
   "S91E3D06858111463": "Estudio de rueda de color",
   "S92157DF67D2B2FEE": "Modo de acceso",
   "S928C2ED4B5493F9D": "Importar una carpeta",
@@ -1165,5 +1170,6 @@
   "SFFCE72DBF9B56B3F": "Stereo-Klangfeld-Veredler",
   "SFFDF8E71C18FAB23": "Abtastraten-Richtlinien & Resampling-Präzision",
   "SFFE6E788D7AF4B82": "3. Bedienelemente und Aufbau der Oberfläche",
-  "S7E6B100836E9B234": "Escala cada entrada del bus de mezcla por 1/√N o 1/N cuando hay canales activos, cambiando nivel por margen. La ganancia aplicada de cada canal pondera su parte de N, así que atenuar un canal devuelve margen al resto del bus. Off conserva la suma histórica con ganancia unitaria."
+  "S7E6B100836E9B234": "Escala cada entrada del bus de mezcla por 1/√N o 1/N cuando hay canales activos, cambiando nivel por margen. La ganancia aplicada de cada canal pondera su parte de N, así que atenuar un canal devuelve margen al resto del bus. Off conserva la suma histórica con ganancia unitaria.",
+  "SFFEEC3650BBD32DC": "Mostrar todas las pistas"
 }

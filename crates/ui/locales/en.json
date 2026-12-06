@@ -21,6 +21,7 @@
   "S0824948F3C9B48DA": "Plays a short exponential sine sweep through your speakers and records it with the selected microphone. ShadowPlayer deconvolves the recording into an impulse response, derives the correction and enables it.",
   "S08FB5A07B5965250": "EP",
   "S0BCB97DFC7379C22": "Room Correction Measurement",
+  "S0C0B0E392D5C77FD": "Show only tracks you have favorited",
   "S0F2AB8EE212C09B8": "e.g. Route DSD or 5.1 Multichannel",
   "S126A2D717D8E4049": "Most played",
   "S133C06B49F122880": "Import…",
@@ -47,7 +48,9 @@
   "S3981EB8498D1BD2F": "Volume:",
   "S39B0F8B5FC5D6768": "{name} (default)",
   "S39B5BEFFE9E5DB12": "Scanning your music",
+  "S3ACBFFEEDD53061E": "Show only tracks with at least one star",
   "S3C71C668ABD9B053": "Default (source file directory)",
+  "S3EAB393A006D444B": "Show only tracks you have played before",
   "S3FB16D9D927006CD": "Click to copy to clipboard and set input",
   "S40FAE718ED02DA15": "Network access: api.acoustid.org · musicbrainz.org\nNo personal data is transmitted.",
   "S42A1EBE17EFDA727": "Field",
@@ -166,6 +169,7 @@
   "S6D9E20B8CB9B5CF1": "Independent audio zones with isolated queues, DAC bindings, and master-slave clock sync.",
   "S6DFEA46124C35150": "Confidence: {score_pct}%  ·  {kind}  ·  MB: {id}",
   "S6E0F0DD2B9CF7D44": "Add stream",
+  "S70F467C94CB8BFB5": "Show only lossless tracks (FLAC, ALAC, WAV, DSD…)",
   "S70F6DD9AD40D13A5": "Longer sweeps average more of the room; five seconds is a good default.",
   "S712CDA933CDA1AE5": "Clone base colors",
   "S714E3791E304F0E8": "Correction derived and enabled",
@@ -204,6 +208,7 @@
   "S8CCD90061B476DCC": "This release publishes no build for this platform.",
   "S8CDCBE65C5E46F7A": "Try Again",
   "S8FE689115A8BB988": "Artwork scan completed!",
+  "S90500051A355E217": "Show only Hi-Res tracks (above 48 kHz or 1000 kbps)",
   "S91E3D06858111463": "Color Wheel Studio",
   "S92157DF67D2B2FEE": "Access mode",
   "S928C2ED4B5493F9D": "Import a folder",
@@ -1165,5 +1170,6 @@
   "SFFCE72DBF9B56B3F": "Stereo Field Enhancer",
   "SFFDF8E71C18FAB23": "Sample Rate Policies & Resampling Precision",
   "SFFE6E788D7AF4B82": "3. Interface Elements & Layout Walkthrough",
-  "S7E6B100836E9B234": "Scale every mix-bus input by 1/√N or 1/N when lanes are active, trading level for headroom. Each lane's applied gain weights its share of N, so trimming a lane returns headroom to the rest. Off keeps the historical unity-per-input sum."
+  "S7E6B100836E9B234": "Scale every mix-bus input by 1/√N or 1/N when lanes are active, trading level for headroom. Each lane's applied gain weights its share of N, so trimming a lane returns headroom to the rest. Off keeps the historical unity-per-input sum.",
+  "SFFEEC3650BBD32DC": "Show every track"
 }

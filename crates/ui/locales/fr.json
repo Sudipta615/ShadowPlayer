@@ -21,6 +21,7 @@
   "S0824948F3C9B48DA": "Lit un court balayage sinusoïdal exponentiel via vos haut-parleurs et l'enregistre avec le microphone sélectionné. ShadowPlayer déconvolve l'enregistrement en réponse impulsionnelle, dérive la correction et l'active.",
   "S08FB5A07B5965250": "EP",
   "S0BCB97DFC7379C22": "Mesure de correction de salle",
+  "S0C0B0E392D5C77FD": "Afficher uniquement vos titres favoris",
   "S0F2AB8EE212C09B8": "ex. router DSD ou le multicanal 5.1",
   "S126A2D717D8E4049": "Les plus écoutés",
   "S133C06B49F122880": "Importer…",
@@ -47,7 +48,9 @@
   "S3981EB8498D1BD2F": "Volume :",
   "S39B0F8B5FC5D6768": "{name} (par défaut)",
   "S39B5BEFFE9E5DB12": "Analyse de votre musique",
+  "S3ACBFFEEDD53061E": "Afficher uniquement les titres avec au moins une étoile",
   "S3C71C668ABD9B053": "Par défaut (répertoire du fichier source)",
+  "S3EAB393A006D444B": "Afficher uniquement les titres déjà écoutés",
   "S3FB16D9D927006CD": "Cliquer pour copier dans le presse-papiers et définir la saisie",
   "S40FAE718ED02DA15": "Accès réseau : api.acoustid.org · musicbrainz.org\nAucune donnée personnelle n'est transmise.",
   "S42A1EBE17EFDA727": "Champ",
@@ -166,6 +169,7 @@
   "S6D9E20B8CB9B5CF1": "Zones audio indépendantes avec files isolées, liaisons DAC et synchronisation d'horloge maître-esclave.",
   "S6DFEA46124C35150": "Confiance : {score_pct}%  ·  {kind}  ·  MB : {id}",
   "S6E0F0DD2B9CF7D44": "Ajouter le flux",
+  "S70F467C94CB8BFB5": "Afficher uniquement les titres sans perte (FLAC, ALAC, WAV, DSD…)",
   "S70F6DD9AD40D13A5": "Des balayages plus longs moyennent davantage la pièce ; cinq secondes conviennent bien par défaut.",
   "S712CDA933CDA1AE5": "Cloner les couleurs de base",
   "S714E3791E304F0E8": "Correction dérivée et activée",
@@ -204,6 +208,7 @@
   "S8CCD90061B476DCC": "Cette version ne publie aucun build pour cette plateforme.",
   "S8CDCBE65C5E46F7A": "Réessayer",
   "S8FE689115A8BB988": "Analyse des pochettes terminée !",
+  "S90500051A355E217": "Afficher uniquement les titres Hi-Res (au-dessus de 48 kHz ou 1000 kbit/s)",
   "S91E3D06858111463": "Studio roue chromatique",
   "S92157DF67D2B2FEE": "Mode d'accès",
   "S928C2ED4B5493F9D": "Importer un dossier",
@@ -1165,5 +1170,6 @@
   "SFFCE72DBF9B56B3F": "Stereo-Klangfeld-Veredler",
   "SFFDF8E71C18FAB23": "Abtastraten-Richtlinien & Resampling-Präzision",
   "SFFE6E788D7AF4B82": "3. Bedienelemente und Aufbau der Oberfläche",
-  "S7E6B100836E9B234": "Met à l'échelle chaque entrée du bus de mixage par 1/√N ou 1/N lorsque des voies sont actives, échangeant du niveau contre de la marge. Le gain appliqué de chaque voie pondère sa part de N : atténuer une voie rend de la marge au reste du bus. Off conserve la somme historique à gain unitaire."
+  "S7E6B100836E9B234": "Met à l'échelle chaque entrée du bus de mixage par 1/√N ou 1/N lorsque des voies sont actives, échangeant du niveau contre de la marge. Le gain appliqué de chaque voie pondère sa part de N : atténuer une voie rend de la marge au reste du bus. Off conserve la somme historique à gain unitaire.",
+  "SFFEEC3650BBD32DC": "Afficher tous les titres"
 }

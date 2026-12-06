@@ -20,15 +20,15 @@ pub(super) fn sort_field_label(field: SortField) -> &'static str {
 /// A one-line explanation of what a quick-filter chip does.
 pub(super) fn quick_filter_tooltip(filter: QuickFilter) -> String {
     match filter {
-        QuickFilter::All => "Show every track".to_string(),
+        QuickFilter::All => tr!("Show every track"),
         QuickFilter::ForYou => {
             tr!("A local mix that learns from what you play, skip, like and rate")
         }
-        QuickFilter::Lossless => "Show only lossless tracks (FLAC, ALAC, WAV, DSD…)".to_string(),
-        QuickFilter::HiRes => "Show only Hi-Res tracks (above 48 kHz or 1000 kbps)".to_string(),
-        QuickFilter::Favorites => "Show only tracks you have favorited".to_string(),
-        QuickFilter::Played => "Show only tracks you have played before".to_string(),
-        QuickFilter::Rating => "Show only tracks with at least one star".to_string(),
+        QuickFilter::Lossless => tr!("Show only lossless tracks (FLAC, ALAC, WAV, DSD…)"),
+        QuickFilter::HiRes => tr!("Show only Hi-Res tracks (above 48 kHz or 1000 kbps)"),
+        QuickFilter::Favorites => tr!("Show only tracks you have favorited"),
+        QuickFilter::Played => tr!("Show only tracks you have played before"),
+        QuickFilter::Rating => tr!("Show only tracks with at least one star"),
     }
 }
 
