@@ -227,7 +227,9 @@ pub fn show_eq_panel(
                     text_color,
                 );
 
-                let _ = badge_resp.clone().on_hover_text("Enable the Equalizer");
+                let _ = badge_resp
+                    .clone()
+                    .on_hover_text(tr!("Enable the Equalizer"));
                 if badge_resp.clicked() {
                     state.eq_enabled = true;
                     state.graphic_enabled = state.eq_mode == EqMode::Graphic;

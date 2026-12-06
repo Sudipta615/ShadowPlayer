@@ -289,7 +289,7 @@ impl DspState {
         }
         if s.clap_unload {
             session.unload_clap_plugin();
-            self.clap_rack.announce("Plugin unloaded".to_string());
+            self.clap_rack.announce(tr!("Plugin unloaded"));
         }
         if s.clap_choose_library {
             // Only the app owns the native picker, and both settings surfaces

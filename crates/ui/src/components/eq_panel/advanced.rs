@@ -427,7 +427,7 @@ pub(super) fn render_slider_card(
                             .sense(Sense::click()),
                         );
                         if resp
-                            .on_hover_text("Click to type exact numeric value")
+                            .on_hover_text(tr!("Click to type exact numeric value"))
                             .clicked()
                         {
                             ui.data_mut(|d| {

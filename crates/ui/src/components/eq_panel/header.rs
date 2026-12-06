@@ -248,7 +248,7 @@ pub(super) fn render_header(
                 .corner_radius(CornerRadius::same(theme.radius_sm))
                 .min_size(Vec2::new(22.0, 24.0)),
             );
-            if redo_btn.on_hover_text("Redo curve tweak").clicked() && state.redo() {
+            if redo_btn.on_hover_text(tr!("Redo curve tweak")).clicked() && state.redo() {
                 actions.graphic_eq_changed = true;
             }
 
@@ -270,7 +270,7 @@ pub(super) fn render_header(
                 .corner_radius(CornerRadius::same(theme.radius_sm))
                 .min_size(Vec2::new(22.0, 24.0)),
             );
-            if undo_btn.on_hover_text("Undo curve tweak").clicked() && state.undo() {
+            if undo_btn.on_hover_text(tr!("Undo curve tweak")).clicked() && state.undo() {
                 actions.graphic_eq_changed = true;
             }
         });

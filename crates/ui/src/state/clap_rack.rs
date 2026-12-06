@@ -346,7 +346,7 @@ impl ClapRackState {
     pub fn begin_save(&mut self, view: &ClapRackView) -> bool {
         let name = self.preset_name.trim().to_string();
         if name.is_empty() || !view.rack.is_loaded() {
-            self.announce("Load a plugin and name the preset first".to_string());
+            self.announce(tr!("Load a plugin and name the preset first"));
             return false;
         }
         self.pending_save = Some(PendingSave {

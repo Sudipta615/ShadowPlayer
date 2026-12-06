@@ -30,7 +30,7 @@ impl DspState {
         }
         if a.unload {
             session.unload_clap_plugin();
-            self.clap_rack.announce("Plugin unloaded".to_string());
+            self.clap_rack.announce(tr!("Plugin unloaded"));
         }
         if let Some(enabled) = a.set_enabled {
             session.set_clap_plugin_enabled(enabled);

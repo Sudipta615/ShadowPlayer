@@ -85,7 +85,7 @@ pub(in crate::components::eq_panel) fn render_preamp_card(
                                 )
                                 .sense(Sense::click()),
                             );
-                            if resp.on_hover_text("Click to type exact dB value").clicked() {
+                            if resp.on_hover_text(tr!("Click to type exact dB value")).clicked() {
                                 ui.data_mut(|d| {
                                     d.insert_temp(id.with("editing"), true);
                                     d.insert_temp(
