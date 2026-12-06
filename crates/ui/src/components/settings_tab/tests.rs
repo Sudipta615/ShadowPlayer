@@ -39,7 +39,14 @@ mod search_tests {
             ),
             (
                 SettingsCategory::MixBus,
-                include_str!("categories/mixbus.rs").to_string(),
+                [
+                    include_str!("categories/mixbus/mod.rs"),
+                    include_str!("categories/mixbus/lanes.rs"),
+                    include_str!("categories/mixbus/bass.rs"),
+                    include_str!("categories/mixbus/mixing.rs"),
+                    include_str!("categories/mixbus/clap.rs"),
+                ]
+                .concat(),
             ),
             (
                 SettingsCategory::Tools,
