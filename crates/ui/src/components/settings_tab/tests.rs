@@ -58,7 +58,16 @@ mod search_tests {
             ),
             (
                 SettingsCategory::Library,
-                include_str!("categories/library.rs").to_string(),
+                [
+                    include_str!("categories/library/mod.rs"),
+                    include_str!("categories/library/language.rs"),
+                    include_str!("categories/library/smart.rs"),
+                    include_str!("categories/library/recommendation.rs"),
+                    include_str!("categories/library/theme.rs"),
+                    include_str!("categories/library/storage.rs"),
+                    include_str!("categories/library/maintenance.rs"),
+                ]
+                .concat(),
             ),
             (
                 SettingsCategory::Appearance,
