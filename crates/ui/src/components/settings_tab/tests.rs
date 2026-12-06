@@ -20,7 +20,14 @@ mod search_tests {
             ),
             (
                 SettingsCategory::Output,
-                include_str!("categories/output.rs").to_string(),
+                [
+                    include_str!("categories/output/mod.rs"),
+                    include_str!("categories/output/device.rs"),
+                    include_str!("categories/output/rate_policy.rs"),
+                    include_str!("categories/output/resampling.rs"),
+                    include_str!("categories/output/dac.rs"),
+                ]
+                .concat(),
             ),
             (
                 SettingsCategory::Spatial,
