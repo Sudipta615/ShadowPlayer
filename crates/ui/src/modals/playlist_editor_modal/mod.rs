@@ -98,7 +98,7 @@ pub fn show_playlist_editor(
     let closed = crate::dialog::show_modal(
         ctx,
         "playlist_editor",
-        "Playlist Studio",
+        &tr!("Playlist Studio"),
         760.0,
         theme,
         |ui| {

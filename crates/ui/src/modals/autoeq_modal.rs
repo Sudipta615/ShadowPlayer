@@ -79,7 +79,7 @@ pub fn show_autoeq_modal(
     let closed = crate::dialog::show_modal(
         ctx,
         "autoeq",
-        "AutoEQ Headphone & IEM Calibration",
+        &tr!("AutoEQ Headphone & IEM Calibration"),
         680.0,
         theme,
         |ui| {

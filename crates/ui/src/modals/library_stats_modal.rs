@@ -165,7 +165,7 @@ pub fn show_library_stats_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "library_stats",
-        "Library Statistics",
+        &tr!("Library Statistics"),
         560.0,
         theme,
         |ui| {

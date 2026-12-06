@@ -53,7 +53,7 @@ pub fn show_bit_perfect_modal(
     let closed = crate::dialog::show_modal(
         ctx,
         "bit_perfect",
-        "Bit-Perfect Signal Path Inspector",
+        &tr!("Bit-Perfect Signal Path Inspector"),
         620.0,
         theme,
         |ui| {

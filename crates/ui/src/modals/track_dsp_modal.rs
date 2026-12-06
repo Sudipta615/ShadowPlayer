@@ -86,217 +86,223 @@ pub fn show_track_dsp_modal(
     let mut replaygain_enabled = stored_replaygain.is_some();
     let mut replaygain_db = stored_replaygain.unwrap_or(0.0);
 
-    let closed = crate::dialog::show_modal(ctx, "track_dsp", "Per-track DSP", 520.0, theme, |ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
+    let closed = crate::dialog::show_modal(
+        ctx,
+        "track_dsp",
+        &tr!("Per-track DSP"),
+        520.0,
+        theme,
+        |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
 
-        ui.label(
-            egui::RichText::new(track.title.clone())
-                .font(crate::theme::font(15.0))
-                .strong()
-                .color(theme.text_primary),
-        );
-        ui.label(
-            egui::RichText::new(if track.artist.is_empty() {
-                "Unknown artist".to_string()
-            } else {
-                track.artist.clone()
-            })
-            .font(crate::theme::font(12.0))
-            .color(theme.text_muted),
-        );
-
-        // The state.
-        let state_card = egui::Frame::NONE
-            .fill(theme.bg_card_hover)
-            .corner_radius(CornerRadius::same(theme.radius_md))
-            .inner_margin(egui::Margin::symmetric(
-                theme.space_xl as i8,
-                theme.space_lg as i8,
-            ));
-        state_card.show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-                ui.label(
-                    egui::RichText::new(if has_profile {
-                        format!(
-                            "This track overrides {} chain parameter{}.",
-                            stored_lines.len(),
-                            if stored_lines.len() == 1 { "" } else { "s" }
-                        )
-                    } else {
-                        "This track plays with your global chain.".to_string()
-                    })
-                    .font(crate::theme::font(12.0))
-                    .color(if has_profile {
-                        theme.accent_highlight
-                    } else {
-                        theme.text_secondary
-                    }),
-                );
-            });
-        });
-
-        // Per-track gain. This is separate from the chain diff: ReplayGain is
-        // a level correction, not a filter, and the user may want it without
-        // touching the EQ. It is written immediately when toggled, so it
-        // applies to the playing track without a second "save".
-        let gain_card = egui::Frame::NONE
-            .fill(theme.bg_card_hover)
-            .corner_radius(CornerRadius::same(theme.radius_md))
-            .inner_margin(egui::Margin::symmetric(
-                theme.space_xl as i8,
-                theme.space_md as i8,
-            ));
-        gain_card.show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-                ui.checkbox(&mut replaygain_enabled, tr!("ReplayGain override"));
-                if replaygain_enabled {
-                    ui.add(
-                        egui::DragValue::new(&mut replaygain_db)
-                            .range(-24.0..=24.0)
-                            .speed(0.1)
-                            .suffix(" dB"),
-                    );
+            ui.label(
+                egui::RichText::new(track.title.clone())
+                    .font(crate::theme::font(15.0))
+                    .strong()
+                    .color(theme.text_primary),
+            );
+            ui.label(
+                egui::RichText::new(if track.artist.is_empty() {
+                    "Unknown artist".to_string()
                 } else {
-                    ui.label(
-                        egui::RichText::new(tr!("inherits the library gain"))
-                            .font(crate::theme::font(11.0))
-                            .color(theme.text_muted),
-                    );
-                }
-            });
-        });
+                    track.artist.clone()
+                })
+                .font(crate::theme::font(12.0))
+                .color(theme.text_muted),
+            );
 
-        // The parameters the profile changes, with the value it sets. This is
-        // the whole point of the diff: it is a short list, not a copy of the
-        // chain.
-        if has_profile {
-            let card = egui::Frame::NONE
+            // The state.
+            let state_card = egui::Frame::NONE
+                .fill(theme.bg_card_hover)
+                .corner_radius(CornerRadius::same(theme.radius_md))
+                .inner_margin(egui::Margin::symmetric(
+                    theme.space_xl as i8,
+                    theme.space_lg as i8,
+                ));
+            state_card.show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                    ui.label(
+                        egui::RichText::new(if has_profile {
+                            format!(
+                                "This track overrides {} chain parameter{}.",
+                                stored_lines.len(),
+                                if stored_lines.len() == 1 { "" } else { "s" }
+                            )
+                        } else {
+                            "This track plays with your global chain.".to_string()
+                        })
+                        .font(crate::theme::font(12.0))
+                        .color(if has_profile {
+                            theme.accent_highlight
+                        } else {
+                            theme.text_secondary
+                        }),
+                    );
+                });
+            });
+
+            // Per-track gain. This is separate from the chain diff: ReplayGain is
+            // a level correction, not a filter, and the user may want it without
+            // touching the EQ. It is written immediately when toggled, so it
+            // applies to the playing track without a second "save".
+            let gain_card = egui::Frame::NONE
                 .fill(theme.bg_card_hover)
                 .corner_radius(CornerRadius::same(theme.radius_md))
                 .inner_margin(egui::Margin::symmetric(
                     theme.space_xl as i8,
                     theme.space_md as i8,
                 ));
-            card.show(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("track_dsp_overrides")
-                    .max_height(300.0)
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xs);
-                        for line in &stored_lines {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-                                ui.allocate_ui_with_layout(
-                                    Vec2::new(92.0, 16.0),
-                                    egui::Layout::left_to_right(egui::Align::Center),
-                                    |ui| {
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(line.section)
-                                                    .font(crate::theme::font(10.5))
-                                                    .color(theme.text_muted),
-                                            )
-                                            .truncate(),
-                                        );
-                                    },
-                                );
-                                // Reserve the value column so a long label
-                                // truncates instead of running under it.
-                                let label_w = (ui.available_width() - 100.0).max(80.0);
-                                ui.allocate_ui_with_layout(
-                                    Vec2::new(label_w, 16.0),
-                                    egui::Layout::left_to_right(egui::Align::Center),
-                                    |ui| {
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(line.label.clone())
-                                                    .font(crate::theme::font(12.0))
-                                                    .color(theme.text_primary),
-                                            )
-                                            .truncate(),
-                                        );
-                                    },
-                                );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        ui.label(
-                                            egui::RichText::new(line.value.clone())
-                                                .font(crate::theme::mono_font(10.5))
-                                                .color(theme.accent_highlight),
-                                        );
-                                    },
-                                );
-                            });
-                        }
-                    });
+            gain_card.show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                    ui.checkbox(&mut replaygain_enabled, tr!("ReplayGain override"));
+                    if replaygain_enabled {
+                        ui.add(
+                            egui::DragValue::new(&mut replaygain_db)
+                                .range(-24.0..=24.0)
+                                .speed(0.1)
+                                .suffix(" dB"),
+                        );
+                    } else {
+                        ui.label(
+                            egui::RichText::new(tr!("inherits the library gain"))
+                                .font(crate::theme::font(11.0))
+                                .color(theme.text_muted),
+                        );
+                    }
+                });
             });
-        }
 
-        let explanation = if has_profile {
-            "Only the parameters named above are stored. Everything else — \
+            // The parameters the profile changes, with the value it sets. This is
+            // the whole point of the diff: it is a short list, not a copy of the
+            // chain.
+            if has_profile {
+                let card = egui::Frame::NONE
+                    .fill(theme.bg_card_hover)
+                    .corner_radius(CornerRadius::same(theme.radius_md))
+                    .inner_margin(egui::Margin::symmetric(
+                        theme.space_xl as i8,
+                        theme.space_md as i8,
+                    ));
+                card.show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("track_dsp_overrides")
+                        .max_height(300.0)
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xs);
+                            for line in &stored_lines {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                                    ui.allocate_ui_with_layout(
+                                        Vec2::new(92.0, 16.0),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(line.section)
+                                                        .font(crate::theme::font(10.5))
+                                                        .color(theme.text_muted),
+                                                )
+                                                .truncate(),
+                                            );
+                                        },
+                                    );
+                                    // Reserve the value column so a long label
+                                    // truncates instead of running under it.
+                                    let label_w = (ui.available_width() - 100.0).max(80.0);
+                                    ui.allocate_ui_with_layout(
+                                        Vec2::new(label_w, 16.0),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(line.label.clone())
+                                                        .font(crate::theme::font(12.0))
+                                                        .color(theme.text_primary),
+                                                )
+                                                .truncate(),
+                                            );
+                                        },
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            ui.label(
+                                                egui::RichText::new(line.value.clone())
+                                                    .font(crate::theme::mono_font(10.5))
+                                                    .color(theme.accent_highlight),
+                                            );
+                                        },
+                                    );
+                                });
+                            }
+                        });
+                });
+            }
+
+            let explanation = if has_profile {
+                "Only the parameters named above are stored. Everything else — \
              crossfeed, the mix bus, anything you have not touched — is \
              inherited from your global chain, including changes you make to \
              it later."
-        } else {
-            "Only the parameters you override are stored. Everything else — \
+            } else {
+                "Only the parameters you override are stored. Everything else — \
              crossfeed, the mix bus, anything you have not touched — stays \
              inherited from your global chain, including changes you make to \
              it later."
-        };
-        ui.label(
-            egui::RichText::new(explanation)
-                .font(crate::theme::font(11.5))
-                .color(theme.text_dim),
-        );
+            };
+            ui.label(
+                egui::RichText::new(explanation)
+                    .font(crate::theme::font(11.5))
+                    .color(theme.text_dim),
+            );
 
-        ui.add_space(theme.space_sm);
-        // A per-track chain is authored against what the track sounds like
-        // while it plays. For any other track, the panels show the current
-        // track's chain, so a diff there would attribute the wrong changes to
-        // this track.
-        let can_save = pending.is_some() && is_current_track;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
+            ui.add_space(theme.space_sm);
+            // A per-track chain is authored against what the track sounds like
+            // while it plays. For any other track, the panels show the current
+            // track's chain, so a diff there would attribute the wrong changes to
+            // this track.
+            let can_save = pending.is_some() && is_current_track;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
 
-            let save = ui
-                .add_enabled(
-                    can_save,
-                    egui::Button::new(
-                        egui::RichText::new(tr!("Save the current chain for this track"))
-                            .font(crate::theme::font(12.5))
-                            .color(theme.text_primary),
-                    )
-                    .fill(theme.bg_pill)
-                    .corner_radius(CornerRadius::same(theme.radius_md)),
-                )
-                .on_hover_text(tr!(Msg::S68096000BDD795F8));
-            if save.clicked() {
-                actions.save_profile = true;
-            }
-
-            if has_profile {
-                let clear = ui
-                    .add(
+                let save = ui
+                    .add_enabled(
+                        can_save,
                         egui::Button::new(
-                            egui::RichText::new(tr!("Remove the override"))
+                            egui::RichText::new(tr!("Save the current chain for this track"))
                                 .font(crate::theme::font(12.5))
-                                .color(theme.destructive),
+                                .color(theme.text_primary),
                         )
-                        .fill(Color32::TRANSPARENT)
+                        .fill(theme.bg_pill)
                         .corner_radius(CornerRadius::same(theme.radius_md)),
                     )
-                    .on_hover_text(tr!(Msg::S96484CE189BEF311));
-                if clear.clicked() {
-                    actions.clear_profile = true;
+                    .on_hover_text(tr!(Msg::S68096000BDD795F8));
+                if save.clicked() {
+                    actions.save_profile = true;
                 }
-            }
-        });
 
-        if can_save {
-            ui.label(
+                if has_profile {
+                    let clear = ui
+                        .add(
+                            egui::Button::new(
+                                egui::RichText::new(tr!("Remove the override"))
+                                    .font(crate::theme::font(12.5))
+                                    .color(theme.destructive),
+                            )
+                            .fill(Color32::TRANSPARENT)
+                            .corner_radius(CornerRadius::same(theme.radius_md)),
+                        )
+                        .on_hover_text(tr!(Msg::S96484CE189BEF311));
+                    if clear.clicked() {
+                        actions.clear_profile = true;
+                    }
+                }
+            });
+
+            if can_save {
+                ui.label(
                 egui::RichText::new(if pending_count == 1 {
                     tr_args!(
                         "The chain as it stands differs from your global chain in {count} parameter.",
@@ -311,36 +317,37 @@ pub fn show_track_dsp_modal(
                 .font(crate::theme::font(11.0))
                 .color(theme.accent_highlight),
             );
-        } else if is_current_track {
-            ui.label(
+            } else if is_current_track {
+                ui.label(
                 egui::RichText::new(
                     tr!("The chain as it stands matches the chain this track started with. \n                     Change the EQ, tone, dynamics, filters or mix bus while it plays, \n                     then save."),
                 )
                 .font(crate::theme::font(11.0))
                 .color(theme.text_dim),
             );
-        } else {
-            ui.label(
+            } else {
+                ui.label(
                 egui::RichText::new(
                     tr!("Play this track to shape its own chain: the editor compares what \n                     you hear with the chain the track started with."),
                 )
                 .font(crate::theme::font(11.0))
                 .color(theme.text_dim),
             );
-        }
+            }
 
-        if let Some(note) = &profile {
-            if note.overrides.is_none() && has_profile {
-                ui.label(
+            if let Some(note) = &profile {
+                if note.overrides.is_none() && has_profile {
+                    ui.label(
                     egui::RichText::new(
                         tr!("This override was saved by an older version as a graphic EQ \n                         curve; saving it again stores it as a full chain diff."),
                     )
                     .font(crate::theme::font(10.5))
                     .color(theme.text_dim),
                 );
+                }
             }
-        }
-    });
+        },
+    );
 
     let new_replaygain = if replaygain_enabled {
         Some(replaygain_db.clamp(-24.0, 24.0))

@@ -83,7 +83,7 @@ pub fn show_duplicates_modal(
     let closed = crate::dialog::show_modal(
         ctx,
         "duplicates",
-        "Duplicate Tracks",
+        &tr!("Duplicate Tracks"),
         620.0,
         theme,
         |ui| {

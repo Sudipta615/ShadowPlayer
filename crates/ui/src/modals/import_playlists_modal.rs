@@ -45,7 +45,7 @@ pub fn show_import_playlists_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "import_playlists",
-        "Import from other players",
+        &tr!("Import from other players"),
         540.0,
         theme,
         |ui| {

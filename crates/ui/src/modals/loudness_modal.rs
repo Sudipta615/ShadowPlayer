@@ -47,7 +47,7 @@ pub fn show_loudness_modal(
     let closed = crate::dialog::show_modal(
         ctx,
         "loudness_inspector",
-        "Loudness Inspector",
+        &tr!("Loudness Inspector"),
         520.0,
         theme,
         |ui| {

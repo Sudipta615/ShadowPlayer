@@ -47,7 +47,7 @@ pub fn show_artwork_fetch_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "artwork_fetch_modal",
-        "Fetch Missing Cover Artwork",
+        &tr!("Fetch Missing Cover Artwork"),
         560.0,
         theme,
         |ui| {

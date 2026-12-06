@@ -234,7 +234,7 @@ pub fn render_zones_tab(
                                     .collect();
                                 if !other_masters.is_empty() {
                                     egui::ComboBox::from_id_salt(format!("link_cb_{id}"))
-                                        .selected_text("Link as slave to...")
+                                        .selected_text(tr!("Link as slave to..."))
                                         .show_ui(ui, |ui| {
                                             for m in other_masters {
                                                 if ui

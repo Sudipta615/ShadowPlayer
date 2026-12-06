@@ -215,7 +215,7 @@ pub fn show_media_tools_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "media_tools_modal",
-        "Tools",
+        &tr!("Tools"),
         720.0,
         theme,
         |ui| {

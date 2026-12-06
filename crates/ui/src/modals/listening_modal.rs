@@ -222,7 +222,7 @@ pub fn show_listening_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "listening_history",
-        "Listening History",
+        &tr!("Listening History"),
         760.0,
         theme,
         |ui| {

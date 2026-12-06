@@ -35,7 +35,7 @@ pub fn show_scrobble_log_modal(
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
         "scrobble_log",
-        "Scrobble Log",
+        &tr!("Scrobble Log"),
         520.0,
         theme,
         |ui| {
