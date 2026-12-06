@@ -131,7 +131,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                     if ui.add(edit).changed() {
                         state.converter_output_dir = std::path::PathBuf::from(dir_str);
                     }
-                    if ui.add(pill_btn("Browse…", false, theme)).clicked() {
+                    if ui.add(pill_btn(tr!("Browse…"), false, theme)).clicked() {
                         actions.pick_converter_dir = true;
                     }
                 });
@@ -234,10 +234,10 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                                 theme.text_muted
                             }),
                     );
-                    if ui.add(pill_btn("Add Files…", false, theme)).clicked() {
+                    if ui.add(pill_btn(tr!("Add Files…"), false, theme)).clicked() {
                         actions.pick_converter_files = true;
                     }
-                    if count > 0 && ui.add(pill_btn("Clear", false, theme)).clicked() {
+                    if count > 0 && ui.add(pill_btn(tr!("Clear"), false, theme)).clicked() {
                         actions.clear_converter_queue = true;
                     }
                 });
