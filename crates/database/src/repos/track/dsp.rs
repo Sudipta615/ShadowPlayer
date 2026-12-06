@@ -8,12 +8,10 @@ use rusqlite::{params, Result};
 ///
 /// A profile is a track's own graphic EQ and preamp, applied when that track
 /// plays. The global chain is untouched.
-#[allow(dead_code)]
 pub struct TrackDspRepo {
     db: Database,
 }
 
-#[allow(dead_code)]
 impl TrackDspRepo {
     pub fn new(db: Database) -> Self {
         Self { db }
@@ -34,6 +32,8 @@ impl TrackDspRepo {
     }
 
     /// Every track that has a profile.
+    // Test-only today; kept as the repo's enumeration surface.
+    #[allow(dead_code)]
     pub fn list(&self) -> Result<Vec<(TrackId, TrackDspProfile)>> {
         self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(

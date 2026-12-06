@@ -533,35 +533,6 @@ impl LibraryScanner {
             });
         }
     }
-
-    /// The album images that a `.cue` sheet in `root` claims, so the walk can
-    /// index the sheet instead of the image.
-    #[allow(dead_code)]
-    fn collect_cue_covered_audio(&self, root: &Path, cancel_flag: &AtomicBool) -> HashSet<PathBuf> {
-        let mut covered = HashSet::new();
-        let walker = WalkDir::new(root).follow_links(false).into_iter();
-        for entry in walker.filter_map(|e| e.ok()) {
-            if cancel_flag.load(Ordering::Relaxed) {
-                return covered;
-            }
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let path = entry.path();
-            let is_cue = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.eq_ignore_ascii_case("cue"))
-                .unwrap_or(false);
-            if !is_cue {
-                continue;
-            }
-            for audio in metadata::cue_referenced_audios(path) {
-                covered.insert(audio);
-            }
-        }
-        covered
-    }
 }
 
 /// The real file behind a path, undoing the CUE virtual-path suffix when there
