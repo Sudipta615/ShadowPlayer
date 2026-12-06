@@ -10,18 +10,18 @@ use crate::theme::Theme;
 
 /// Strip the `Option<...>` wrapper the engine reports and name the
 /// negotiated backend in plain language. None means no output info.
-fn backend_label(raw: Option<&str>) -> &'static str {
+fn backend_label(raw: Option<&str>) -> String {
     match raw {
-        Some(s) if s.contains("ExclusiveAlsa") => "ALSA exclusive",
-        Some(s) if s.contains("ExclusiveWasapi") => "WASAPI exclusive",
-        Some(s) if s.contains("ExclusiveCoreAudioHog") => "CoreAudio hog",
-        Some(s) if s.contains("ExclusiveAsio") => "ASIO exclusive",
-        Some(s) if s.contains("PipeWire") => "PipeWire",
-        Some(s) if s.contains("Jack") => "JACK",
-        Some(s) if s.contains("Null") => "Null sink",
-        Some(s) if s.contains("Custom") => "Custom",
-        Some(_) => "Platform default",
-        None => "Hardware",
+        Some(s) if s.contains("ExclusiveAlsa") => tr!("ALSA exclusive"),
+        Some(s) if s.contains("ExclusiveWasapi") => tr!("WASAPI exclusive"),
+        Some(s) if s.contains("ExclusiveCoreAudioHog") => tr!("CoreAudio hog"),
+        Some(s) if s.contains("ExclusiveAsio") => tr!("ASIO exclusive"),
+        Some(s) if s.contains("PipeWire") => "PipeWire".to_string(),
+        Some(s) if s.contains("Jack") => "JACK".to_string(),
+        Some(s) if s.contains("Null") => tr!("Null sink"),
+        Some(s) if s.contains("Custom") => tr!("Custom"),
+        Some(_) => tr!("Platform default"),
+        None => tr!("Hardware"),
     }
 }
 

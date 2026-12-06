@@ -16,14 +16,14 @@ use crate::theme::Theme;
 /// diagnostics card.
 pub fn backend_label(backend: AudioBackend) -> String {
     match backend {
-        AudioBackend::Auto => "Auto Detect".to_string(),
-        AudioBackend::ExclusiveAlsa => "ALSA Exclusive".to_string(),
-        AudioBackend::ExclusiveWasapi => "WASAPI Exclusive".to_string(),
-        AudioBackend::ExclusiveCoreAudioHog => "CoreAudio Hog".to_string(),
-        AudioBackend::ExclusiveAsio => "ASIO Direct".to_string(),
+        AudioBackend::Auto => tr!("Auto Detect"),
+        AudioBackend::ExclusiveAlsa => tr!("ALSA Exclusive"),
+        AudioBackend::ExclusiveWasapi => tr!("WASAPI Exclusive"),
+        AudioBackend::ExclusiveCoreAudioHog => tr!("CoreAudio Hog"),
+        AudioBackend::ExclusiveAsio => tr!("ASIO Direct"),
         AudioBackend::PipeWire => "PipeWire".to_string(),
         AudioBackend::Jack => "JACK".to_string(),
-        AudioBackend::Null => "Null (no device)".to_string(),
+        AudioBackend::Null => tr!("Null (no device)"),
         other => format!("{other:?}"),
     }
 }
