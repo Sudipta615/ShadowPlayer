@@ -45,9 +45,9 @@ pub fn render_theme_editor(
         let dirty = state.is_open && state.is_dirty();
         let status = if state.is_open {
             if dirty {
-                format!("Editing \"{}\" · unsaved changes", state.name)
+                tr_args!("Editing \"{name}\" · unsaved changes", "name" => &state.name)
             } else {
-                format!("Editing \"{}\"", state.name)
+                tr_args!("Editing \"{name}\"", "name" => &state.name)
             }
         } else {
             "Build a theme from any base palette and save it for the gallery".to_string()

@@ -106,46 +106,47 @@ pub fn render_main_playback_view(
                             // so a truncated group reads as truncated.
                             let chip_cap = 12;
                             for artist in result.artists.iter().take(chip_cap) {
-                                if chip(ui, format!("Artist: {artist}")) {
+                                if chip(ui, tr_args!("Artist: {artist}", "artist" => artist)) {
                                     view_action.search_query = Some(artist.clone());
                                 }
                             }
                             if result.artists.len() > chip_cap {
                                 ui.label(
-                                    egui::RichText::new(format!(
-                                        "+{} more artists",
-                                        result.artists.len() - chip_cap
+                                    egui::RichText::new(tr_args!(
+                                        "+{count} more artists",
+                                        "count" => result.artists.len() - chip_cap
                                     ))
                                     .font(crate::theme::font(11.0))
                                     .color(theme.text_muted),
                                 );
                             }
                             for album in result.albums.iter().take(chip_cap) {
-                                if chip(ui, format!("Album: {album}")) {
+                                if chip(ui, tr_args!("Album: {album}", "album" => album)) {
                                     view_action.search_query = Some(album.clone());
                                 }
                             }
                             if result.albums.len() > chip_cap {
                                 ui.label(
-                                    egui::RichText::new(format!(
-                                        "+{} more albums",
-                                        result.albums.len() - chip_cap
+                                    egui::RichText::new(tr_args!(
+                                        "+{count} more albums",
+                                        "count" => result.albums.len() - chip_cap
                                     ))
                                     .font(crate::theme::font(11.0))
                                     .color(theme.text_muted),
                                 );
                             }
                             for playlist in result.playlists.iter().take(chip_cap) {
-                                if chip(ui, format!("Playlist: {}", playlist.name)) {
+                                if chip(ui, tr_args!("Playlist: {name}", "name" => &playlist.name))
+                                {
                                     view_action.switch_nav = Some(NavItem::Playlist(playlist.id));
                                     view_action.search_query = Some(String::new());
                                 }
                             }
                             if result.playlists.len() > chip_cap {
                                 ui.label(
-                                    egui::RichText::new(format!(
-                                        "+{} more playlists",
-                                        result.playlists.len() - chip_cap
+                                    egui::RichText::new(tr_args!(
+                                        "+{count} more playlists",
+                                        "count" => result.playlists.len() - chip_cap
                                     ))
                                     .font(crate::theme::font(11.0))
                                     .color(theme.text_muted),

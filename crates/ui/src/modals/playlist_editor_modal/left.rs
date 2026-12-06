@@ -153,14 +153,14 @@ pub(super) fn render_playlist_list(
                             egui::WidgetInfo::labeled(
                                 egui::Role::Button,
                                 true,
-                                format!("Rename playlist {}", pl.name),
+                                tr_args!("Rename playlist {name}", "name" => &pl.name),
                             )
                         });
                         del_resp.widget_info(|| {
                             egui::WidgetInfo::labeled(
                                 egui::Role::Button,
                                 true,
-                                format!("Delete playlist {}", pl.name),
+                                tr_args!("Delete playlist {name}", "name" => &pl.name),
                             )
                         });
 

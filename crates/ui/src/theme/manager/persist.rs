@@ -53,7 +53,7 @@ impl ThemeManager {
     /// Import a theme file from any storage path into the `custom-theme/` directory.
     pub fn import_theme_from_path(&mut self, src_path: &Path) -> Result<String, String> {
         if !src_path.is_file() {
-            return Err("Selected path is not a file".to_string());
+            return Err(tr!("Selected path is not a file"));
         }
 
         // Validate theme format first
@@ -72,7 +72,7 @@ impl ThemeManager {
         let dest_path = self.custom_themes_dir.join(file_name);
 
         if let Err(e) = std::fs::copy(src_path, &dest_path) {
-            return Err(format!("Could not copy file: {e}"));
+            return Err(tr_args!("Could not copy file: {error}", "error" => e));
         }
 
         let theme_id = if !loaded.metadata.id.is_empty() {

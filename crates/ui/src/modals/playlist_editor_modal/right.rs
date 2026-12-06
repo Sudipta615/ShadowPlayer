@@ -207,7 +207,7 @@ pub(super) fn render_contents(
                                 egui::WidgetInfo::labeled(
                                     egui::Role::Button,
                                     true,
-                                    format!("Remove {} from the playlist", t.title),
+                                    tr_args!("Remove {title} from the playlist", "title" => &t.title),
                                 )
                             });
                             let del_col = if del_resp.hovered() { theme.accent_warm } else { theme.text_muted };

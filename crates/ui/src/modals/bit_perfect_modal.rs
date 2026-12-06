@@ -153,9 +153,9 @@ pub fn show_bit_perfect_modal(
                 // Stages
                 let src_text = current_track.map(|t| {
                     if t.sample_rate == 0 {
-                        format!("Source\n{} · rate unknown", t.format)
+                        tr_args!("Source\n{format} · rate unknown", "format" => &t.format)
                     } else {
-                        format!("Source\n{} {:.1}kHz", t.format, t.sample_rate as f32 / 1000.0)
+                        tr_args!("Source\n{format} {rate}kHz", "format" => &t.format, "rate" => format!("{:.1}", t.sample_rate as f32 / 1000.0))
                     }
                 }).unwrap_or_else(|| "Source\nPCM Direct".into());
 
@@ -179,7 +179,7 @@ pub fn show_bit_perfect_modal(
                     "Resampler\nDirect"
                 };
 
-                let out_text = format!("DAC Endpoint\n{}", backend_label(engine_stats.map(|s| s.output_backend.as_str())));
+                let out_text = tr_args!("DAC Endpoint\n{backend}", "backend" => backend_label(engine_stats.map(|s| s.output_backend.as_str())));
 
                 let stages = [
                     (src_text, true),
@@ -290,7 +290,7 @@ pub fn show_bit_perfect_modal(
                                 let active = dsp_state.eq_panel.bands.iter().filter(|b| b.enabled && b.gain_db.abs() > 0.05).count();
                                 (
                                     tr!("Parametric Equalizer"),
-                                    format!("{active} active filter bands ({:+.1} dB preamp)", dsp_state.eq_panel.preamp_db),
+                                    tr_args!("{count} active filter bands ({preamp} dB preamp)", "count" => active, "preamp" => format!("{:+.1}", dsp_state.eq_panel.preamp_db)),
                                 )
                             };
                             alterations.push((name, details, "EQ filters"));
@@ -350,7 +350,7 @@ pub fn show_bit_perfect_modal(
                         // 6. Spatial Audio & Room Acoustics
                         if dsp_state.settings_tab.spatial_enabled || dsp_state.settings_tab.room_enabled {
                             let details = if dsp_state.settings_tab.room_enabled {
-                                format!("Acoustic room simulation (RT60: {:.0} ms)", dsp_state.settings_tab.room_rt60_ms)
+                                tr_args!("Acoustic room simulation (RT60: {rt60} ms)", "rt60" => format!("{:.0}", dsp_state.settings_tab.room_rt60_ms))
                             } else {
                                 "Binaural listener tracking & HRTF".to_string()
                             };
@@ -502,7 +502,7 @@ pub fn show_bit_perfect_modal(
                         ("Input Format", current_track.map(|t| t.format.as_str()).unwrap_or("Unknown")),
                         ("Source Sample Rate", &format!("{} Hz", playback_info.sample_rate)),
                         ("Source Precision", engine_stats.map(|s| s.dsp_precision.as_str()).unwrap_or("f32")),
-                        ("Volume Gain", &format!("{:.1} dB ({})", 20.0 * (playback_info.volume + 0.00001).log10(), if playback_info.volume == 1.0 { "Unity 0 dB" } else { "Scaled" })),
+                        ("Volume Gain", &format!("{:.1} dB ({})", 20.0 * (playback_info.volume + 0.00001).log10(), if playback_info.volume == 1.0 { tr!("Unity 0 dB") } else { tr!("Scaled") })),
                         ("DSD Transport", if playback_info.native_dsd_active { "Native Direct Bitstream (1-bit DSD)" } else if playback_info.dop_active { "DSD over PCM (DoP 24-bit)" } else { "PCM Direct" }),
                     ];
 

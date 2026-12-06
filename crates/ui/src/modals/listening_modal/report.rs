@@ -73,7 +73,7 @@ pub fn render_report_body(
     // both siblings inside `content_w`.
     let date_text = report
         .first_played_at
-        .map(|first| format!("First scrobble {}", short_date(first)));
+        .map(|first| tr_args!("First scrobble {date}", "date" => short_date(first)));
     let date_w = date_text
         .as_ref()
         .map(|text| {
@@ -184,9 +184,11 @@ pub fn render_report_body(
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new(format!("{}× this week", entry.count))
-                                .font(crate::theme::mono_font(10.5))
-                                .color(theme.accent_warm),
+                            egui::RichText::new(
+                                tr_args!("{count}× this week", "count" => entry.count),
+                            )
+                            .font(crate::theme::mono_font(10.5))
+                            .color(theme.accent_warm),
                         );
                     });
                 });

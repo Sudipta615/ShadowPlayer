@@ -216,7 +216,7 @@ impl ThemeEditorState {
         self.name = format!("{name} Custom");
         self.id = id;
         self.author = "Me".to_string();
-        self.description = format!("A custom variation of {name}.");
+        self.description = tr_args!("A custom variation of {name}.", "name" => name);
         self.fonts = fonts;
         self.status_message = None;
         self.pending_overwrite = false;
@@ -423,10 +423,10 @@ pub(super) fn save_current_theme(
         return SaveOutcome::Error(error);
     }
     if name.is_empty() {
-        return SaveOutcome::Error("Name is required".to_string());
+        return SaveOutcome::Error(tr!("Name is required"));
     }
     if let Err(e) = validate_contrast(&state.colors) {
-        return SaveOutcome::Error(format!("Cannot save: {e}"));
+        return SaveOutcome::Error(tr_args!("Cannot save: {error}", "error" => e));
     }
 
     if save_as_new {
@@ -440,7 +440,7 @@ pub(super) fn save_current_theme(
     let filename = format!("{}.stm", state.id.trim());
     let target_path = manager.custom_themes_dir.join(&filename);
     if !target_path.starts_with(&manager.custom_themes_dir) {
-        return SaveOutcome::Error("Invalid theme file name".to_string());
+        return SaveOutcome::Error(tr!("Invalid theme file name"));
     }
     let _ = std::fs::create_dir_all(&manager.custom_themes_dir);
     if target_path.exists() && !force_overwrite {
@@ -479,15 +479,15 @@ pub(super) fn save_current_theme(
         Ok(json) => match std::fs::write(&target_path, json) {
             Ok(_) => {
                 state.status_message = Some((
-                    format!("Saved successfully to {}", target_path.display()),
+                    tr_args!("Saved successfully to {path}", "path" => target_path.display()),
                     false,
                 ));
                 state.mark_saved();
                 SaveOutcome::Saved(state.id.trim().to_string())
             }
-            Err(e) => SaveOutcome::Error(format!("Write error: {e}")),
+            Err(e) => SaveOutcome::Error(tr_args!("Write error: {error}", "error" => e)),
         },
-        Err(e) => SaveOutcome::Error(format!("JSON error: {e}")),
+        Err(e) => SaveOutcome::Error(tr_args!("JSON error: {error}", "error" => e)),
     }
 }
 

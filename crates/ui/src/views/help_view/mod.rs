@@ -223,7 +223,7 @@ fn render_search_results(ui: &mut egui::Ui, state: &mut HelpState, theme: &Theme
     manual_card(ui, theme, |ui| {
         card_title(
             ui,
-            &format!("Search Results for \"{}\"", state.search_query.trim()),
+            &tr_args!("Search Results for \"{query}\"", "query" => state.search_query.trim()),
             "Direct matches found across the ShadowPlayer user manual and technical glossary",
             theme,
         );

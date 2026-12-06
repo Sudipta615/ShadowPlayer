@@ -187,9 +187,9 @@ pub fn show_duplicates_modal(
                 let n = state.selected_count();
                 let can_remove = n > 0;
                 let label = if state.delete_from_disk {
-                    format!("Delete {n} file(s) from disk")
+                    tr_args!("Delete {count} file(s) from disk", "count" => n)
                 } else {
-                    format!("Remove {n} from library")
+                    tr_args!("Remove {count} from library", "count" => n)
                 };
                 let fill = if state.delete_from_disk {
                     theme.accent_highlight
