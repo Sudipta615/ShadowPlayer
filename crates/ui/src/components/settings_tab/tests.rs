@@ -302,6 +302,20 @@ mod search_tests {
     }
 
     #[test]
+    fn search_matches_descriptions_in_the_ui_language() {
+        // The index stores English descriptions, but a German query against
+        // the German description text must still find the row.
+        crate::i18n::set_locale(crate::i18n::Locale::German);
+        let hits = crate::components::settings_tab::index::scored_settings("Korrekturbank");
+        crate::i18n::set_locale(crate::i18n::Locale::English);
+        assert!(
+            hits.iter()
+                .any(|(_, entry)| entry.label == "DAC Correction"),
+            "German description text must match: {hits:?}"
+        );
+    }
+
+    #[test]
     fn search_reaches_labels_cards_and_descriptions() {
         assert_eq!(
             search_settings("subwoofer")
