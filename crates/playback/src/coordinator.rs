@@ -85,6 +85,10 @@ pub struct PlaybackCoordinator {
     /// disconnected DAC was invisible.
     engine_notices: Vec<String>,
 
+    /// Set once the dead-engine notice has been raised, so polling the
+    /// coordinator does not repeat it every frame.
+    engine_dead_reported: bool,
+
     /// Measurement events, kept separate from notices so the wizard can show a
     /// progress stage without also raising a toast for it.
     room_measurement_events: Vec<RoomMeasurementEvent>,

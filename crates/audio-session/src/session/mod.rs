@@ -5,7 +5,7 @@ pub use engine::playback_info::{BitPerfectCause, PlaybackInfo, PlaybackState};
 pub use engine::playlist::RepeatMode;
 pub use engine::{AudioEngine, AudioSource, EngineCommand, EngineConfig, EngineHandle};
 use log::info;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
@@ -30,6 +30,10 @@ pub struct AudioSession {
     /// Set once a command has failed on a closed channel, so a dead
     /// engine logs one clear line instead of one per command forever.
     command_failure_logged: AtomicBool,
+    /// Commands dropped on the closed channel. Zero while the engine is
+    /// reachable; the coordinator turns the first drop into a user-facing
+    /// notice instead of letting transport look merely unresponsive.
+    dropped_commands: AtomicUsize,
     worker_thread: Option<std::thread::JoinHandle<()>>,
     /// The threads that forward engine/output events onto the channels the UI
     /// drains. Kept so `Drop` can join them.
@@ -141,6 +145,7 @@ impl AudioSession {
             handle,
             running,
             command_failure_logged: AtomicBool::new(false),
+            dropped_commands: AtomicUsize::new(0),
             worker_thread: Some(worker_thread),
             forwarder_threads: vec![forwarder],
             event_rx,
@@ -201,6 +206,7 @@ impl AudioSession {
             handle,
             running,
             command_failure_logged: AtomicBool::new(false),
+            dropped_commands: AtomicUsize::new(0),
             worker_thread: Some(worker_thread),
             forwarder_threads: vec![forwarder],
             event_rx,
@@ -218,6 +224,7 @@ impl AudioSession {
         match self.handle.send_command(command) {
             Ok(()) => true,
             Err(_) => {
+                self.dropped_commands.fetch_add(1, Ordering::Relaxed);
                 // Once only: a dead engine would otherwise log this per
                 // command, per frame, forever — burying the one line
                 // that matters under thousands of repeats.
@@ -229,6 +236,17 @@ impl AudioSession {
                 false
             }
         }
+    }
+
+    /// Commands dropped because the engine's command channel is closed
+    /// (the engine thread is gone). Zero while the engine is reachable.
+    pub fn dropped_commands(&self) -> usize {
+        self.dropped_commands.load(Ordering::Relaxed)
+    }
+
+    /// Whether any command has been dropped on a closed engine channel.
+    pub fn engine_unreachable(&self) -> bool {
+        self.dropped_commands() > 0
     }
 
     pub fn try_recv_event(&self) -> Option<EngineEvent> {

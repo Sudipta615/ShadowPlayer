@@ -277,6 +277,18 @@ impl PlaybackCoordinator {
                 OutputEvent::DeviceListChanged { .. } => {}
             }
         }
+
+        // A closed engine command channel means the engine thread is gone:
+        // every further transport/DSP command is being dropped. Say so once,
+        // plainly, instead of letting the transport look merely unresponsive.
+        if !self.engine_dead_reported && self.session.engine_unreachable() {
+            self.engine_dead_reported = true;
+            warn!("Audio engine command channel is closed; commands are being dropped");
+            self.push_notice(
+                "The audio engine stopped responding, so playback commands are being dropped. Restart ShadowPlayer to recover."
+                    .to_string(),
+            );
+        }
     }
 
     /// Take the most recent device arrival/negotiated output, if any.

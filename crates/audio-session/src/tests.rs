@@ -36,6 +36,10 @@ mod unit {
         session.set_bass_shelf(2.5);
         session.set_treble_shelf(-1.0);
 
+        // A healthy session has dropped nothing and is reachable.
+        assert_eq!(session.dropped_commands(), 0);
+        assert!(!session.engine_unreachable());
+
         // Drop initiates graceful shutdown
         drop(session);
     }

@@ -37,6 +37,7 @@ impl PlaybackCoordinator {
             last_position: 0.0,
             play_registered: false,
             engine_notices: Vec::new(),
+            engine_dead_reported: false,
             room_measurement_events: Vec::new(),
             pending_output_device: None,
         };
