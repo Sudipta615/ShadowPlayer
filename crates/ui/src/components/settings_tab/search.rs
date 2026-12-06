@@ -47,6 +47,53 @@ impl SearchHit {
 /// Search-as-jump: the results are a route to the real row, not a filtered
 /// copy of the page. A row's controls only make sense where they live, and a
 /// card heading takes the user to the section itself.
+/// Localized settings-index description. The index stores English source
+/// strings; descriptions already mirrored by a `tr!` at their render site
+/// resolve through the catalogue, the rest through these arms.
+fn localized_description(description: &'static str) -> String {
+    match description {
+        "Leave blank for system default, or enter specific ALSA/WASAPI endpoint string" => tr!("Leave blank for system default, or enter specific ALSA/WASAPI endpoint string"),
+        "Sends a short burst of zero frames upon stream start to allow external DAC clock PLLs to stabilize" => tr!("Sends a short burst of zero frames upon stream start to allow external DAC clock PLLs to stabilize"),
+        "Software volume scaling vs Fixed 100% line-out for external preamp/headphone amp" => tr!("Software volume scaling vs Fixed 100% line-out for external preamp/headphone amp"),
+        "PCM conversion, DSD over PCM (DoP), or native DSD; the negotiated fallback is always reported" => tr!("PCM conversion, DSD over PCM (DoP), or native DSD; the negotiated fallback is always reported"),
+        "Filter used when DSD is converted to PCM; trades audio-band flatness against ultrasonic noise rejection" => tr!("Filter used when DSD is converted to PCM; trades audio-band flatness against ultrasonic noise rejection"),
+        "Output-domain low-pass that removes shaped noise above the audio band" => tr!("Output-domain low-pass that removes shaped noise above the audio band"),
+        "FFT, Kaiser, Blackman-Harris, minimum-phase, apodizing, or reference Sinc-M rate conversion" => tr!("FFT, Kaiser, Blackman-Harris, minimum-phase, apodizing, or reference Sinc-M rate conversion"),
+        "Anti-aliasing low-pass filter cutoff ratio relative to Nyquist (85% to 99.9%)" => tr!("Anti-aliasing low-pass filter cutoff ratio relative to Nyquist (85% to 99.9%)"),
+        "Restricts which DAC rates the engine may negotiate; an empty selection leaves every hardware-supported rate available" => tr!("Restricts which DAC rates the engine may negotiate; an empty selection leaves every hardware-supported rate available"),
+        "TPDF, Shibata, NS5, NS9, or LNS15 error feedback for integer output quantization" => tr!("TPDF, Shibata, NS5, NS9, or LNS15 error feedback for integer output quantization"),
+        "Convert PCM to a one-bit SDM bitstream for native DSD output" => tr!("Convert PCM to a one-bit SDM bitstream for native DSD output"),
+        "When SDM conversion is enabled, native DSD tracks (DSF/DFF) bypass delta-sigma re-modulation and play bit-perfect directly to the DAC" => tr!("When SDM conversion is enabled, native DSD tracks (DSF/DFF) bypass delta-sigma re-modulation and play bit-perfect directly to the DAC"),
+        "Frame the PCM→SDM bitstream as DoP when native DSD is unavailable" => tr!("Frame the PCM→SDM bitstream as DoP when native DSD is unavailable"),
+        "Fifth- or seventh-order one-bit modulator design" => tr!("Fifth- or seventh-order one-bit modulator design"),
+        "Auto or a fixed DSD64/128/256/512 multiple, subject to device negotiation" => tr!("Auto or a fixed DSD64/128/256/512 multiple, subject to device negotiation"),
+        "Read-only near-Nyquist burst measurement and apodizing recommendation for the current stream" => tr!("Read-only near-Nyquist burst measurement and apodizing recommendation for the current stream"),
+        "Enable the device/rate-keyed DAC correction bank, separate from room correction" => tr!("Enable the device/rate-keyed DAC correction bank, separate from room correction"),
+        "Per-device, per-rate FIR profile table with latency and wet/dry depth" => tr!("Per-device, per-rate FIR profile table with latency and wet/dry depth"),
+        "Add another device/rate correction profile" => tr!("Add another device/rate correction profile"),
+        "SOFA dataset profile identifier (e.g. KEMAR_diffuse, IRC_1002)" => tr!("SOFA dataset profile identifier (e.g. KEMAR_diffuse, IRC_1002)"),
+        "Scale every mix-bus input by 1/√N or 1/N, weighted by each lane's applied gain" => tr!("Scale every mix-bus input by 1/√N or 1/N, weighted by each lane's applied gain"),
+        "Enable sparse per-route convolution for multichannel output" => tr!("Enable sparse per-route convolution for multichannel output"),
+        "Source/destination, gain, delay, and impulse response for each convolution route" => tr!("Source/destination, gain, delay, and impulse response for each convolution route"),
+        "Add another sparse convolution route (maximum 16)" => tr!("Add another sparse convolution route (maximum 16)"),
+        "Whether direct hardware access was independently verified by the driver, and why not when it was not." => tr!("Whether direct hardware access was independently verified by the driver, and why not when it was not."),
+        "The operating system device identity the engine opened, including the ALSA hw: or plughw: node." => tr!("The operating system device identity the engine opened, including the ALSA hw: or plughw: node."),
+        "The sample rate and sample container agreed with the driver, including dither when it modifies an integer stream." => tr!("The sample rate and sample container agreed with the driver, including dither when it modifies an integer stream."),
+        "ALSA's settled period and buffer sizes, the callback buffer on other backends, and round-trip latency." => tr!("ALSA's settled period and buffer sizes, the callback buffer on other backends, and round-trip latency."),
+        "Choose the input device and sweep length, watch each stage, and cancel without keeping a partial recording" => tr!("Choose the input device and sweep length, watch each stage, and cancel without keeping a partial recording"),
+        "Probe the drive, fetch CDDB metadata when available, pick tracks, and write new files without overwriting" => tr!("Probe the drive, fetch CDDB metadata when available, pick tracks, and write new files without overwriting"),
+        "Batch export selected files to one output folder; existing files are never replaced unless you allow it" => tr!("Batch export selected files to one output folder; existing files are never replaced unless you allow it"),
+        "Off by default. When enabled, Check contacts GitHub, compares versions, and offers a verified download for this platform" => tr!("Off by default. When enabled, Check contacts GitHub, compares versions, and offers a verified download for this platform"),
+        "Play an internet radio or stream URL directly, without importing a file" => tr!("Play an internet radio or stream URL directly, without importing a file"),
+        "Copy tracks, playlists, ratings, history and settings into one portable file" => tr!("Copy tracks, playlists, ratings, history and settings into one portable file"),
+        "Restart to apply a backup; the current library is kept as a pre-restore copy" => tr!("Restart to apply a backup; the current library is kept as a pre-restore copy"),
+        "Off: a second launch activates this window. On: open concurrent windows (SQLite WAL); takes effect next launch" => tr!("Off: a second launch activates this window. On: open concurrent windows (SQLite WAL); takes effect next launch"),
+        "Show the For You chip and learn from playback. Everything stays on this device" => tr!("Show the For You chip and learn from playback. Everything stays on this device"),
+        "Delete the stored likes, skips and ratings that tune the feed. Audio features stay cached" => tr!("Delete the stored likes, skips and ratings that tune the feed. Audio features stay cached"),
+        other => crate::i18n::tr_literal_quiet(other),
+    }
+}
+
 pub(super) fn render_settings_search_results(
     ui: &mut egui::Ui,
     state: &mut SettingsTabState,
@@ -103,7 +150,7 @@ pub(super) fn render_settings_search_results(
                         entry.label,
                         entry.category,
                         crate::i18n::tr_literal_quiet(entry.card),
-                        Some(entry.description),
+                        Some(localized_description(entry.description)),
                     ),
                     SearchHit::Section { category, title } => (
                         crate::i18n::tr_literal_quiet(title),

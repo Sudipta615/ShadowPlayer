@@ -3,10 +3,9 @@
 ShadowPlayer ships seven complete interface catalogues: English, German, French,
 Spanish, Japanese, Chinese, and Hindi. English is the canonical source of truth,
 and all seven language catalogues achieve complete 100% coverage across every
-user-facing label and DSP parameter. One deliberate exception:
-setting-index descriptions (the secondary line in settings search results)
-remain English search text in every locale; labels and card titles are
-translated and searchable in either language.
+user-facing label and DSP parameter. Settings-index descriptions are
+translated for display in search results; searching still matches the
+English index text as well as translated labels and card titles.
 
 ## Shipped catalogues
 
@@ -14,13 +13,13 @@ Coverage is counted against the English source keys:
 
 | Locale | Code | Strings | Coverage |
 | --- | --- | ---: | ---: |
-| English | `en` | 1577 | 100% |
-| German | `de` | 1577 | 100% |
-| French | `fr` | 1577 | 100% |
-| Spanish | `es` | 1577 | 100% |
-| Japanese | `ja` | 1577 | 100% |
-| Chinese | `zh` | 1577 | 100% |
-| Hindi | `hi` | 1577 | 100% |
+| English | `en` | 1615 | 100% |
+| German | `de` | 1615 | 100% |
+| French | `fr` | 1615 | 100% |
+| Spanish | `es` | 1615 | 100% |
+| Japanese | `ja` | 1615 | 100% |
+| Chinese | `zh` | 1615 | 100% |
+| Hindi | `hi` | 1615 | 100% |
 
 The counts move whenever a `tr!` call site is added or removed. The live
 numbers come from `ui::i18n::coverage`, not from this table; recompute them
