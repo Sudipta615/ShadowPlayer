@@ -18,8 +18,16 @@ pass over the player (engine untouched). Not yet released.*
   library as a track, played through the engine's stream source with
   gapless preload.
 - **Fuller localization**: the auto-tag modal, room-correction wizard,
-  zones modal, and theme editor/gallery/preview are now translated in
-  all seven locales (catalogue at 1,119 keys in parity).
+  zones modal, theme editor/gallery/preview, media-tools tabs, output
+  diagnostics rows, and settings-search/palette titles are now
+  translated in all seven locales (catalogue at 1,167 keys in parity).
+  Settings search and the command palette match in either language.
+- **Parallel library scanning**: metadata extraction runs on a bounded
+  worker pool behind a streaming walk; identity resolution and batched
+  writes stay serialized, so relink semantics are unchanged.
+- **Dead-engine notice**: if the audio engine's command channel ever
+  closes, the player says so once instead of silently dropping every
+  further playback command.
 - **Keyboard navigation** in the track list: a plain click now selects
   (double-click plays), and while a row holds focus the arrow keys,
   Home/End/PgUp/PgDn move the selection (Shift extends), Enter plays,
