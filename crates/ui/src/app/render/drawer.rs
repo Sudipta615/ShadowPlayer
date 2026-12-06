@@ -142,10 +142,10 @@ impl ShadowPlayerApp {
         self.app_state.queue_save_requested = false;
         let ids: Vec<_> = self.coordinator.queue().iter().map(|t| t.id).collect();
         if ids.is_empty() {
-            self.toasts.info("The queue is empty");
+            self.toasts.info(tr!("The queue is empty"));
             return;
         }
-        let name = format!("Queue ({} tracks)", ids.len());
+        let name = tr_args!("Queue ({count} tracks)", "count" => ids.len());
         match self.playlist_repo.create(&name, None) {
             Ok(pl) => {
                 let mut added = 0usize;
@@ -158,20 +158,23 @@ impl ShadowPlayerApp {
                 }
                 if added == ids.len() {
                     self.toasts
-                        .success(format!("Saved {added} tracks as “{name}”"));
+                        .success(tr_args!("Saved {count} tracks as “{name}”", "count" => added, "name" => &name));
                 } else {
-                    self.toasts.warning(format!(
-                        "Saved {added} of {} tracks as “{name}” ({} failed)",
-                        ids.len(),
-                        ids.len() - added
+                    self.toasts.warning(tr_args!(
+                        "Saved {added} of {total} tracks as “{name}” ({failed} failed)",
+                        "added" => added,
+                        "total" => ids.len(),
+                        "name" => &name,
+                        "failed" => ids.len() - added
                     ));
                 }
                 self.reload_library();
             }
             Err(e) => {
                 log::warn!("Could not save the queue as a playlist: {e}");
-                self.toasts
-                    .error(format!("Could not save the queue as a playlist: {e}"));
+                self.toasts.error(
+                    tr_args!("Could not save the queue as a playlist: {error}", "error" => e),
+                );
             }
         }
     }

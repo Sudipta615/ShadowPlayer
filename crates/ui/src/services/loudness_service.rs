@@ -306,9 +306,9 @@ impl LoudnessService {
                         self.progress.tagged = tagged;
                         self.progress.running = false;
                         self.progress.current = if self.progress.write_tags {
-                            format!("Done: {done} analysed, {failed} skipped, {tagged} tagged")
+                            tr_args!("Done: {done} analysed, {failed} skipped, {tagged} tagged", "done" => done, "failed" => failed, "tagged" => tagged)
                         } else {
-                            format!("Done: {done} analysed, {failed} skipped")
+                            tr_args!("Done: {done} analysed, {failed} skipped", "done" => done, "failed" => failed)
                         };
                         self.running = false;
                         self.dirty = true;
@@ -318,7 +318,8 @@ impl LoudnessService {
                         self.progress.done = done;
                         self.progress.tagged = tagged;
                         self.progress.running = false;
-                        self.progress.current = format!("Cancelled after {done} track(s)");
+                        self.progress.current =
+                            tr_args!("Cancelled after {done} track(s)", "done" => done);
                         self.running = false;
                         self.dirty = true;
                         finished = true;

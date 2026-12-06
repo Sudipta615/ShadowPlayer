@@ -79,7 +79,7 @@ fn run_lookup(
         Ok(fp) => fp,
         Err(e) => {
             log::warn!("Autotag: fingerprint failed for {:?}: {e}", path);
-            return AutotagOutcome::Error(format!("Fingerprint failed: {e}"));
+            return AutotagOutcome::Error(tr_args!("Fingerprint failed: {error}", "error" => e));
         }
     };
 
@@ -88,7 +88,9 @@ fn run_lookup(
         Ok(r) => r,
         Err(e) => {
             log::warn!("Autotag: AcoustID lookup failed: {e}");
-            return AutotagOutcome::Error(format!("AcoustID lookup failed: {e}"));
+            return AutotagOutcome::Error(
+                tr_args!("AcoustID lookup failed: {error}", "error" => e),
+            );
         }
     };
 

@@ -46,7 +46,7 @@ impl ScannerService {
         let (tx, rx) = crossbeam::channel::bounded(128);
         self.scan_rx = Some(rx);
         self.is_scanning = true;
-        self.scan_progress_text = format!("Scanning: {}...", path.display());
+        self.scan_progress_text = tr_args!("Scanning: {path}...", "path" => path.display());
         self.scan_cancel.store(false, Ordering::Relaxed);
 
         let scanner = self.scanner.clone();
@@ -70,15 +70,15 @@ impl ScannerService {
             while let Ok(event) = rx.try_recv() {
                 match event {
                     LibraryScanEvent::Started { root } => {
-                        self.scan_progress_text = format!("Scanning: {}...", root.display());
+                        self.scan_progress_text =
+                            tr_args!("Scanning: {path}...", "path" => root.display());
                     }
                     LibraryScanEvent::Progress {
                         scanned,
                         added,
                         updated,
                     } => {
-                        self.scan_progress_text =
-                            format!("Scanning: {} files ({}+ / {}~)", scanned, added, updated);
+                        self.scan_progress_text = tr_args!("Scanning: {scanned} files ({added}+ / {updated}~)", "scanned" => scanned, "added" => added, "updated" => updated);
                     }
                     LibraryScanEvent::Completed {
                         total_tracks,
@@ -87,20 +87,23 @@ impl ScannerService {
                     } => {
                         self.is_scanning = false;
                         self.scan_progress_text = if skipped == 0 {
-                            format!("Scan complete: {} tracks ({}ms)", total_tracks, elapsed_ms)
+                            tr_args!("Scan complete: {count} tracks ({elapsed}ms)", "count" => total_tracks, "elapsed" => elapsed_ms)
                         } else {
                             // A file that cannot be indexed is still a fact the
                             // user should hear about; the log has the details.
-                            format!(
-                                "Scan complete: {} tracks ({}ms), {} file(s) skipped — see the log",
-                                total_tracks, elapsed_ms, skipped
+                            tr_args!(
+                                "Scan complete: {count} tracks ({elapsed}ms), {skipped} file(s) skipped — see the log",
+                                "count" => total_tracks,
+                                "elapsed" => elapsed_ms,
+                                "skipped" => skipped
                             )
                         };
                         scan_completed = true;
                     }
                     LibraryScanEvent::Failed { error } => {
                         self.is_scanning = false;
-                        self.scan_progress_text = format!("Scan failed: {}", error);
+                        self.scan_progress_text =
+                            tr_args!("Scan failed: {error}", "error" => error);
                     }
                 }
             }

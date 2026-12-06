@@ -154,20 +154,22 @@ impl ShadowPlayerApp {
                     match result {
                         Ok(reports) => {
                             let count = reports.len();
-                            self.media_tools.export_message = Some(format!(
-                                "Exported {} file(s) to {}",
-                                count,
-                                self.media_tools.export_output_dir.display()
+                            self.media_tools.export_message = Some(tr_args!(
+                                "Exported {count} file(s) to {path}",
+                                "count" => count,
+                                "path" => self.media_tools.export_output_dir.display()
                             ));
-                            self.dsp_state.settings_tab.converter_status_message =
-                                Some(format!("Successfully converted {count} file(s)"));
+                            self.dsp_state.settings_tab.converter_status_message = Some(
+                                tr_args!("Successfully converted {count} file(s)", "count" => count),
+                            );
                             self.media_tools.export_error = None;
-                            self.toasts
-                                .info(format!("Converted/Exported {} file(s)", count));
+                            self.toasts.info(
+                                tr_args!("Converted/Exported {count} file(s)", "count" => count),
+                            );
                         }
                         Err(error) => {
                             self.dsp_state.settings_tab.converter_status_message =
-                                Some(format!("Conversion failed: {error}"));
+                                Some(tr_args!("Conversion failed: {error}", "error" => error));
                             self.media_tools.export_error = Some(error);
                         }
                     }
@@ -175,9 +177,9 @@ impl ShadowPlayerApp {
                 MediaToolEvent::UpdateChecked(result) => match result {
                     Ok(check) => {
                         self.media_tools.update_message = Some(if check.newer_available {
-                            format!("Version {} is available", check.release.version)
+                            tr_args!("Version {version} is available", "version" => &check.release.version)
                         } else {
-                            "You are running the newest release".to_string()
+                            tr!("You are running the newest release")
                         });
                         self.media_tools.update_error = None;
                         self.media_tools.update_check = Some(check);
@@ -189,8 +191,9 @@ impl ShadowPlayerApp {
                 },
                 MediaToolEvent::UpdateDownloaded(result) => match result {
                     Ok(download) => {
-                        self.media_tools.update_message =
-                            Some(format!("Verified {} · SHA-256 matched", download.version));
+                        self.media_tools.update_message = Some(
+                            tr_args!("Verified {version} · SHA-256 matched", "version" => &download.version),
+                        );
                         self.media_tools.update_error = None;
                         self.media_tools.update_download = Some(download);
                     }

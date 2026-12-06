@@ -145,7 +145,7 @@ impl ShadowPlayerApp {
                     {
                         log::warn!("Could not update the multi-instance marker: {e}");
                         self.toasts
-                            .warning(format!("Could not save the multi-instance preference: {e}"));
+                            .warning(tr_args!("Could not save the multi-instance preference: {error}", "error" => e));
                     }
                 }
                 if let Some(path) = scan_to_start {

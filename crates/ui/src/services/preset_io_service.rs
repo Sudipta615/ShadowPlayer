@@ -129,12 +129,18 @@ fn import_curve() -> PresetIoEvent {
             ));
         }
         Ok(_) => {}
-        Err(e) => return PresetIoEvent::Error(format!("Could not inspect the file: {e}")),
+        Err(e) => {
+            return PresetIoEvent::Error(
+                tr_args!("Could not inspect the file: {error}", "error" => e),
+            )
+        }
     }
 
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(e) => return PresetIoEvent::Error(format!("Could not read the file: {e}")),
+        Err(e) => {
+            return PresetIoEvent::Error(tr_args!("Could not read the file: {error}", "error" => e))
+        }
     };
 
     let name = path
@@ -145,7 +151,9 @@ fn import_curve() -> PresetIoEvent {
 
     match parse_curve(&name, &text) {
         Ok(curve) => PresetIoEvent::Imported { path, curve },
-        Err(e) => PresetIoEvent::Error(format!("{}: {e}", path.display())),
+        Err(e) => PresetIoEvent::Error(
+            tr_args!("{path}: {error}", "path" => path.display(), "error" => e),
+        ),
     }
 }
 
@@ -166,7 +174,9 @@ fn export_curve(suggested_name: String, contents: String) -> PresetIoEvent {
 
     match std::fs::write(&path, contents) {
         Ok(()) => PresetIoEvent::Exported(path),
-        Err(e) => PresetIoEvent::Error(format!("Could not write {}: {e}", path.display())),
+        Err(e) => PresetIoEvent::Error(
+            tr_args!("Could not write {path}: {error}", "path" => path.display(), "error" => e),
+        ),
     }
 }
 

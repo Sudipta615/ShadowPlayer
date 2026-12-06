@@ -385,7 +385,7 @@ fn execute(
                 Some(dest) => db
                     .backup_to(&dest)
                     .map(|()| Some(dest))
-                    .map_err(|e| format!("Could not write the backup: {e}")),
+                    .map_err(|e| tr_args!("Could not write the backup: {error}", "error" => e)),
             })
         }
         FileTask::PickRestoreBackup => {
