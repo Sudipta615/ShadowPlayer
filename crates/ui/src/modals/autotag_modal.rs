@@ -155,7 +155,7 @@ pub fn show_autotag_modal(
         // ── Title bar ────────────────────────────────────────────────────
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new("Auto-Tag from MusicBrainz")
+                egui::RichText::new(tr!("Auto-Tag from MusicBrainz"))
                     .color(theme.text_primary)
                     .size(18.0)
                     .strong(),
@@ -168,7 +168,9 @@ pub fn show_autotag_modal(
                     theme.text_muted
                 };
                 crate::components::icons::draw_window_close(ui, rect.shrink(5.0), color);
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close"));
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Close"))
+                });
                 if resp.clicked() {
                     actions.cancelled = true;
                     state.close();
@@ -194,7 +196,7 @@ pub fn show_autotag_modal(
         ui.horizontal(|ui| {
             if !state.progress.running {
                 let apply_btn = egui::Button::new(
-                    egui::RichText::new("Apply Selected").color(egui::Color32::WHITE),
+                    egui::RichText::new(tr!("Apply Selected")).color(egui::Color32::WHITE),
                 )
                 .fill(theme.accent)
                 .corner_radius(CornerRadius::same(theme.radius_md));
@@ -213,9 +215,9 @@ pub fn show_autotag_modal(
             }
 
             let label = if state.progress.running {
-                "Cancel"
+                tr!("Cancel")
             } else {
-                "Skip All"
+                tr!("Skip All")
             };
             if ui
                 .add(
@@ -237,7 +239,7 @@ pub fn show_autotag_modal(
                         .filter(|e| !e.dismissed && !e.applied)
                         .count();
                     ui.label(
-                        egui::RichText::new(format!("{pending} pending"))
+                        egui::RichText::new(tr_args!("{pending} pending", "pending" => pending))
                             .color(theme.text_muted)
                             .size(11.0),
                     );
@@ -251,7 +253,7 @@ pub fn show_autotag_modal(
 
 fn show_progress_phase(ui: &mut egui::Ui, progress: &AutotagProgress, theme: &Theme) {
     ui.label(
-        egui::RichText::new("Fingerprinting tracks and querying MusicBrainz…")
+        egui::RichText::new(tr!("Fingerprinting tracks and querying MusicBrainz…"))
             .color(theme.text_secondary),
     );
     ui.add_space(8.0);
@@ -291,7 +293,7 @@ fn show_progress_phase(ui: &mut egui::Ui, progress: &AutotagProgress, theme: &Th
         }
         if progress.failed > 0 {
             ui.label(
-                egui::RichText::new(format!("{} failed", progress.failed))
+                egui::RichText::new(tr_args!("{failed} failed", "failed" => progress.failed))
                     .color(theme.destructive)
                     .size(11.0),
             );
@@ -300,10 +302,9 @@ fn show_progress_phase(ui: &mut egui::Ui, progress: &AutotagProgress, theme: &Th
 
     ui.add_space(4.0);
     ui.label(
-        egui::RichText::new(
-            "Network access: api.acoustid.org · musicbrainz.org\n\
-             No personal data is transmitted.",
-        )
+        egui::RichText::new(tr!(
+            "Network access: api.acoustid.org · musicbrainz.org\nNo personal data is transmitted."
+        ))
         .color(theme.text_dim)
         .size(10.5),
     );
@@ -317,7 +318,7 @@ fn show_review_phase(
 ) {
     if review.is_empty() {
         ui.label(
-            egui::RichText::new("No matches found for the selected tracks.")
+            egui::RichText::new(tr!("No matches found for the selected tracks."))
                 .color(theme.text_muted),
         );
         return;
@@ -370,7 +371,7 @@ fn show_review_card(
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .small_button(egui::RichText::new("Skip").color(theme.text_muted))
+                        .small_button(egui::RichText::new(tr!("Skip")).color(theme.text_muted))
                         .clicked()
                     {
                         entry.dismissed = true;
@@ -394,16 +395,18 @@ fn show_review_card(
                     } else {
                         theme.text_muted
                     };
+                    let kind = match m.release_rank {
+                        0 => tr!("Album"),
+                        1 => tr!("EP"),
+                        2 => tr!("Single"),
+                        _ => tr!("Other"),
+                    };
                     ui.label(
-                        egui::RichText::new(format!(
-                            "Confidence: {score_pct}%  ·  {}  ·  MB: {}",
-                            match m.release_rank {
-                                0 => "Album",
-                                1 => "EP",
-                                2 => "Single",
-                                _ => "Other",
-                            },
-                            &m.recording_id[..8.min(m.recording_id.len())]
+                        egui::RichText::new(tr_args!(
+                            "Confidence: {score_pct}%  ·  {kind}  ·  MB: {id}",
+                            "score_pct" => score_pct,
+                            "kind" => kind,
+                            "id" => &m.recording_id[..8.min(m.recording_id.len())],
                         ))
                         .color(score_color)
                         .size(11.0),
@@ -418,9 +421,9 @@ fn show_review_card(
                     if matches.len() > 1 {
                         ui.add_space(4.0);
                         let expand_label = if entry.expanded {
-                            format!("▲ Hide {} alternatives", matches.len() - 1)
+                            tr_args!("▲ Hide {count} alternatives", "count" => matches.len() - 1)
                         } else {
-                            format!("▼ Show {} alternatives", matches.len() - 1)
+                            tr_args!("▼ Show {count} alternatives", "count" => matches.len() - 1)
                         };
                         if ui
                             .small_button(egui::RichText::new(expand_label).color(theme.info))
@@ -435,18 +438,18 @@ fn show_review_card(
                                 if i == entry.selected_match {
                                     continue;
                                 }
+                                let kind = match alt.release_rank {
+                                    0 => tr!("Album"),
+                                    1 => tr!("EP"),
+                                    2 => tr!("Single"),
+                                    _ => tr!("Other"),
+                                };
                                 let alt_label = format!(
-                                    "{}. {} – {} / {} ({:?}) [{:.0}%]",
+                                    "{}. {} – {} / {} ({kind}) [{:.0}%]",
                                     i + 1,
                                     alt.title,
                                     alt.artist,
                                     alt.album,
-                                    match alt.release_rank {
-                                        0 => "Album",
-                                        1 => "EP",
-                                        2 => "Single",
-                                        _ => "Other",
-                                    },
                                     alt.score * 100.0,
                                 );
                                 if ui
@@ -463,18 +466,23 @@ fn show_review_card(
                 }
                 AutotagOutcome::LowConfidence => {
                     ui.label(
-                        egui::RichText::new("No high-confidence match found.")
+                        egui::RichText::new(tr!("No high-confidence match found."))
                             .color(theme.text_muted),
                     );
                 }
                 AutotagOutcome::NoRecording => {
                     ui.label(
-                        egui::RichText::new("AcoustID found results but no MusicBrainz recording.")
-                            .color(theme.text_muted),
+                        egui::RichText::new(tr!(
+                            "AcoustID found results but no MusicBrainz recording."
+                        ))
+                        .color(theme.text_muted),
                     );
                 }
                 AutotagOutcome::Error(e) => {
-                    ui.label(egui::RichText::new(format!("Error: {e}")).color(theme.destructive));
+                    ui.label(
+                        egui::RichText::new(tr_args!("Error: {error}", "error" => e))
+                            .color(theme.destructive),
+                    );
                 }
             }
         });
@@ -485,19 +493,19 @@ fn show_field_diff(ui: &mut egui::Ui, entry: &mut ReviewEntry, m: &AutotagMatch,
     let current = &entry.current;
     let fields = [
         (
-            "Title",
+            tr!("Title"),
             current.title.as_str(),
             m.title.as_str(),
             &mut entry.fields.title,
         ),
         (
-            "Artist",
+            tr!("Artist"),
             current.artist.as_str(),
             m.artist.as_str(),
             &mut entry.fields.artist,
         ),
         (
-            "Album",
+            tr!("Album"),
             current.album.as_str(),
             m.album.as_str(),
             &mut entry.fields.album,
@@ -510,22 +518,22 @@ fn show_field_diff(ui: &mut egui::Ui, entry: &mut ReviewEntry, m: &AutotagMatch,
         .show(ui, |ui| {
             // Header row
             ui.label(
-                egui::RichText::new("Apply")
+                egui::RichText::new(tr!("Apply"))
                     .color(theme.text_dim)
                     .size(11.0),
             );
             ui.label(
-                egui::RichText::new("Field")
+                egui::RichText::new(tr!("Field"))
                     .color(theme.text_dim)
                     .size(11.0),
             );
             ui.label(
-                egui::RichText::new("Current")
+                egui::RichText::new(tr!("Current"))
                     .color(theme.text_dim)
                     .size(11.0),
             );
             ui.label(
-                egui::RichText::new("Proposed")
+                egui::RichText::new(tr!("Proposed"))
                     .color(theme.text_dim)
                     .size(11.0),
             );
@@ -566,7 +574,7 @@ fn show_field_diff(ui: &mut egui::Ui, entry: &mut ReviewEntry, m: &AutotagMatch,
             let new_year = m.year.map(|y| y.to_string()).unwrap_or_default();
             ui.checkbox(&mut entry.fields.year, "");
             ui.label(
-                egui::RichText::new("Year")
+                egui::RichText::new(tr!("Year"))
                     .color(theme.text_secondary)
                     .size(12.0),
             );
@@ -599,7 +607,7 @@ fn show_field_diff(ui: &mut egui::Ui, entry: &mut ReviewEntry, m: &AutotagMatch,
             let new_genre = m.genre.as_deref().unwrap_or_default();
             ui.checkbox(&mut entry.fields.genre, "");
             ui.label(
-                egui::RichText::new("Genre")
+                egui::RichText::new(tr!("Genre"))
                     .color(theme.text_secondary)
                     .size(12.0),
             );
