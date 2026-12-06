@@ -63,7 +63,11 @@ impl<'a> NowPlayingFull<'a> {
                     };
                     crate::components::icons::draw_window_close(ui, rect, color);
                     resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::Role::Button, true, "Leave full screen")
+                        egui::WidgetInfo::labeled(
+                            egui::Role::Button,
+                            true,
+                            tr!("Leave full screen"),
+                        )
                     });
                     let _ = resp.clone().on_hover_text(tr!(Msg::S447383E1840F72B0));
                     if resp.clicked() {

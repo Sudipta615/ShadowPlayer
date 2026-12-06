@@ -34,12 +34,12 @@ impl CategoryGroup {
         CategoryGroup::SystemAndInterface,
     ];
 
-    pub fn title(&self) -> &'static str {
+    pub fn title(&self) -> String {
         match self {
-            Self::PlaybackAndHardware => "PLAYBACK & HARDWARE",
-            Self::AudioLabAndDsp => "STUDIO LAB & DSP",
-            Self::Utilities => "UTILITIES & MEDIA",
-            Self::SystemAndInterface => "SYSTEM & INTERFACE",
+            Self::PlaybackAndHardware => tr!("PLAYBACK & HARDWARE"),
+            Self::AudioLabAndDsp => tr!("STUDIO LAB & DSP"),
+            Self::Utilities => tr!("UTILITIES & MEDIA"),
+            Self::SystemAndInterface => tr!("SYSTEM & INTERFACE"),
         }
     }
 
@@ -65,16 +65,16 @@ impl SettingsCategory {
         SettingsCategory::Appearance,
     ];
 
-    pub fn title(&self) -> &'static str {
+    pub fn title(&self) -> String {
         match self {
-            Self::Playback => "Playback",
-            Self::Output => "Hardware & DAC",
-            Self::Spatial => "Spatial 3D",
-            Self::MixBus => "Mix Bus",
-            Self::Tools => "Tools",
-            Self::Converter => "File Converter",
-            Self::Library => "Library & App",
-            Self::Appearance => "Themes & Appearance",
+            Self::Playback => tr!("Playback"),
+            Self::Output => tr!("Hardware & DAC"),
+            Self::Spatial => tr!("Spatial 3D"),
+            Self::MixBus => tr!("Mix Bus"),
+            Self::Tools => tr!("Tools"),
+            Self::Converter => tr!("File Converter"),
+            Self::Library => tr!("Library & App"),
+            Self::Appearance => tr!("Themes & Appearance"),
         }
     }
 
@@ -91,16 +91,16 @@ impl SettingsCategory {
         matches!(self, Self::Spatial | Self::MixBus | Self::Converter)
     }
 
-    pub fn subtitle(&self) -> &'static str {
+    pub fn subtitle(&self) -> String {
         match self {
-            Self::Playback => "Speed, transitions & loudness",
-            Self::Output => "Audio backend, device & DAC",
-            Self::Spatial => "3D soundstage, radar & HRTF",
-            Self::MixBus => "Multitrack, sidechain & routing",
-            Self::Tools => "Capture, recovery & CD ripper",
-            Self::Converter => "Batch encoding & formatting",
-            Self::Library => "Music folders & scan rules",
-            Self::Appearance => "Themes, scale & styling",
+            Self::Playback => tr!("Speed, transitions & loudness"),
+            Self::Output => tr!("Audio backend, device & DAC"),
+            Self::Spatial => tr!("3D soundstage, radar & HRTF"),
+            Self::MixBus => tr!("Multitrack, sidechain & routing"),
+            Self::Tools => tr!("Capture, recovery & CD ripper"),
+            Self::Converter => tr!("Batch encoding & formatting"),
+            Self::Library => tr!("Music folders & scan rules"),
+            Self::Appearance => tr!("Themes, scale & styling"),
         }
     }
 

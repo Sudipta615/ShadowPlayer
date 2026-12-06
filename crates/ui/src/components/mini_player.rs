@@ -210,7 +210,7 @@ impl MiniPlayer<'_> {
         );
         let _ = restore.clone().on_hover_text(tr!(Msg::S22296B89B750827C));
         restore.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::Role::Button, true, "Restore full player")
+            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Restore full player"))
         });
         if restore.clicked() {
             events.restore = true;

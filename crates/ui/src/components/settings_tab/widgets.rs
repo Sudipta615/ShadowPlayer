@@ -416,7 +416,7 @@ pub fn toggle_switch(ui: &mut egui::Ui, value: &mut bool, theme: &Theme) -> bool
     let size = Vec2::new(38.0, 20.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     resp.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::CheckBox, true, *value, "Toggle setting")
+        egui::WidgetInfo::selected(egui::Role::CheckBox, true, *value, tr!("Toggle setting"))
     });
     let mut changed = false;
     if resp.clicked() {

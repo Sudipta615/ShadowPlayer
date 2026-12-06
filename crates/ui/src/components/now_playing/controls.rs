@@ -61,7 +61,12 @@ impl<'a> NowPlayingCard<'a> {
                     "Shuffle — click to turn on"
                 });
                 shuf_resp.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::Role::Button, true, self.is_shuffle, "Shuffle")
+                    egui::WidgetInfo::selected(
+                        egui::Role::Button,
+                        true,
+                        self.is_shuffle,
+                        tr!("Shuffle"),
+                    )
                 });
                 if shuf_resp.clicked() {
                     events.toggle_shuffle = true;
@@ -133,7 +138,12 @@ impl<'a> NowPlayingCard<'a> {
                     "Repeat — click to repeat all"
                 });
                 rep_resp.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::Role::Button, true, self.is_repeat, "Repeat")
+                    egui::WidgetInfo::selected(
+                        egui::Role::Button,
+                        true,
+                        self.is_repeat,
+                        tr!("Repeat"),
+                    )
                 });
                 if rep_resp.clicked() {
                     events.toggle_repeat = true;
@@ -180,7 +190,7 @@ impl<'a> NowPlayingCard<'a> {
                             egui::Role::Button,
                             true,
                             is_active,
-                            "Equalizer and audio DSP studio",
+                            tr!("Equalizer and audio DSP studio"),
                         )
                     });
                     if eq_resp.on_hover_text(tr!(Msg::SC6F366A8CAC51316)).clicked() {
@@ -227,7 +237,7 @@ impl<'a> NowPlayingCard<'a> {
                             egui::Role::Button,
                             true,
                             ap_active,
-                            "Audio Path inspector",
+                            tr!("Audio Path inspector"),
                         )
                     });
                     let _ = ap_resp.clone().on_hover_text(if ap_active {

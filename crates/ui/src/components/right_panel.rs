@@ -175,14 +175,14 @@ impl<'a> RightPanel<'a> {
                     painter.text(
                         queue_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        "Queue",
+                        tr!("Queue"),
                         crate::theme::font(12.8),
                         q_color,
                     );
                     painter.text(
                         lyrics_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        "Lyrics",
+                        tr!("Lyrics"),
                         crate::theme::font(12.8),
                         l_color,
                     );
@@ -198,7 +198,7 @@ impl<'a> RightPanel<'a> {
                             egui::Role::Button,
                             true,
                             self.active_tab == RightTab::Queue,
-                            "Queue",
+                            tr!("Queue"),
                         )
                     });
                     l_resp.widget_info(|| {
@@ -206,7 +206,7 @@ impl<'a> RightPanel<'a> {
                             egui::Role::Button,
                             true,
                             self.active_tab == RightTab::Lyrics,
-                            "Lyrics",
+                            tr!("Lyrics"),
                         )
                     });
                     let _ = q_resp.on_hover_text(tr!(Msg::S2F46849AD1D28614));

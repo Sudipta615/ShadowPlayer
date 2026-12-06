@@ -77,7 +77,7 @@ pub(crate) fn render_list(
                         egui::Role::Button,
                         true,
                         is_active,
-                        format!("{} by {}", track.title, track.artist),
+                        tr_args!("{title} by {artist}", "title" => &track.title, "artist" => &track.artist),
                     )
                 });
                 // The painted row sits one pixel inside each edge of

@@ -76,7 +76,12 @@ pub fn view_toggle(
         },
     );
     grid_resp.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, true, is_grid, "Show songs as a grid")
+        egui::WidgetInfo::selected(
+            egui::Role::Button,
+            true,
+            is_grid,
+            tr!("Show songs as a grid"),
+        )
     });
     let _ = grid_resp
         .clone()
@@ -98,7 +103,12 @@ pub fn view_toggle(
         },
     );
     list_resp.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, true, !is_grid, "Show songs as a list")
+        egui::WidgetInfo::selected(
+            egui::Role::Button,
+            true,
+            !is_grid,
+            tr!("Show songs as a list"),
+        )
     });
     let _ = list_resp
         .clone()
@@ -215,7 +225,7 @@ impl<'a> TrackCollection<'a> {
                             egui::Role::Button,
                             true,
                             is_active,
-                            format!("{} by {}", track.title, track.artist),
+                            tr_args!("{title} by {artist}", "title" => &track.title, "artist" => &track.artist),
                         )
                     });
 
@@ -413,7 +423,7 @@ impl<'a> TrackCollection<'a> {
                                     egui::Role::Button,
                                     true,
                                     is_active,
-                                    format!("{} by {}", track.title, track.artist),
+                                    tr_args!("{title} by {artist}", "title" => &track.title, "artist" => &track.artist),
                                 )
                             });
 

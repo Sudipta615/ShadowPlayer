@@ -129,7 +129,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                     egui::Role::Button,
                     true,
                     is_grid_view,
-                    "Show covers as a grid",
+                    tr!("Show covers as a grid"),
                 )
             });
             let _ = grid_resp.clone().on_hover_text(tr!(Msg::S315382037EF4E6A9));
@@ -155,7 +155,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                     egui::Role::Button,
                     true,
                     !is_grid_view,
-                    "Show tracks as a list",
+                    tr!("Show tracks as a list"),
                 )
             });
             let _ = list_resp.clone().on_hover_text(tr!(Msg::S432E9931F963515D));
@@ -213,7 +213,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                     egui::Role::Button,
                     true,
                     matches!(density, RowDensity::Compact),
-                    "Compact rows",
+                    tr!("Compact rows"),
                 )
             });
             if density_resp

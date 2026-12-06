@@ -346,7 +346,7 @@ pub(super) fn render_settings_nav(ui: &mut egui::Ui, state: &mut SettingsTabStat
                             Pos2::new(rect.min.x + 38.0, rect.min.y),
                             Pos2::new(max_right, rect.max.y),
                         ),
-                        category.title(),
+                        &category.title(),
                         crate::theme::font(if is_active { 12.5 } else { 12.0 }),
                         text_color,
                     );
