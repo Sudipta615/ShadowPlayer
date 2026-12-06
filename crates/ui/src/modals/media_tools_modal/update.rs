@@ -75,9 +75,10 @@ pub(super) fn render_update(
     if let Some(check) = &state.update_check {
         ui.add_space(theme.space_md);
         ui.label(
-            egui::RichText::new(format!(
-                "Installed: {} · Latest: {}",
-                check.current_version, check.release.version
+            egui::RichText::new(tr_args!(
+                "Installed: {current} · Latest: {latest}",
+                "current" => &check.current_version,
+                "latest" => &check.release.version
             ))
             .font(crate::theme::font(12.0))
             .strong()
@@ -101,10 +102,10 @@ pub(super) fn render_update(
             Some(asset) if check.newer_available => {
                 ui.add_space(theme.space_sm);
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{} · {:.1} MB",
-                        asset.name,
-                        asset.size as f64 / (1024.0 * 1024.0)
+                    egui::RichText::new(tr_args!(
+                        "{name} · {size} MB",
+                        "name" => &asset.name,
+                        "size" => format!("{:.1}", asset.size as f64 / (1024.0 * 1024.0))
                     ))
                     .font(crate::theme::mono_font(10.5))
                     .color(theme.text_secondary),
@@ -156,10 +157,10 @@ pub(super) fn render_update(
     if let Some(download) = &state.update_download {
         ui.add_space(theme.space_md);
         ui.label(
-            egui::RichText::new(format!(
-                "Verified {} ({:.1} MB)",
-                download.version,
-                download.bytes as f64 / (1024.0 * 1024.0)
+            egui::RichText::new(tr_args!(
+                "Verified {version} ({size} MB)",
+                "version" => &download.version,
+                "size" => format!("{:.1}", download.bytes as f64 / (1024.0 * 1024.0))
             ))
             .font(crate::theme::font(11.5))
             .strong()

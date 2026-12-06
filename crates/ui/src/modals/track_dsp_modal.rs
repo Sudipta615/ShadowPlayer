@@ -297,11 +297,17 @@ pub fn show_track_dsp_modal(
 
         if can_save {
             ui.label(
-                egui::RichText::new(format!(
-                    "The chain as it stands differs from your global chain in \
-                     {pending_count} parameter{}.",
-                    if pending_count == 1 { "" } else { "s" }
-                ))
+                egui::RichText::new(if pending_count == 1 {
+                    tr_args!(
+                        "The chain as it stands differs from your global chain in {count} parameter.",
+                        "count" => pending_count
+                    )
+                } else {
+                    tr_args!(
+                        "The chain as it stands differs from your global chain in {count} parameters.",
+                        "count" => pending_count
+                    )
+                })
                 .font(crate::theme::font(11.0))
                 .color(theme.accent_highlight),
             );

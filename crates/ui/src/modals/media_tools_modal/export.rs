@@ -28,7 +28,7 @@ pub(super) fn render_export(
             actions.clear_export_files = true;
         }
         ui.label(
-            egui::RichText::new(format!("{} file(s)", state.export_inputs.len()))
+            egui::RichText::new(tr_args!("{count} file(s)", "count" => state.export_inputs.len()))
                 .font(crate::theme::font(10.5))
                 .color(theme.text_muted),
         );

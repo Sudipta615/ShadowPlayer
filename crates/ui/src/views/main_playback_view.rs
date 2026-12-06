@@ -170,10 +170,7 @@ pub fn render_main_playback_view(
                         .color(theme.accent_warm),
                 );
                 ui.label(
-                    egui::RichText::new(format!(
-                        "  {} tracks",
-                        library_state.displayed_tracks.len()
-                    ))
+                    egui::RichText::new(tr_args!("  {count} tracks", "count" => library_state.displayed_tracks.len()))
                     .font(crate::theme::font(12.0))
                     .color(theme.text_muted),
                 );
@@ -208,10 +205,7 @@ pub fn render_main_playback_view(
                         .color(theme.info),
                 );
                 ui.label(
-                    egui::RichText::new(format!(
-                        "  {} tracks",
-                        library_state.displayed_tracks.len()
-                    ))
+                    egui::RichText::new(tr_args!("  {count} tracks", "count" => library_state.displayed_tracks.len()))
                     .font(crate::theme::font(12.0))
                     .color(theme.text_muted),
                 );
@@ -227,10 +221,7 @@ pub fn render_main_playback_view(
                         .color(theme.accent_warm),
                 );
                 ui.label(
-                    egui::RichText::new(format!(
-                        "  {} tracks",
-                        library_state.displayed_tracks.len()
-                    ))
+                    egui::RichText::new(tr_args!("  {count} tracks", "count" => library_state.displayed_tracks.len()))
                     .font(crate::theme::font(12.0))
                     .color(theme.text_muted),
                 );
@@ -255,10 +246,7 @@ pub fn render_main_playback_view(
                         .color(theme.info),
                 );
                 ui.label(
-                    egui::RichText::new(format!(
-                        "  {} tracks",
-                        library_state.displayed_tracks.len()
-                    ))
+                    egui::RichText::new(tr_args!("  {count} tracks", "count" => library_state.displayed_tracks.len()))
                     .font(crate::theme::font(12.0))
                     .color(theme.text_muted),
                 );

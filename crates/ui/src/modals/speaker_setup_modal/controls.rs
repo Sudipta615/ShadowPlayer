@@ -22,11 +22,11 @@ pub fn render_selected_speaker_card(
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{} — {} (Ch {})",
-                        tr!("Selected Channel"),
-                        speaker.role.name(),
-                        speaker.channel
+                    egui::RichText::new(tr_args!(
+                        "{selected} — {name} (Ch {channel})",
+                        "selected" => tr!("Selected Channel"),
+                        "name" => speaker.role.name(),
+                        "channel" => speaker.channel
                     ))
                     .font(crate::theme::font(12.5))
                     .strong()

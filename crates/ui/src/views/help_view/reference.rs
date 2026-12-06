@@ -267,9 +267,9 @@ pub(super) fn render_this_build_tab(ui: &mut egui::Ui, _state: &mut HelpState, t
             );
         } else {
             ui.label(
-                egui::RichText::new(format!(
-                    "Exclusive-mode backends available: {}.",
-                    exclusive.join(", ")
+                egui::RichText::new(tr_args!(
+                    "Exclusive-mode backends available: {list}.",
+                    "list" => exclusive.join(", ")
                 ))
                 .font(crate::theme::font(12.0))
                 .color(theme.text_muted),

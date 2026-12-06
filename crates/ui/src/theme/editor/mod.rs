@@ -400,7 +400,7 @@ pub fn render_theme_editor(
                 }
                 Err(ref err) => {
                     ui.label(
-                        egui::RichText::new(format!("Warning: {err}"))
+                        egui::RichText::new(tr_args!("Warning: {error}", "error" => err))
                             .font(crate::theme::font(10.5))
                             .color(theme.warning_yellow),
                     );
@@ -490,10 +490,7 @@ pub fn render_theme_editor(
         let missing = state.fonts.missing_fonts();
         if !missing.is_empty() {
             ui.label(
-                egui::RichText::new(format!(
-                    "{} unavailable · Inter fallback",
-                    missing.join(", ")
-                ))
+                egui::RichText::new(tr_args!("{missing} unavailable · Inter fallback", "missing" => missing.join(", ")))
                 .font(crate::theme::font(9.5))
                 .color(theme.warning_yellow),
             );
@@ -584,9 +581,9 @@ pub fn render_theme_editor(
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
-                        egui::RichText::new(format!(
-                            "A theme file named \"{}.stm\" already exists. Overwrite it?",
-                            state.id.trim()
+                        egui::RichText::new(tr_args!(
+                            "A theme file named \"{id}.stm\" already exists. Overwrite it?",
+                            "id" => state.id.trim()
                         ))
                         .font(crate::theme::font(11.5))
                         .color(theme.text_primary),

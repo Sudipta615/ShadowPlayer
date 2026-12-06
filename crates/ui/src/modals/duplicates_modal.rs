@@ -127,10 +127,10 @@ pub fn show_duplicates_modal(
                         for (gi, group) in state.groups.iter().enumerate() {
                             ui.horizontal(|ui| {
                                 ui.label(
-                                    egui::RichText::new(format!(
-                                        "Group {} · {} copies",
-                                        gi + 1,
-                                        group.tracks.len()
+                                    egui::RichText::new(tr_args!(
+                                        "Group {n} · {count} copies",
+                                        "n" => gi + 1,
+                                        "count" => group.tracks.len()
                                     ))
                                     .font(crate::theme::font(12.5))
                                     .strong()
