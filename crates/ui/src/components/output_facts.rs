@@ -112,21 +112,24 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
     };
 
     let buffer_value = if info.buffer_size_frames == 0 {
-        "Not reported by the backend".to_string()
+        tr!("Not reported by the backend")
     } else {
         let estimate = if info.buffer_size_estimated {
-            " (estimated)"
+            tr!(" (estimated)")
         } else {
-            ""
+            String::new()
         };
         let period = if info.period_frames > 0 {
             tr_args!(" · {frames}-frame period", "frames" => info.period_frames)
         } else {
             String::new()
         };
-        format!(
-            "{}-frame buffer{period}{estimate} · {latency_ms:.1} ms latency",
-            info.buffer_size_frames
+        tr_args!(
+            "{frames}-frame buffer{period}{estimate} · {latency} ms latency",
+            "frames" => info.buffer_size_frames,
+            "period" => period,
+            "estimate" => estimate,
+            "latency" => format!("{latency_ms:.1}")
         )
     };
 
