@@ -58,6 +58,23 @@ pub enum RoomMeasurementEvent {
     Cancelled,
 }
 
+/// A user-facing engine/device problem. The coordinator stays free of
+/// presentation strings; the shell renders these through the catalogue.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EngineNotice {
+    EngineError(String),
+    PlaylistLoadFailed {
+        path: std::path::PathBuf,
+        message: String,
+    },
+    DeviceDisconnected(String),
+    EndpointError {
+        endpoint: String,
+        message: String,
+    },
+    EngineUnreachable,
+}
+
 pub struct PlaybackCoordinator {
     session: Arc<AudioSession>,
     _db: Database,
@@ -83,7 +100,7 @@ pub struct PlaybackCoordinator {
     /// [`PlaybackCoordinator::poll_events`] and drained by the shell. These
     /// used to be dropped on the floor (`_ => {}`), so a decode failure or a
     /// disconnected DAC was invisible.
-    engine_notices: Vec<String>,
+    engine_notices: Vec<EngineNotice>,
 
     /// Set once the dead-engine notice has been raised, so polling the
     /// coordinator does not repeat it every frame.

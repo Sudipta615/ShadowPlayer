@@ -225,7 +225,27 @@ impl ShadowPlayerApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         for notice in self.coordinator.take_engine_notices() {
-            self.toasts.warning(notice);
+            self.toasts.warning(match notice {
+                playback::EngineNotice::EngineError(message) => {
+                    tr_args!("Audio engine error: {message}", "message" => message)
+                }
+                playback::EngineNotice::PlaylistLoadFailed { path, message } => tr_args!(
+                    "Could not load playlist {path}: {message}",
+                    "path" => path.display(),
+                    "message" => message
+                ),
+                playback::EngineNotice::DeviceDisconnected(device) => {
+                    tr_args!("Audio device disconnected: {device}", "device" => device)
+                }
+                playback::EngineNotice::EndpointError { endpoint, message } => tr_args!(
+                    "Audio endpoint {endpoint} failed: {message}",
+                    "endpoint" => endpoint,
+                    "message" => message
+                ),
+                playback::EngineNotice::EngineUnreachable => tr!(
+                    "The audio engine stopped responding, so playback commands are being dropped. Restart ShadowPlayer to recover."
+                ),
+            });
         }
 
         // A track's own DSP profile is applied when the track starts, so it

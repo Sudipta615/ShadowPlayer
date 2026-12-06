@@ -5,9 +5,9 @@ use log::{info, warn};
 use rand::seq::SliceRandom;
 
 use super::{
-    credited_listen_secs, play_threshold_secs, sibling_cue_candidates, MeasurementInputDevice,
-    PlaybackCoordinator, RoomMeasurementEvent, PLAY_THRESHOLD_SECS, SCROBBLE_FRACTION,
-    SCROBBLE_MIN_SECS,
+    credited_listen_secs, play_threshold_secs, sibling_cue_candidates, EngineNotice,
+    MeasurementInputDevice, PlaybackCoordinator, RoomMeasurementEvent, PLAY_THRESHOLD_SECS,
+    SCROBBLE_FRACTION, SCROBBLE_MIN_SECS,
 };
 
 impl PlaybackCoordinator {
@@ -203,14 +203,11 @@ impl PlaybackCoordinator {
                 }
                 EngineEvent::Error(message) => {
                     warn!("Engine error: {message}");
-                    self.push_notice(format!("Audio engine error: {message}"));
+                    self.push_notice(EngineNotice::EngineError(message));
                 }
                 EngineEvent::PlaylistLoadFailed { path, message } => {
                     warn!("Playlist load failed for {}: {message}", path.display());
-                    self.push_notice(format!(
-                        "Could not load playlist {}: {message}",
-                        path.display()
-                    ));
+                    self.push_notice(EngineNotice::PlaylistLoadFailed { path, message });
                 }
                 EngineEvent::InputDeviceList { devices } => {
                     let devices = devices
@@ -258,11 +255,11 @@ impl PlaybackCoordinator {
             match event {
                 OutputEvent::DeviceDisconnected { device } => {
                     warn!("Audio device disconnected: {device}");
-                    self.push_notice(format!("Audio device disconnected: {device}"));
+                    self.push_notice(EngineNotice::DeviceDisconnected(device));
                 }
                 OutputEvent::EndpointError { endpoint, message } => {
                     warn!("Audio endpoint {endpoint} failed: {message}");
-                    self.push_notice(format!("Audio endpoint {endpoint} failed: {message}"));
+                    self.push_notice(EngineNotice::EndpointError { endpoint, message });
                 }
                 // Arrivals, list changes and the negotiated device are already
                 // reflected by the device picker.
@@ -284,10 +281,7 @@ impl PlaybackCoordinator {
         if !self.engine_dead_reported && self.session.engine_unreachable() {
             self.engine_dead_reported = true;
             warn!("Audio engine command channel is closed; commands are being dropped");
-            self.push_notice(
-                "The audio engine stopped responding, so playback commands are being dropped. Restart ShadowPlayer to recover."
-                    .to_string(),
-            );
+            self.push_notice(EngineNotice::EngineUnreachable);
         }
     }
 
@@ -301,17 +295,17 @@ impl PlaybackCoordinator {
 
     /// Record a user-facing engine problem, keeping the list bounded so a
     /// misbehaving engine cannot grow it without limit.
-    fn push_notice(&mut self, message: String) {
+    fn push_notice(&mut self, notice: EngineNotice) {
         const MAX_NOTICES: usize = 16;
         if self.engine_notices.len() == MAX_NOTICES {
             self.engine_notices.remove(0);
         }
-        self.engine_notices.push(message);
+        self.engine_notices.push(notice);
     }
 
     /// Take the engine/device problems seen since the last call, for the shell
     /// to present (toast, status line).
-    pub fn take_engine_notices(&mut self) -> Vec<String> {
+    pub fn take_engine_notices(&mut self) -> Vec<EngineNotice> {
         std::mem::take(&mut self.engine_notices)
     }
 
