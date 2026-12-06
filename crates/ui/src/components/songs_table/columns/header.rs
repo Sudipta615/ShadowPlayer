@@ -346,7 +346,7 @@ pub(crate) fn render_header(
         );
     }
     rating_sep.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, "Resize the Rating column")
+        egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Resize the Rating column"))
     });
     if rating_sep.dragged() {
         let dx = ui.input(|i| i.pointer.delta().x);

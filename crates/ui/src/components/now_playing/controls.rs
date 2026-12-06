@@ -74,7 +74,7 @@ impl<'a> NowPlayingCard<'a> {
                 crate::components::icons::draw_skip_prev(ui, prev_rect, self.theme.text_primary);
                 let _ = prev_resp.clone().on_hover_text(tr!(Msg::S9C2CFDED8ECFF47F));
                 prev_resp.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Previous track")
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Previous track"))
                 });
                 if prev_resp.clicked() {
                     events.prev_track = true;
@@ -111,7 +111,7 @@ impl<'a> NowPlayingCard<'a> {
                 crate::components::icons::draw_skip_next(ui, next_rect, self.theme.text_primary);
                 let _ = next_resp.clone().on_hover_text(tr!(Msg::SDC4932D8AABB325F));
                 next_resp.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Next track")
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Next track"))
                 });
                 if next_resp.clicked() {
                     events.next_track = true;
@@ -267,7 +267,7 @@ impl<'a> NowPlayingCard<'a> {
                         self.theme.text_secondary,
                     );
                     zone_resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::Role::Button, true, "Audio zones hub")
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Audio zones hub"))
                     });
                     let _ = zone_resp
                         .clone()
@@ -344,7 +344,7 @@ impl<'a> NowPlayingCard<'a> {
                                     let fade_id = menu_id.with("fade");
                                     let mut fade =
                                         ui.data(|d| d.get_temp::<bool>(fade_id).unwrap_or(false));
-                                    ui.checkbox(&mut fade, "Fade out over last 10 s");
+                                    ui.checkbox(&mut fade, tr!("Fade out over last 10 s"));
                                     ui.data_mut(|d| d.insert_temp(fade_id, fade));
                                     for (label, secs) in [
                                         ("5 minutes", 300.0),

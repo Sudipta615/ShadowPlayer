@@ -144,8 +144,9 @@ impl MiniPlayer<'_> {
             crate::components::icons::draw_skip_prev,
         );
         let _ = previous.clone().on_hover_text(tr!(Msg::S9C2CFDED8ECFF47F));
-        previous
-            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Previous track"));
+        previous.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Previous track"))
+        });
         if previous.clicked() {
             events.previous = true;
         }
@@ -179,7 +180,7 @@ impl MiniPlayer<'_> {
             crate::components::icons::draw_skip_next,
         );
         let _ = next.clone().on_hover_text(tr!(Msg::SDC4932D8AABB325F));
-        next.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Next track"));
+        next.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Next track")));
         if next.clicked() {
             events.next = true;
         }

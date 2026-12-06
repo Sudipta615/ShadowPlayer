@@ -62,8 +62,8 @@ pub(super) fn render_export(
                     ui.selectable_value(&mut state.export_choice, choice, choice.label());
                 }
             });
-        ui.checkbox(&mut state.export_copy_tags, "Copy tags");
-        ui.checkbox(&mut state.export_overwrite, "Overwrite");
+        ui.checkbox(&mut state.export_copy_tags, tr!("Copy tags"));
+        ui.checkbox(&mut state.export_overwrite, tr!("Overwrite"));
     });
 
     row(ui, theme, "Save to", |ui| {

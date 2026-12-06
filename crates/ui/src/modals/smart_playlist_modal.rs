@@ -557,7 +557,7 @@ fn add_rule_button(ui: &mut egui::Ui, theme: &Theme) -> egui::Response {
         galley,
         theme.text_primary,
     );
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Add rule"));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Add rule")));
     resp
 }
 

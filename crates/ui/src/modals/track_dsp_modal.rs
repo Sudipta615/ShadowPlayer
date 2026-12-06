@@ -150,7 +150,7 @@ pub fn show_track_dsp_modal(
         gain_card.show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-                ui.checkbox(&mut replaygain_enabled, "ReplayGain override");
+                ui.checkbox(&mut replaygain_enabled, tr!("ReplayGain override"));
                 if replaygain_enabled {
                     ui.add(
                         egui::DragValue::new(&mut replaygain_db)

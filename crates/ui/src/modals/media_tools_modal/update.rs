@@ -23,7 +23,10 @@ pub(super) fn render_update(
 
     let mut enabled = state.update_enabled;
     if ui
-        .checkbox(&mut enabled, "Allow update checks against GitHub releases")
+        .checkbox(
+            &mut enabled,
+            tr!("Allow update checks against GitHub releases"),
+        )
         .changed()
     {
         state.update_enabled = enabled;

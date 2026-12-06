@@ -107,7 +107,7 @@ pub fn show_modal_scrollable(
                     crate::components::icons::draw_window_close(ui, rect.shrink(7.0), icon_color);
 
                     resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::Role::Button, true, "Close")
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Close"))
                     });
                     let _ = resp.clone().on_hover_text(tr!(Msg::S5E8250FB85D64C23));
                     if resp.clicked() {
@@ -253,7 +253,7 @@ pub fn show_modal(
                     crate::components::icons::draw_window_close(ui, rect.shrink(7.0), icon_color);
 
                     resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::Role::Button, true, "Close")
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Close"))
                     });
                     let _ = resp.clone().on_hover_text(tr!(Msg::S5E8250FB85D64C23));
                     if resp.clicked() {

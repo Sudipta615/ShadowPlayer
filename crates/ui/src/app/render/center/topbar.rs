@@ -155,7 +155,7 @@ impl ShadowPlayerApp {
                                 .stroke(egui::Stroke::new(1.0, self.theme.accent))
                                 .corner_radius(egui::CornerRadius::same(self.theme.radius_sm)),
                             )
-                            .on_hover_text("Active Audio Zone — click to open Multi-Room Hub")
+                            .on_hover_text(tr!("Active Audio Zone — click to open Multi-Room Hub"))
                             .clicked()
                         {
                             self.app_state.zone_manager_modal.is_open = true;

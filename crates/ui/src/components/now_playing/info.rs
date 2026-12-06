@@ -52,9 +52,9 @@ impl<'a> NowPlayingCard<'a> {
                 self.theme,
             );
             rating_resp.on_hover_text(if self.rating == 0 {
-                "Unrated — use Ctrl+1 to 5 to rate it".to_string()
+                tr!("Unrated — use Ctrl+1 to 5 to rate it")
             } else {
-                format!("{} of 5 stars", self.rating)
+                tr_args!("{rating} of 5 stars", "rating" => self.rating)
             });
         }
 

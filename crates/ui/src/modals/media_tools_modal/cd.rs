@@ -58,7 +58,7 @@ pub(super) fn render_cd(
                     ui.selectable_value(&mut state.cd_format, format, label);
                 }
             });
-        ui.checkbox(&mut state.cd_fetch_metadata, "Fetch CDDB metadata");
+        ui.checkbox(&mut state.cd_fetch_metadata, tr!("Fetch CDDB metadata"));
     });
 
     row(ui, theme, "Save to", |ui| {

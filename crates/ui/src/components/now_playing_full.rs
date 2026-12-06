@@ -356,7 +356,11 @@ impl<'a> NowPlayingFull<'a> {
                         crate::components::icons::draw_skip_prev(ui, prev_rect, prev_col);
                         let _ = prev_resp.clone().on_hover_text(tr!(Msg::S9C2CFDED8ECFF47F));
                         prev_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::Role::Button, true, "Previous track")
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                tr!("Previous track"),
+                            )
                         });
                         if prev_resp.clicked() {
                             events.previous = true;
@@ -396,7 +400,7 @@ impl<'a> NowPlayingFull<'a> {
                         crate::components::icons::draw_skip_next(ui, next_rect, next_col);
                         let _ = next_resp.clone().on_hover_text(tr!(Msg::SDC4932D8AABB325F));
                         next_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::Role::Button, true, "Next track")
+                            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Next track"))
                         });
                         if next_resp.clicked() {
                             events.next = true;

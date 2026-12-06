@@ -154,14 +154,14 @@ pub(super) fn render_lane_mixer_card(
             |ui| {
                 let slot = state.track_slot;
                 let mut m = state.lane_state(slot).muted;
-                if ui.checkbox(&mut m, "Mute").changed() {
+                if ui.checkbox(&mut m, tr!("Mute")).changed() {
                     if let Some(trim) = state.lane_state_mut(slot) {
                         trim.muted = m;
                     }
                     actions.track_mute_changed = Some((slot, m));
                 }
                 let mut a = state.lane_state(slot).active;
-                if ui.checkbox(&mut a, "Active").changed() {
+                if ui.checkbox(&mut a, tr!("Active")).changed() {
                     if let Some(trim) = state.lane_state_mut(slot) {
                         trim.active = a;
                     }

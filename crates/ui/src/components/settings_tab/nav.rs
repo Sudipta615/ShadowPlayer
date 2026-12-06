@@ -46,7 +46,7 @@ pub(super) fn render_view_mode_toggle_pill(
             .min_size(Vec2::new(76.0, 26.0)),
         );
         if std_btn
-            .on_hover_text("Standard Mode: Curated playback, hardware DAC, library, and appearance")
+            .on_hover_text(tr!("Standard Mode: Curated playback, hardware DAC, library, and appearance"))
             .clicked()
             && is_pro
         {
@@ -84,9 +84,9 @@ pub(super) fn render_view_mode_toggle_pill(
             .min_size(Vec2::new(84.0, 26.0)),
         );
         if pro_btn
-            .on_hover_text(
-                "Pro Studio Mode: Full audio lab (Spatial 3D radar, Matrix FIR routing, multitrack mix bus, DSD decimation, batch converter)",
-            )
+            .on_hover_text(tr!(
+                "Pro Studio Mode: Full audio lab (Spatial 3D radar, Matrix FIR routing, multitrack mix bus, DSD decimation, batch converter)"
+            ))
             .clicked()
             && !is_pro
         {
@@ -148,9 +148,9 @@ pub(super) fn render_settings_nav_compact(
                         );
                         if is_disabled {
                             ui.add_enabled_ui(false, |ui| {
-                                ui.selectable_label(false, text).on_hover_text(
-                                    "Pro Studio feature — switch to Pro Studio mode to enable",
-                                );
+                                ui.selectable_label(false, text).on_hover_text(tr!(
+                                    "Pro Studio feature — switch to Pro Studio mode to enable"
+                                ));
                             });
                         } else if ui.selectable_label(is_sel, text).clicked() {
                             state.active_category = cat;
@@ -183,9 +183,9 @@ pub(super) fn render_settings_nav_compact(
         );
         if mode_btn
             .on_hover_text(if is_pro {
-                "Active: Pro Studio Mode. Click to switch to Standard Mode"
+                tr!("Active: Pro Studio Mode. Click to switch to Standard Mode")
             } else {
-                "Active: Standard Mode. Click to switch to Pro Studio Mode"
+                tr!("Active: Standard Mode. Click to switch to Pro Studio Mode")
             })
             .clicked()
         {
@@ -261,9 +261,9 @@ pub(super) fn render_settings_nav(ui: &mut egui::Ui, state: &mut SettingsTabStat
                         )
                     });
                     if is_disabled {
-                        resp = resp.on_hover_text(
-                            "Pro Studio feature — switch to Pro Studio mode to enable",
-                        );
+                        resp = resp.on_hover_text(tr!(
+                            "Pro Studio feature — switch to Pro Studio mode to enable"
+                        ));
                     } else if resp.clicked() {
                         state.active_category = category;
                     }

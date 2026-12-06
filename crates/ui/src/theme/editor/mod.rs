@@ -265,7 +265,7 @@ pub fn render_theme_editor(
 
             ui.add_space(theme.space_xs);
             let mut light = state.is_light;
-            if ui.checkbox(&mut light, "Light theme").changed() {
+            if ui.checkbox(&mut light, tr!("Light theme")).changed() {
                 state.is_light = light;
             }
         });

@@ -258,7 +258,9 @@ pub fn show_speaker_setup_modal(
                 let mut live = state.live_preview;
                 if ui
                     .checkbox(&mut live, tr!("Live Preview"))
-                    .on_hover_text("Instantly apply distance delays and trims as sliders move")
+                    .on_hover_text(tr!(
+                        "Instantly apply distance delays and trims as sliders move"
+                    ))
                     .changed()
                 {
                     state.live_preview = live;

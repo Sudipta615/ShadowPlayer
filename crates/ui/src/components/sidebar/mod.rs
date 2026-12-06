@@ -159,7 +159,7 @@ impl<'a> SideBar<'a> {
                 let (plus_rect, plus_resp) =
                     ui.allocate_exact_size(Vec2::new(40.0, 30.0), Sense::click());
                 plus_resp.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, "New playlist")
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("New playlist"))
                 });
                 let plus_color = if plus_resp.hovered() {
                     self.theme.text_primary
@@ -197,7 +197,7 @@ impl<'a> SideBar<'a> {
                         };
                         crate::components::icons::draw_plus_circle(ui, plus_rect, plus_color);
                         plus_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::Role::Button, true, "New playlist")
+                            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("New playlist"))
                         });
                         let _ = plus_resp.clone().on_hover_text(tr!(Msg::SD4F48AACA7B6E405));
                         if plus_resp.clicked() {

@@ -395,7 +395,7 @@ impl<'a> RightPanel<'a> {
                 let (clear_rect, clear_resp) =
                     ui.allocate_exact_size(Vec2::new(clear_w, 32.0), Sense::click());
                 clear_resp.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Clear queue")
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Clear queue"))
                 });
                 let p = ui.painter_at(clear_rect);
                 let bg = if clear_resp.hovered() {

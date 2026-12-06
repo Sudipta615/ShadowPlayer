@@ -71,7 +71,7 @@ impl<'a> SideBar<'a> {
             .interact(trash_rect, trash_id, Sense::click())
             .on_hover_text(tr!(Msg::S4161CC1EC08A7B2F));
         trash_resp.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::Role::Button, true, "Delete smart playlist")
+            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Delete smart playlist"))
         });
 
         if trash_resp.clicked() {
@@ -209,8 +209,9 @@ impl<'a> SideBar<'a> {
         let trash_resp = ui
             .interact(trash_rect, trash_id, Sense::click())
             .on_hover_text(tr!(Msg::SAD9F16B467D53F18));
-        trash_resp
-            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Delete playlist"));
+        trash_resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Delete playlist"))
+        });
 
         if trash_resp.clicked() {
             (self.on_delete_playlist)(playlist.id);
