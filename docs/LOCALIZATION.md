@@ -75,9 +75,9 @@ leaves an unknown placeholder visible rather than dropping it.
    live coverage, so no second list can drift.
 5. Add the locale to the `every_non_english_key_exists_in_english` test.
 
-Do not translate the long-form Help manual by machine. It is English in every
-locale and the README says so; the interface catalogue is the translated
-surface.
+The long-form Help manual is translated in all seven shipped catalogues
+alongside the interface strings; keep new manual prose in the catalogues
+the same way (the build's unreferenced-key check enforces it).
 
 ## Coverage definition
 
