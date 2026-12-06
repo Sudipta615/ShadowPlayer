@@ -118,16 +118,17 @@ impl StoredCurve {
     }
 
     pub fn to_json(&self) -> Result<String, String> {
-        serde_json::to_string(self).map_err(|e| format!("could not encode the curve: {e}"))
+        serde_json::to_string(self)
+            .map_err(|e| tr_args!("could not encode the curve: {error}", "error" => e))
     }
 
     pub fn from_json(json: &str) -> Result<Self, String> {
         let curve: Self = serde_json::from_str(json)
-            .map_err(|e| format!("the saved curve is not readable: {e}"))?;
+            .map_err(|e| tr_args!("the saved curve is not readable: {error}", "error" => e))?;
         // Reject a payload that names 64 bands but carries none: applying it
         // would look like a successful action that flattened the EQ.
         if curve.point_count() == 0 {
-            return Err("the saved curve has no bands".to_string());
+            return Err(tr!("the saved curve has no bands"));
         }
         Ok(curve)
     }
@@ -227,7 +228,7 @@ impl PresetLibraryState {
         self.error = if bad == 0 {
             None
         } else {
-            Some(format!("{bad} saved preset(s) could not be read"))
+            Some(tr_args!("{count} saved preset(s) could not be read", "count" => bad))
         };
     }
 

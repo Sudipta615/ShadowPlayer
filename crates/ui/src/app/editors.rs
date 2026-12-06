@@ -354,11 +354,12 @@ impl ShadowPlayerApp {
                                 self.apply_track_dsp_profile();
                             }
                             self.toasts.info(match replaygain {
-                                Some(db) => format!(
-                                    "{} now plays with a {:+.1} dB ReplayGain override",
-                                    track.title, db
+                                Some(db) => tr_args!(
+                                    "{title} now plays with a {db} dB ReplayGain override",
+                                    "title" => &track.title,
+                                    "db" => format!("{:+.1}", db)
                                 ),
-                                None => format!("{} uses the library gain again", track.title),
+                                None => tr_args!("{title} uses the library gain again", "title" => &track.title),
                             });
                         }
                         Err(e) => self
@@ -431,7 +432,7 @@ impl ShadowPlayerApp {
                     match self.track_dsp_repo.clear(&track.id) {
                         Ok(()) => {
                             self.toasts
-                                .info(format!("{} uses the global settings again", track.title));
+                                .info(tr_args!("{title} uses the global settings again", "title" => &track.title));
                             if is_current_track {
                                 self.dsp_profile_track = None;
                                 self.restore_global_chain();

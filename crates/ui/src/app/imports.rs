@@ -225,7 +225,7 @@ impl ShadowPlayerApp {
         );
         if added == 0 {
             self.toasts
-                .warning(format!("'{name}' matched no files in the library"));
+                .warning(tr_args!("'{name}' matched no files in the library", "name" => &name));
         } else {
             self.toasts.success(tr_args!(
                 "Opened playlist '{name}' — {added} of {total} tracks",
