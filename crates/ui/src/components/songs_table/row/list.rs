@@ -3,10 +3,10 @@ use super::super::columns::SongColumn;
 use super::super::columns::TableColumns;
 use super::super::context_menu::render_track_context_menu;
 use super::{
-    art_for, format_duration, paint_checkbox, paint_rating_stars, quality_marker_color,
-    rating_star_at, RowEnv, SongsTableAction, COL_FAV_W, COL_MENU_W,
+    art_for, paint_checkbox, paint_rating_stars, quality_marker_color, rating_star_at, RowEnv,
+    SongsTableAction, COL_FAV_W, COL_MENU_W,
 };
-use crate::components::text::truncated_galley;
+use crate::components::text::{format_duration, truncated_galley};
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 
 /// Draw the virtualized list rows, including all row interactions.

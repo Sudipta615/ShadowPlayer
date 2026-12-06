@@ -1,3 +1,4 @@
+use crate::components::text::format_duration;
 use crate::theme::Theme;
 use domain::models::Track;
 use eframe::egui::{self, CornerRadius, Stroke, Vec2};
@@ -252,11 +253,4 @@ fn render_property_row(ui: &mut egui::Ui, label: &str, value: &str, theme: &Them
                 .color(theme.text_primary),
         );
     });
-}
-
-fn format_duration(seconds: f64) -> String {
-    let s = seconds.max(0.0) as u64;
-    let mins = s / 60;
-    let secs = s % 60;
-    format!("{}:{:02}", mins, secs)
 }

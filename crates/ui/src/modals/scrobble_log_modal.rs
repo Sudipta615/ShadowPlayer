@@ -155,7 +155,9 @@ pub fn show_scrobble_log_modal(
                                     let stamp = format!(
                                         "{} · {}",
                                         relative_time(scrobble.played_at),
-                                        format_time(scrobble.listened_secs)
+                                        crate::components::text::format_duration(
+                                            scrobble.listened_secs as f64
+                                        )
                                     );
                                     ui.label(
                                         egui::RichText::new(stamp)
@@ -237,12 +239,6 @@ fn relative_time(unix_secs: i64) -> String {
             crate::components::count_label((ago / 86_400) as usize, "day", "days")
         )
     }
-}
-
-/// `m:ss` of listening time.
-fn format_time(secs: f32) -> String {
-    let total = secs.max(0.0) as u64;
-    format!("{}:{:02}", total / 60, total % 60)
 }
 
 /// A hairline for the log's separators.

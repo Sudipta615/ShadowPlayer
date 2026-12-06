@@ -1,3 +1,4 @@
+use crate::components::text::format_duration;
 use crate::theme::Theme;
 use eframe::egui::{
     self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, TextureHandle, Ui, Vec2,
@@ -266,14 +267,14 @@ impl MiniPlayer<'_> {
         painter.text(
             Pos2::new(rect.min.x + margin, rect.max.y - 4.0),
             egui::Align2::LEFT_BOTTOM,
-            format_time(self.position_secs),
+            format_duration(self.position_secs),
             crate::theme::font(9.0),
             self.theme.text_muted,
         );
         painter.text(
             Pos2::new(rect.max.x - margin, rect.max.y - 4.0),
             egui::Align2::RIGHT_BOTTOM,
-            format_time(self.duration_secs),
+            format_duration(self.duration_secs),
             crate::theme::font(9.0),
             self.theme.text_muted,
         );
@@ -285,9 +286,4 @@ impl MiniPlayer<'_> {
 
         events
     }
-}
-
-fn format_time(seconds: f64) -> String {
-    let s = seconds.max(0.0) as u64;
-    format!("{}:{:02}", s / 60, s % 60)
 }

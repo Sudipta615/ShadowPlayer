@@ -225,10 +225,3 @@ impl<'a> RightPanel<'a> {
         action
     }
 }
-
-pub(super) fn format_duration(seconds: f64) -> String {
-    let s = seconds.max(0.0) as u64;
-    let mins = s / 60;
-    let secs = s % 60;
-    format!("{}:{:02}", mins, secs)
-}

@@ -334,8 +334,8 @@ impl<'a> NowPlayingCard<'a> {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(time_gap, 0.0);
 
-                        let elapsed_str = format_time(self.position_secs);
-                        let duration_str = format_time(self.duration_secs);
+                        let elapsed_str = crate::components::text::format_duration(self.position_secs);
+                        let duration_str = crate::components::text::format_duration(self.duration_secs);
 
                         let (lbl1, _) = ui.allocate_exact_size(
                             Vec2::new(time_label_w, if dense { 12.0 } else { 16.0 }),
@@ -790,11 +790,4 @@ impl<'a> NowPlayingCard<'a> {
         });
         events
     }
-}
-
-fn format_time(seconds: f64) -> String {
-    let s = seconds.max(0.0) as u64;
-    let mins = s / 60;
-    let secs = s % 60;
-    format!("{}:{:02}", mins, secs)
 }

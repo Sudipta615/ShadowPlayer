@@ -297,9 +297,11 @@ impl<'a> NowPlayingFull<'a> {
                             egui::Layout::right_to_left(egui::Align::Center),
                             |ui| {
                                 ui.label(
-                                    egui::RichText::new(format_time(pos))
-                                        .font(crate::theme::mono_font(10.5))
-                                        .color(theme.text_muted),
+                                    egui::RichText::new(
+                                        crate::components::text::format_duration_hms(pos),
+                                    )
+                                    .font(crate::theme::mono_font(10.5))
+                                    .color(theme.text_muted),
                                 );
                             },
                         );
@@ -320,9 +322,12 @@ impl<'a> NowPlayingFull<'a> {
                             egui::Layout::left_to_right(egui::Align::Center),
                             |ui| {
                                 ui.label(
-                                    egui::RichText::new(format!("-{}", format_time(dur - pos)))
-                                        .font(crate::theme::mono_font(10.5))
-                                        .color(theme.text_dim),
+                                    egui::RichText::new(format!(
+                                        "-{}",
+                                        crate::components::text::format_duration_hms(dur - pos)
+                                    ))
+                                    .font(crate::theme::mono_font(10.5))
+                                    .color(theme.text_dim),
                                 );
                             },
                         );
@@ -403,22 +408,6 @@ impl<'a> NowPlayingFull<'a> {
     }
 }
 
-/// `m:ss`, or `h:mm:ss` for anything over an hour.
-fn format_time(secs: f64) -> String {
-    if !secs.is_finite() || secs < 0.0 {
-        return "0:00".to_string();
-    }
-    let total = secs as u64;
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
-
 /// A hairline for the full-screen view's own separators.
 pub fn hairline(theme: &Theme) -> Stroke {
     Stroke::new(1.0, theme.border_subtle)
@@ -431,15 +420,20 @@ pub fn dim(theme: &Theme) -> Color32 {
 
 #[cfg(test)]
 mod tests {
-    use super::format_time;
 
     #[test]
     fn times_are_formatted_without_a_leading_zero() {
-        assert_eq!(format_time(0.0), "0:00");
-        assert_eq!(format_time(5.9), "0:05");
-        assert_eq!(format_time(65.0), "1:05");
-        assert_eq!(format_time(3_661.0), "1:01:01");
-        assert_eq!(format_time(f64::NAN), "0:00");
-        assert_eq!(format_time(-4.0), "0:00");
+        assert_eq!(crate::components::text::format_duration_hms(0.0), "0:00");
+        assert_eq!(crate::components::text::format_duration_hms(5.9), "0:05");
+        assert_eq!(crate::components::text::format_duration_hms(65.0), "1:05");
+        assert_eq!(
+            crate::components::text::format_duration_hms(3_661.0),
+            "1:01:01"
+        );
+        assert_eq!(
+            crate::components::text::format_duration_hms(f64::NAN),
+            "0:00"
+        );
+        assert_eq!(crate::components::text::format_duration_hms(-4.0), "0:00");
     }
 }

@@ -1,7 +1,8 @@
 //! The Queue tab of the right panel.
 use eframe::egui::{self, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 
-use super::{format_duration, RightPanel, RightPanelAction};
+use super::{RightPanel, RightPanelAction};
+use crate::components::text::format_duration;
 use crate::components::text::truncated_galley;
 
 impl<'a> RightPanel<'a> {

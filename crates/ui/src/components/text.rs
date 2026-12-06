@@ -13,6 +13,31 @@
 use eframe::egui::{self, text::LayoutJob, Color32, FontId, Painter};
 use std::sync::Arc;
 
+/// `m:ss` duration text — the one implementation every view shares
+/// (the songs table, queue, now-playing, mini player, and modals each
+/// carried a private copy before).
+pub fn format_duration(seconds: f64) -> String {
+    let s = seconds.max(0.0) as u64;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// `m:ss`, or `h:mm:ss` for anything over an hour. Non-finite or
+/// negative input reads as `0:00` rather than panicking the layout.
+pub fn format_duration_hms(secs: f64) -> String {
+    if !secs.is_finite() || secs < 0.0 {
+        return "0:00".to_string();
+    }
+    let total = secs as u64;
+    let hours = total / 3600;
+    let minutes = (total % 3600) / 60;
+    let seconds = total % 60;
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
+}
+
 /// Lay out `text` on one line, eliding it with `…` when it does not fit
 /// `max_width`.
 ///
