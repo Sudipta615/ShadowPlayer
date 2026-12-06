@@ -120,7 +120,7 @@ pub fn output_facts(info: Option<&OutputInfo>, latency_ms: f32) -> Vec<OutputFac
             ""
         };
         let period = if info.period_frames > 0 {
-            format!(" · {}-frame period", info.period_frames)
+            tr_args!(" · {frames}-frame period", "frames" => info.period_frames)
         } else {
             String::new()
         };

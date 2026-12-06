@@ -37,7 +37,7 @@ pub(super) fn render_track_context_menu(
     let selected_count = selection.count;
     if bulk {
         ui.label(
-            egui::RichText::new(format!("{selected_count} tracks selected"))
+            egui::RichText::new(tr_args!("{count} tracks selected", "count" => selected_count))
                 .font(crate::theme::font(11.5))
                 .color(theme.text_muted),
         );
