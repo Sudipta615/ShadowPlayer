@@ -10,7 +10,7 @@ use log::{info, warn};
 use metadata::lyrics::SidecarLyricsIndex;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 use walkdir::WalkDir;
@@ -56,11 +56,8 @@ impl LibraryScanner {
         }
 
         let repo = TrackRepo::new(self.db.clone());
-        let mut scanned_count = 0;
         let mut added_count = 0;
         let mut updated_count = 0;
-
-        let supported_ext_set: HashSet<&str> = SUPPORTED_EXTENSIONS.iter().copied().collect();
 
         info!("Starting incremental library scan for: {:?}", root);
 
@@ -72,172 +69,269 @@ impl LibraryScanner {
             .list_scan_entries_under_prefix(root)
             .unwrap_or_default();
 
-        // Every path the walk reached, so a file that vanished can be pruned
-        // afterwards. Pruning is skipped if the walk hit errors, because a
-        // permission problem must not look like a deletion.
-        let mut seen: HashSet<PathBuf> = HashSet::new();
-        // One lyric-sidecar listing per directory for the whole scan, built
-        // lazily on the first track in each folder. Without it, every
-        // track without embedded lyrics re-walked its album folder —
-        // O(tracks²) directory scans on the extraction hot path.
-        let mut sidecar_indexes: HashMap<PathBuf, SidecarLyricsIndex> = HashMap::new();
-        let mut walk_errors = 0usize;
-        let mut skipped_count = 0usize;
-
-        // Cue-only prepass, then a streaming main walk. Album images
-        // referenced by a `.cue` sheet are indexed as that sheet's tracks,
-        // so they must not *also* be indexed as one long track — the
-        // covered set has to be known before any audio file is processed.
-        // The prepass collects only cue sheets (a handful of files), and
-        // the main walk then streams each file straight into extraction
-        // instead of materializing the whole tree's entries in memory
-        // first: first tracks land after the prepass, not after a
-        // 100k-entry walk is buffered. The second traversal runs on the
-        // page cache the first one warmed.
-        let mut cue_covered: HashSet<PathBuf> = HashSet::new();
-        for entry in WalkDir::new(root).follow_links(false) {
-            if cancel_flag.load(Ordering::Relaxed) {
-                info!("Library scan cancelled");
-                return;
-            }
-            match entry {
-                Ok(entry) => {
-                    if entry.file_type().is_file() {
-                        let p = entry.path();
-                        let is_cue = p
-                            .extension()
-                            .and_then(|e| e.to_str())
-                            .map(|e| e.eq_ignore_ascii_case("cue"))
-                            .unwrap_or(false);
-                        if is_cue {
-                            for audio in metadata::cue_referenced_audios(p) {
-                                cue_covered.insert(audio);
-                            }
-                        }
-                    }
-                }
-                Err(e) => {
-                    walk_errors += 1;
-                    warn!("Skipping unreadable entry under {}: {}", root.display(), e);
-                }
-            }
-        }
-
-        // Batch buffer for track upserts. Drastically reduces SQLite transaction
-        // commits and mechanical disk fsyncs on spinning HDDs and dual-core CPUs.
+        // Extraction pipeline: a producer thread walks the tree and hands
+        // new/changed files to a small pool of extraction workers (probe +
+        // tag parse + lyric check is the scan's expensive, embarrassingly
+        // parallel step). This thread drains results in arrival order and
+        // does everything that must stay serialized — fingerprint identity
+        // resolution, artwork, and batched upserts — so relink claims and
+        // batch writes keep their exact sequential semantics. Both
+        // channels are bounded, so memory stays O(in-flight extractions)
+        // instead of growing with the library.
+        //
+        // The walk itself is unchanged: a cue-only prepass builds the
+        // covered set first (album images must be indexed as the sheet's
+        // tracks, not also as one long track), then the main walk streams
+        // each file into the pipeline instead of buffering the whole tree.
+        // The second traversal runs on the page cache the first one warmed.
         const BATCH_SIZE: usize = 200;
         let mut track_batch: Vec<domain::models::Track> = Vec::with_capacity(BATCH_SIZE);
+        let mut skipped_count = 0usize;
 
-        for entry in WalkDir::new(root).follow_links(false) {
-            if cancel_flag.load(Ordering::Relaxed) {
-                info!("Library scan cancelled");
-                return;
+        struct ProducerOutcome {
+            seen: HashSet<PathBuf>,
+            walk_errors: usize,
+            scanned_count: usize,
+            skipped_count: usize,
+            cancelled: bool,
+        }
+
+        let existing_map = Arc::new(existing_map);
+        let scanned_atomic = Arc::new(AtomicUsize::new(0));
+        let worker_count = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .clamp(1, 4);
+        let (job_tx, job_rx) =
+            crossbeam::channel::bounded::<(PathBuf, Arc<SidecarLyricsIndex>, bool)>(64);
+        let (result_tx, result_rx) = crossbeam::channel::bounded::<(
+            PathBuf,
+            bool,
+            Result<Vec<metadata::ExtractedMetadata>, metadata::MetadataError>,
+        )>(64);
+
+        let outcome = std::thread::scope(|scope| {
+            for _ in 0..worker_count {
+                let job_rx = job_rx.clone();
+                let result_tx = result_tx.clone();
+                let cancel_flag = Arc::clone(&cancel_flag);
+                scope.spawn(move || {
+                    while let Ok((path, sidecars, is_cue)) = job_rx.recv() {
+                        if cancel_flag.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let result = if is_cue {
+                            metadata::extract_cue_metadata_indexed(&path, Some(&sidecars))
+                        } else {
+                            metadata::extract_metadata_indexed(&path, Some(&sidecars))
+                                .map(|extracted| vec![extracted])
+                        };
+                        if result_tx.send((path, is_cue, result)).is_err() {
+                            break;
+                        }
+                    }
+                });
             }
-            let entry = match entry {
-                Ok(entry) => entry,
-                Err(e) => {
-                    walk_errors += 1;
-                    warn!("Skipping unreadable entry under {}: {}", root.display(), e);
-                    continue;
-                }
-            };
+            drop(job_rx);
+            drop(result_tx);
 
-            // Directories are not descended into when they are symlinks, but a
-            // symlink to a file is still a file worth indexing.
-            let is_file = entry.file_type().is_file()
-                || (entry.file_type().is_symlink()
-                    && std::fs::metadata(entry.path())
-                        .map(|m| m.is_file())
-                        .unwrap_or(false));
-            if !is_file {
-                continue;
-            }
+            let producer_existing = Arc::clone(&existing_map);
+            let producer_scanned = Arc::clone(&scanned_atomic);
+            let producer_cancel = Arc::clone(&cancel_flag);
+            let producer = scope.spawn(move || {
+                let repo = TrackRepo::new(self.db.clone());
+                let supported_ext_set: HashSet<&str> =
+                    SUPPORTED_EXTENSIONS.iter().copied().collect();
+                let mut seen: HashSet<PathBuf> = HashSet::new();
+                let mut sidecar_indexes: HashMap<PathBuf, Arc<SidecarLyricsIndex>> = HashMap::new();
+                let mut walk_errors = 0usize;
+                let mut scanned_count = 0usize;
+                let mut skipped_count = 0usize;
+                let mut cancelled = false;
 
-            let path = entry.path();
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.to_lowercase());
-
-            if let Some(ref e) = ext {
-                if !supported_ext_set.contains(e.as_str()) {
-                    continue;
-                }
-            } else {
-                continue;
-            }
-
-            seen.insert(path.to_path_buf());
-
-            if cue_covered.contains(path) {
-                continue;
-            }
-
-            scanned_count += 1;
-
-            // Yield occasionally to avoid pegging low-end dual-core CPUs at 100%
-            // and starving the realtime audio playback or UI rendering threads.
-            if scanned_count % 100 == 0 {
-                std::thread::yield_now();
-            }
-
-            // Everything from here needs the file's metadata. Failing to get
-            // it used to skip the file *silently*: not indexed, not counted,
-            // not logged.
-            let metadata = match path.metadata() {
-                Ok(metadata) => metadata,
-                Err(e) => {
-                    skipped_count += 1;
-                    warn!("Skipping {}: cannot read its metadata: {e}", path.display());
-                    continue;
-                }
-            };
-
-            {
-                let (mtime_secs, mtime_nanos) = metadata
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| (d.as_secs() as i64, d.subsec_nanos()))
-                    .unwrap_or((0, 0));
-                let size = metadata.len();
-
-                // Fast in-memory check against preloaded database records.
-                // Zero SQLite queries are executed for unchanged files!
-                if let Some(existing) = existing_map.get(path) {
-                    let same_subsecond =
-                        existing.mtime_nanos == mtime_nanos || existing.mtime_nanos == 0;
-                    if existing.mtime_unix_secs == mtime_secs
-                        && existing.file_size_bytes == size
-                        && same_subsecond
-                    {
-                        if existing.mtime_nanos == 0 && mtime_nanos != 0 {
-                            if let Err(e) = repo.set_mtime_nanos(&existing.id, mtime_nanos) {
-                                warn!(
-                                    "Could not record the finer mtime for {}: {e}",
-                                    path.display()
-                                );
+                // Cue-only prepass: collect the audio files every sheet in
+                // the tree claims, so the main walk can skip them as
+                // standalone tracks.
+                let mut cue_covered: HashSet<PathBuf> = HashSet::new();
+                for entry in WalkDir::new(root).follow_links(false) {
+                    if producer_cancel.load(Ordering::Relaxed) {
+                        cancelled = true;
+                        break;
+                    }
+                    match entry {
+                        Ok(entry) => {
+                            if entry.file_type().is_file() {
+                                let p = entry.path();
+                                let is_cue = p
+                                    .extension()
+                                    .and_then(|e| e.to_str())
+                                    .map(|e| e.eq_ignore_ascii_case("cue"))
+                                    .unwrap_or(false);
+                                if is_cue {
+                                    for audio in metadata::cue_referenced_audios(p) {
+                                        cue_covered.insert(audio);
+                                    }
+                                }
                             }
                         }
-                        // File unchanged, skip decoding — but backfill the
-                        // content fingerprint for rows indexed before V3 so a
-                        // later move can still be recognised.
-                        if existing.content_hash.is_none() {
-                            crate::identity::backfill_fingerprint(&repo, path, &existing.id);
+                        Err(e) => {
+                            walk_errors += 1;
+                            warn!("Skipping unreadable entry under {}: {}", root.display(), e);
                         }
-                        continue;
                     }
                 }
 
-                // Check if file is a CUE sheet to split
-                if ext.as_deref() == Some("cue") {
-                    let cue_dir = path.parent().unwrap_or(Path::new("."));
-                    let sidecars = sidecar_indexes
-                        .entry(cue_dir.to_path_buf())
-                        .or_insert_with(|| SidecarLyricsIndex::for_dir(cue_dir));
-                    match metadata::extract_cue_metadata_indexed(path, Some(sidecars)) {
-                        Ok(cue_tracks) => {
-                            for extracted in cue_tracks {
+                if !cancelled {
+                    'walk: for entry in WalkDir::new(root).follow_links(false) {
+                        if producer_cancel.load(Ordering::Relaxed) {
+                            cancelled = true;
+                            break 'walk;
+                        }
+                        let entry = match entry {
+                            Ok(entry) => entry,
+                            Err(e) => {
+                                walk_errors += 1;
+                                warn!("Skipping unreadable entry under {}: {}", root.display(), e);
+                                continue;
+                            }
+                        };
+
+                        // Directories are not descended into when they are symlinks,
+                        // but a symlink to a file is still a file worth indexing.
+                        let is_file = entry.file_type().is_file()
+                            || (entry.file_type().is_symlink()
+                                && std::fs::metadata(entry.path())
+                                    .map(|m| m.is_file())
+                                    .unwrap_or(false));
+                        if !is_file {
+                            continue;
+                        }
+
+                        let path = entry.path();
+                        let ext = path
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .map(|e| e.to_lowercase());
+
+                        if let Some(ref e) = ext {
+                            if !supported_ext_set.contains(e.as_str()) {
+                                continue;
+                            }
+                        } else {
+                            continue;
+                        }
+
+                        seen.insert(path.to_path_buf());
+
+                        if cue_covered.contains(path) {
+                            continue;
+                        }
+
+                        scanned_count += 1;
+                        producer_scanned.store(scanned_count, Ordering::Relaxed);
+
+                        // Yield occasionally to avoid pegging low-end dual-core
+                        // CPUs at 100% and starving the realtime audio playback
+                        // or UI rendering threads.
+                        if scanned_count.is_multiple_of(100) {
+                            std::thread::yield_now();
+                        }
+
+                        // Everything from here needs the file's metadata. Failing
+                        // to get it used to skip the file *silently*: not indexed,
+                        // not counted, not logged.
+                        let metadata = match path.metadata() {
+                            Ok(metadata) => metadata,
+                            Err(e) => {
+                                skipped_count += 1;
+                                warn!("Skipping {}: cannot read its metadata: {e}", path.display());
+                                continue;
+                            }
+                        };
+
+                        let (mtime_secs, mtime_nanos) = metadata
+                            .modified()
+                            .ok()
+                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|d| (d.as_secs() as i64, d.subsec_nanos()))
+                            .unwrap_or((0, 0));
+                        let size = metadata.len();
+
+                        // Fast in-memory check against preloaded database records.
+                        // Zero SQLite queries are executed for unchanged files!
+                        if let Some(existing) = producer_existing.get(path) {
+                            let same_subsecond =
+                                existing.mtime_nanos == mtime_nanos || existing.mtime_nanos == 0;
+                            if existing.mtime_unix_secs == mtime_secs
+                                && existing.file_size_bytes == size
+                                && same_subsecond
+                            {
+                                if existing.mtime_nanos == 0 && mtime_nanos != 0 {
+                                    if let Err(e) = repo.set_mtime_nanos(&existing.id, mtime_nanos)
+                                    {
+                                        warn!(
+                                            "Could not record the finer mtime for {}: {e}",
+                                            path.display()
+                                        );
+                                    }
+                                }
+                                // File unchanged, skip decoding — but backfill the
+                                // content fingerprint for rows indexed before V3 so
+                                // a later move can still be recognised.
+                                if existing.content_hash.is_none() {
+                                    crate::identity::backfill_fingerprint(
+                                        &repo,
+                                        path,
+                                        &existing.id,
+                                    );
+                                }
+                                continue;
+                            }
+                        }
+
+                        // New or changed file: hand it to the extraction pool.
+                        // `true` marks a CUE sheet, extracted as a group by a
+                        // worker and counted on the drain thread exactly as
+                        // the sequential scan counted it.
+                        let is_cue = ext.as_deref() == Some("cue");
+                        let song_dir = path.parent().unwrap_or(Path::new("."));
+                        let sidecars = sidecar_indexes
+                            .entry(song_dir.to_path_buf())
+                            .or_insert_with(|| Arc::new(SidecarLyricsIndex::for_dir(song_dir)));
+                        if job_tx
+                            .send((path.to_path_buf(), Arc::clone(sidecars), is_cue))
+                            .is_err()
+                        {
+                            cancelled = true;
+                            break 'walk;
+                        }
+                    }
+                }
+
+                ProducerOutcome {
+                    seen,
+                    walk_errors,
+                    scanned_count,
+                    skipped_count,
+                    cancelled,
+                }
+            });
+
+            // Drain results on this thread until every worker has exited
+            // (the channel closes when the producer drops the job sender
+            // and the workers finish their in-flight extractions).
+            let mut processed = 0usize;
+            while let Ok((path, is_cue, result)) = result_rx.recv() {
+                let flush_batch = |batch: &mut Vec<domain::models::Track>| {
+                    if let Err(e) = repo.upsert_batch(batch) {
+                        warn!("Failed to save track batch: {e}");
+                    }
+                    batch.clear();
+                };
+                match result {
+                    Ok(extracteds) => {
+                        for mut extracted in extracteds {
+                            if is_cue {
                                 let is_new = !existing_map.contains_key(&extracted.track.path);
                                 if is_new {
                                     added_count += 1;
@@ -248,7 +342,7 @@ impl LibraryScanner {
                                 if let Some((bytes, _mime)) = extracted.embedded_artwork {
                                     self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
                                 } else if let Some(folder_art) =
-                                    self.artwork_mgr.find_folder_artwork(path)
+                                    self.artwork_mgr.find_folder_artwork(&path)
                                 {
                                     if let Some(bytes) =
                                         crate::artwork::read_bounded_image(&folder_art)
@@ -260,111 +354,114 @@ impl LibraryScanner {
 
                                 track_batch.push(extracted.track);
                                 if track_batch.len() >= BATCH_SIZE {
-                                    if let Err(e) = repo.upsert_batch(&track_batch) {
-                                        warn!("Failed to save CUE track batch: {e}");
-                                    }
-                                    track_batch.clear();
+                                    flush_batch(&mut track_batch);
+                                }
+                                continue;
+                            }
+
+                            let already_indexed = existing_map.contains_key(&path);
+
+                            // A file we have never seen at this path may simply
+                            // have been moved or renamed; adopt the old identity
+                            // when the content matches a track whose file is gone,
+                            // so play counts, favourites and playlist membership
+                            // survive.
+                            let path_derived_id = extracted.track.id;
+
+                            // First: what does the *filesystem* say this file is?
+                            // This is the check that works on a case-insensitive
+                            // filesystem, where a rename that only changed the
+                            // case leaves the old path resolving — and where the
+                            // content-fingerprint check below cannot tell that
+                            // anything happened at all.
+                            if let Some(stable_id) = crate::identity::resolve_identity_by_file_id(
+                                &repo,
+                                &path,
+                                already_indexed,
+                                extracted.track.file_id.as_deref(),
+                            ) {
+                                extracted.track.id = stable_id;
+                            }
+
+                            // Then: the content fingerprint, which recognises a
+                            // file that was moved *and* replaced by a copy of
+                            // itself — something the filesystem's identity
+                            // cannot see.
+                            if let Some(stable_id) = crate::identity::resolve_identity(
+                                &repo,
+                                &path,
+                                path_derived_id,
+                                already_indexed,
+                                crate::identity::NewFileFacts {
+                                    title: &extracted.track.title,
+                                    artist: &extracted.track.artist,
+                                    duration_secs: extracted.track.duration_secs,
+                                },
+                                &mut extracted.track.content_hash,
+                            ) {
+                                extracted.track.id = stable_id;
+                            }
+                            let is_new = !already_indexed && extracted.track.id == path_derived_id;
+
+                            if is_new {
+                                added_count += 1;
+                            } else {
+                                updated_count += 1;
+                            }
+
+                            // Save artwork thumbnail if embedded
+                            if let Some((bytes, _mime)) = extracted.embedded_artwork {
+                                self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
+                            } else if let Some(folder_art) =
+                                self.artwork_mgr.find_folder_artwork(&path)
+                            {
+                                if let Some(bytes) = crate::artwork::read_bounded_image(&folder_art)
+                                {
+                                    self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
                                 }
                             }
-                        }
-                        Err(e) => {
-                            warn!("Skipping unreadable CUE sheet {}: {:?}", path.display(), e);
-                        }
-                    }
-                    continue;
-                }
 
-                // File is new or changed - extract metadata
-                let song_dir = path.parent().unwrap_or(Path::new("."));
-                let sidecars = sidecar_indexes
-                    .entry(song_dir.to_path_buf())
-                    .or_insert_with(|| SidecarLyricsIndex::for_dir(song_dir));
-                match metadata::extract_metadata_indexed(path, Some(sidecars)) {
-                    Ok(mut extracted) => {
-                        let already_indexed = existing_map.contains_key(path);
-
-                        // A file we have never seen at this path may simply have
-                        // been moved or renamed; adopt the old identity when the
-                        // content matches a track whose file is gone, so play
-                        // counts, favourites and playlist membership survive.
-                        let path_derived_id = extracted.track.id;
-
-                        // First: what does the *filesystem* say this file is?
-                        // This is the check that works on a case-insensitive
-                        // filesystem, where a rename that only changed the
-                        // case leaves the old path resolving — and where the
-                        // content-fingerprint check below cannot tell that
-                        // anything happened at all.
-                        if let Some(stable_id) = crate::identity::resolve_identity_by_file_id(
-                            &repo,
-                            path,
-                            already_indexed,
-                            extracted.track.file_id.as_deref(),
-                        ) {
-                            extracted.track.id = stable_id;
-                        }
-
-                        // Then: the content fingerprint, which recognises a file
-                        // that was moved *and* replaced by a copy of itself —
-                        // something the filesystem's identity cannot see.
-                        if let Some(stable_id) = crate::identity::resolve_identity(
-                            &repo,
-                            path,
-                            path_derived_id,
-                            already_indexed,
-                            crate::identity::NewFileFacts {
-                                title: &extracted.track.title,
-                                artist: &extracted.track.artist,
-                                duration_secs: extracted.track.duration_secs,
-                            },
-                            &mut extracted.track.content_hash,
-                        ) {
-                            extracted.track.id = stable_id;
-                        }
-                        let is_new = !already_indexed && extracted.track.id == path_derived_id;
-
-                        if is_new {
-                            added_count += 1;
-                        } else {
-                            updated_count += 1;
-                        }
-
-                        // Save artwork thumbnail if embedded
-                        if let Some((bytes, _mime)) = extracted.embedded_artwork {
-                            self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
-                        } else if let Some(folder_art) = self.artwork_mgr.find_folder_artwork(path)
-                        {
-                            if let Some(bytes) = crate::artwork::read_bounded_image(&folder_art) {
-                                self.artwork_mgr.save_thumbnail(&extracted.track.id, &bytes);
+                            track_batch.push(extracted.track);
+                            if track_batch.len() >= BATCH_SIZE {
+                                flush_batch(&mut track_batch);
                             }
-                        }
-
-                        track_batch.push(extracted.track);
-                        if track_batch.len() >= BATCH_SIZE {
-                            if let Err(e) = repo.upsert_batch(&track_batch) {
-                                warn!("Failed to save track batch: {e}");
-                            }
-                            track_batch.clear();
                         }
                     }
                     Err(e) => {
-                        // Corrupt or unsupported file does not abort scan
-                        skipped_count += 1;
-                        warn!("Skipping unreadable audio file {}: {}", path.display(), e);
+                        if is_cue {
+                            warn!("Skipping unreadable CUE sheet {}: {:?}", path.display(), e);
+                        } else {
+                            // Corrupt or unsupported file does not abort scan
+                            skipped_count += 1;
+                            warn!("Skipping unreadable audio file {}: {}", path.display(), e);
+                        }
+                    }
+                }
+                processed += 1;
+                if processed.is_multiple_of(25) {
+                    if let Some(ref tx) = event_sender {
+                        let _ = tx.send(LibraryScanEvent::Progress {
+                            scanned: scanned_atomic.load(Ordering::Relaxed),
+                            added: added_count,
+                            updated: updated_count,
+                        });
                     }
                 }
             }
 
-            if scanned_count % 25 == 0 {
-                if let Some(ref tx) = event_sender {
-                    let _ = tx.send(LibraryScanEvent::Progress {
-                        scanned: scanned_count,
-                        added: added_count,
-                        updated: updated_count,
-                    });
-                }
-            }
+            producer
+                .join()
+                .expect("library scan producer thread panicked")
+        });
+
+        if outcome.cancelled || cancel_flag.load(Ordering::Relaxed) {
+            info!("Library scan cancelled");
+            return;
         }
+        let seen = outcome.seen;
+        let walk_errors = outcome.walk_errors;
+        let scanned_count = outcome.scanned_count;
+        skipped_count += outcome.skipped_count;
 
         // Flush any remaining tracks in the batch
         if !track_batch.is_empty() {
@@ -615,6 +712,54 @@ mod tests {
         assert!(repo.list_paths_under_prefix(&root).unwrap()[0]
             .1
             .ends_with("jingle.wav"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A parallel scan of many files must index every one exactly once —
+    /// the extraction pool must not drop or duplicate results under
+    /// backpressure.
+    #[test]
+    fn many_files_are_all_indexed_once() {
+        let root = temp_root("many");
+        for i in 0..40 {
+            write_wav(&root.join(format!("track{i:02}.wav")), 440.0, 0.2);
+        }
+
+        let db = Database::in_memory().expect("in-memory db");
+        let scanner =
+            LibraryScanner::new(db.clone(), Arc::new(ArtworkManager::new(root.join("art"))));
+        let repo = TrackRepo::new(db.clone());
+
+        scan(&scanner, &root);
+        assert_eq!(repo.count().unwrap(), 40);
+        let paths = repo.list_paths_under_prefix(&root).unwrap();
+        assert_eq!(paths.len(), 40);
+        let mut names: Vec<String> = paths
+            .iter()
+            .map(|(_, p)| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 40, "every file indexed exactly once");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A scan cancelled before it starts must index nothing and must not
+    /// hang waiting on the extraction pool.
+    #[test]
+    fn preset_cancellation_indexes_nothing() {
+        let root = temp_root("cancel");
+        write_wav(&root.join("track.wav"), 440.0, 0.5);
+
+        let db = Database::in_memory().expect("in-memory db");
+        let scanner =
+            LibraryScanner::new(db.clone(), Arc::new(ArtworkManager::new(root.join("art"))));
+        let repo = TrackRepo::new(db.clone());
+
+        scanner.scan_directory(&root, Arc::new(AtomicBool::new(true)), None);
+        assert_eq!(repo.count().unwrap(), 0);
 
         let _ = std::fs::remove_dir_all(&root);
     }
