@@ -67,9 +67,10 @@ its own README, test matrix, and C ABI.
 - **Playlists that fit the job.** Standard playlists; smart rule-based
   playlists with a stated refresh policy; duplicate finding; a batch organizer
   with a reviewable rename plan; M3U import and export.
-- **Podcasts and local radio.** RSS/Atom subscriptions with per-episode
-  downloads and resume, plus smart radio seeded from a track's genre, BPM, and
-  rating.
+- **Findable everything.** A File / View / Playback / Help menu bar above
+  the search row (import, backup, navigation, transport, DSP switches),
+  mirrored by the Ctrl+Space / Ctrl+K command palette — every action is
+  reachable without hunting through pages.
 - **Internet radio streams.** Paste any stream URL in Settings and it
   joins the library like a track — played through the engine's stream
   source, with gapless preload when a stream follows a file.
