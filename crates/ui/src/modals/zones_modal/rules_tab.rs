@@ -19,7 +19,7 @@ pub fn render_rules_tab(
 ) {
     ui.add_space(4.0);
     ui.label(
-        egui::RichText::new("ZoneSwitch routes playback automatically based on track format, sample rate, or channel count.")
+        egui::RichText::new(tr!("ZoneSwitch routes playback automatically based on track format, sample rate, or channel count."))
             .color(theme.text_secondary)
             .size(12.0),
     );
@@ -35,9 +35,11 @@ pub fn render_rules_tab(
         .show(ui, |ui| {
             if rules.is_empty() {
                 ui.label(
-                    egui::RichText::new("No ZoneSwitch rules configured yet. Create one below.")
-                        .italics()
-                        .color(theme.text_secondary),
+                    egui::RichText::new(tr!(
+                        "No ZoneSwitch rules configured yet. Create one below."
+                    ))
+                    .italics()
+                    .color(theme.text_secondary),
                 );
             }
 
@@ -86,7 +88,7 @@ pub fn render_rules_tab(
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui.small_button("Delete").clicked() {
+                                    if ui.small_button(tr!("Delete")).clicked() {
                                         actions.push(ZoneManagerAction::DeleteRule(rule_id));
                                     }
                                 },
@@ -98,7 +100,7 @@ pub fn render_rules_tab(
                         // Conditions summary
                         ui.horizontal_wrapped(|ui| {
                             ui.label(
-                                egui::RichText::new("Conditions:")
+                                egui::RichText::new(tr!("Conditions:"))
                                     .color(theme.text_secondary)
                                     .size(11.0),
                             );
@@ -129,7 +131,7 @@ pub fn render_rules_tab(
 
     // Add Rule Form
     ui.label(
-        egui::RichText::new("Add ZoneSwitch Rule:")
+        egui::RichText::new(tr!("Add ZoneSwitch Rule:"))
             .strong()
             .size(13.0),
     );
@@ -137,13 +139,13 @@ pub fn render_rules_tab(
 
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new("Rule Name:")
+            egui::RichText::new(tr!("Rule Name:"))
                 .color(theme.text_secondary)
                 .size(12.0),
         );
         let rule_name_edit = ui.add(
             egui::TextEdit::singleline(&mut state.rule_name)
-                .hint_text("e.g. Route DSD or 5.1 Multichannel")
+                .hint_text(tr!("e.g. Route DSD or 5.1 Multichannel"))
                 .desired_width(180.0),
         );
         if first_frame {
@@ -151,7 +153,7 @@ pub fn render_rules_tab(
         }
 
         ui.label(
-            egui::RichText::new("Target Zone:")
+            egui::RichText::new(tr!("Target Zone:"))
                 .color(theme.text_secondary)
                 .size(12.0),
         );
@@ -180,7 +182,7 @@ pub fn render_rules_tab(
 
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new("Condition:")
+            egui::RichText::new(tr!("Condition:"))
                 .color(theme.text_secondary)
                 .size(12.0),
         );
@@ -227,13 +229,13 @@ pub fn render_rules_tab(
         // Value text
         ui.add(
             egui::TextEdit::singleline(&mut state.rule_val)
-                .hint_text("Value (e.g. DSD, 2, FLAC)")
+                .hint_text(tr!("Value (e.g. DSD, 2, FLAC)"))
                 .desired_width(120.0),
         );
 
         // Priority
         ui.label(
-            egui::RichText::new("Priority:")
+            egui::RichText::new(tr!("Priority:"))
                 .color(theme.text_secondary)
                 .size(12.0),
         );

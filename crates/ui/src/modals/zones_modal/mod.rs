@@ -30,7 +30,7 @@ pub fn show_zone_manager_modal(
 
     let mut is_open = state.is_open;
 
-    egui::Window::new("Audio Zones & Multi-Room Hub")
+    egui::Window::new(tr!("Audio Zones & Multi-Room Hub"))
         .open(&mut is_open)
         .resizable(true)
         .collapsible(false)
@@ -41,7 +41,7 @@ pub fn show_zone_manager_modal(
             // Tab navigation
             ui.horizontal(|ui| {
                 if ui
-                    .selectable_label(state.active_tab == ZoneModalTab::Zones, "Audio Zones")
+                    .selectable_label(state.active_tab == ZoneModalTab::Zones, tr!("Audio Zones"))
                     .clicked()
                 {
                     state.active_tab = ZoneModalTab::Zones;
@@ -49,7 +49,7 @@ pub fn show_zone_manager_modal(
                 if ui
                     .selectable_label(
                         state.active_tab == ZoneModalTab::RoutingRules,
-                        "ZoneSwitch Rules",
+                        tr!("ZoneSwitch Rules"),
                     )
                     .clicked()
                 {

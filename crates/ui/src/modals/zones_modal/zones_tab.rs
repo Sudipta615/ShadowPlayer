@@ -21,7 +21,7 @@ pub fn render_zones_tab(
 
     ui.add_space(4.0);
     ui.label(
-        egui::RichText::new("Independent audio zones with isolated queues, DAC bindings, and master-slave clock sync.")
+        egui::RichText::new(tr!("Independent audio zones with isolated queues, DAC bindings, and master-slave clock sync."))
             .color(theme.text_secondary)
             .size(12.0),
     );
@@ -75,7 +75,7 @@ pub fn render_zones_tab(
                                     })
                                     .show(ui, |ui| {
                                         ui.label(
-                                            egui::RichText::new("DEFAULT")
+                                            egui::RichText::new(tr!("DEFAULT"))
                                                 .color(theme.text_secondary)
                                                 .size(10.0)
                                                 .strong(),
@@ -95,7 +95,7 @@ pub fn render_zones_tab(
                                     })
                                     .show(ui, |ui| {
                                         ui.label(
-                                            egui::RichText::new("ACTIVE")
+                                            egui::RichText::new(tr!("ACTIVE"))
                                                 .color(Color32::WHITE)
                                                 .size(10.0)
                                                 .strong(),
@@ -115,7 +115,7 @@ pub fn render_zones_tab(
                                     })
                                     .show(ui, |ui| {
                                         ui.label(
-                                            egui::RichText::new("PLAYING")
+                                            egui::RichText::new(tr!("PLAYING"))
                                                 .color(Color32::WHITE)
                                                 .size(10.0)
                                                 .strong(),
@@ -126,10 +126,10 @@ pub fn render_zones_tab(
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if !is_default && ui.button("Delete").clicked() {
+                                    if !is_default && ui.button(tr!("Delete")).clicked() {
                                         actions.push(ZoneManagerAction::DeleteZone(id));
                                     }
-                                    if !is_active && ui.button("Focus Zone").clicked() {
+                                    if !is_active && ui.button(tr!("Focus Zone")).clicked() {
                                         actions.push(ZoneManagerAction::SetActiveZone(id));
                                     }
                                 },
@@ -141,7 +141,7 @@ pub fn render_zones_tab(
                         // Device selector row
                         ui.horizontal(|ui| {
                             ui.label(
-                                egui::RichText::new("Output Device:")
+                                egui::RichText::new(tr!("Output Device:"))
                                     .color(theme.text_secondary)
                                     .size(12.0),
                             );
@@ -184,7 +184,7 @@ pub fn render_zones_tab(
                         // Volume & Mute row
                         ui.horizontal(|ui| {
                             ui.label(
-                                egui::RichText::new("Volume:")
+                                egui::RichText::new(tr!("Volume:"))
                                     .color(theme.text_secondary)
                                     .size(12.0),
                             );
@@ -224,7 +224,7 @@ pub fn render_zones_tab(
                                         .color(theme.accent)
                                         .size(12.0),
                                 );
-                                if ui.small_button("Unlink").clicked() {
+                                if ui.small_button(tr!("Unlink")).clicked() {
                                     actions.push(ZoneManagerAction::UnlinkZone(id));
                                 }
                             } else {
@@ -258,7 +258,7 @@ pub fn render_zones_tab(
                             ui.add_space(6.0);
                             ui.horizontal(|ui| {
                                 ui.label(
-                                    egui::RichText::new("Timing Offset:")
+                                    egui::RichText::new(tr!("Timing Offset:"))
                                         .color(theme.text_secondary)
                                         .size(11.0),
                                 );
@@ -298,10 +298,10 @@ pub fn render_zones_tab(
 
     // Create New Zone Section
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("New Zone:").strong().size(13.0));
+        ui.label(egui::RichText::new(tr!("New Zone:")).strong().size(13.0));
         let zone_name_edit = ui.add(
             egui::TextEdit::singleline(&mut state.new_zone_name)
-                .hint_text("Zone Name (e.g. Office DAC)")
+                .hint_text(tr!("Zone Name (e.g. Office DAC)"))
                 .desired_width(180.0),
         );
         if first_frame {
@@ -319,7 +319,7 @@ pub fn render_zones_tab(
             .width(180.0)
             .show_ui(ui, |ui| {
                 if ui
-                    .selectable_label(state.new_zone_device.is_empty(), "System Default")
+                    .selectable_label(state.new_zone_device.is_empty(), tr!("System Default"))
                     .clicked()
                 {
                     state.new_zone_device.clear();
