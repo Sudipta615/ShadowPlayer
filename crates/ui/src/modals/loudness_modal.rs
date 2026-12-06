@@ -159,7 +159,7 @@ pub fn show_loudness_modal(
             painter.text(
                 Pos2::new(bar.min.x, bar.min.y - 14.0),
                 egui::Align2::LEFT_BOTTOM,
-                "integrated loudness, LUFS",
+                tr!("integrated loudness, LUFS"),
                 crate::theme::font(10.0),
                 theme.text_dim,
             );
@@ -184,37 +184,37 @@ pub fn show_loudness_modal(
                         ui.end_row();
                     };
                     row(
-                        "Integrated loudness",
+                        &tr!("Integrated loudness"),
                         lufs.map(|v| format!("{v:.1} LUFS"))
-                            .unwrap_or_else(|| "not measured".into()),
+                            .unwrap_or_else(|| tr!("not measured")),
                     );
                     row(
-                        "True peak",
+                        &tr!("True peak"),
                         track
                             .replaygain_track_peak
                             .map(|v| format!("{:.4} ({:.2} dBTP)", v, 20.0 * v.max(1e-9).log10()))
-                            .unwrap_or_else(|| "not measured".into()),
+                            .unwrap_or_else(|| tr!("not measured")),
                     );
                     row(
-                        "ReplayGain, track",
+                        &tr!("ReplayGain, track"),
                         track
                             .replaygain_track_db
                             .map(|v| format!("{v:+.2} dB"))
-                            .unwrap_or_else(|| "not measured".into()),
+                            .unwrap_or_else(|| tr!("not measured")),
                     );
                     row(
-                        "ReplayGain, album",
+                        &tr!("ReplayGain, album"),
                         track
                             .replaygain_album_db
                             .map(|v| format!("{v:+.2} dB"))
-                            .unwrap_or_else(|| "not measured".into()),
+                            .unwrap_or_else(|| tr!("not measured")),
                     );
                     if album_lufs.len() > 1 {
                         let lo = album_lufs.iter().cloned().fold(f32::MAX, f32::min);
                         let hi = album_lufs.iter().cloned().fold(f32::MIN, f32::max);
                         row(
-                            "Album spread",
-                            format!("{lo:.1} to {hi:.1} LUFS ({} tracks)", album_lufs.len()),
+                            &tr!("Album spread"),
+                            tr_args!("{lo} to {hi} LUFS ({count} tracks)", "lo" => format!("{lo:.1}"), "hi" => format!("{hi:.1}"), "count" => album_lufs.len()),
                         );
                     }
                 });
