@@ -491,10 +491,12 @@ Deliberate product choices live in
   controls carry accessible names, and the main editing surfaces work from the
   keyboard. The app has not had a professional screen-reader audit, so the
   keyboard remains the most thoroughly exercised path.
-- **The long-form manual is English.** Seven interface catalogues ship —
-  English, German, French, Spanish, Japanese, Chinese, and Hindi — and all
-  seven carry a complete set of the English source keys. The Help manual's
-  prose is English in every locale regardless of the interface language. See
+- **The manual is translated, the settings descriptions are display-only.**
+  Seven interface catalogues ship — English, German, French, Spanish,
+  Japanese, Chinese, and Hindi — and all seven carry a complete set of
+  the English source keys, including the long-form Help manual. Settings
+  search matches against the English index text as well as translated
+  labels; descriptions are translated for display. See
   [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
 - **CD ripping and export depend on optional native libraries.** CD ripping
   and FLAC/Opus export load `libcdio`/`libcdio-paranoia`, optionally
