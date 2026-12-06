@@ -108,7 +108,7 @@ pub(super) fn render_storage_card(
                     if ui.add(pill_btn(tr!(Msg::SCD03664EB9D51130), false, theme)).clicked() {
                         actions.find_duplicates = true;
                     }
-                    if ui.add(pill_btn("Fetch Missing Artwork…", false, theme)).clicked() {
+                    if ui.add(pill_btn(&tr!("Fetch Missing Artwork…"), false, theme)).clicked() {
                         actions.open_artwork_fetch = true;
                     }
                 });

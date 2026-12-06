@@ -273,7 +273,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
             theme,
             |ui| {
                 if ui
-                    .add(pill_btn("Open Measurement Wizard", true, theme))
+                    .add(pill_btn(&tr!("Open Measurement Wizard"), true, theme))
                     .clicked()
                 {
                     actions.open_room_measurement = true;
@@ -300,7 +300,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
             theme,
             |ui| {
                 if ui
-                    .add(pill_btn("Open CD Ripper", true, theme))
+                    .add(pill_btn(&tr!("Open CD Ripper"), true, theme))
                     .clicked()
                 {
                     actions.open_cd_ripper = true;
@@ -327,7 +327,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
             theme,
             |ui| {
                 if ui
-                    .add(pill_btn("Open Transcode Export", true, theme))
+                    .add(pill_btn(&tr!("Open Transcode Export"), true, theme))
                     .clicked()
                 {
                     actions.open_transcode_export = true;
@@ -353,7 +353,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
             "Off by default. When enabled, Check contacts GitHub, compares versions, and offers a verified download for this platform",
             theme,
             |ui| {
-                if ui.add(pill_btn("Open Update Check", false, theme)).clicked() {
+                if ui.add(pill_btn(&tr!("Open Update Check"), false, theme)).clicked() {
                     actions.open_update_check = true;
                 }
             },

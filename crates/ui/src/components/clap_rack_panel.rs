@@ -658,10 +658,10 @@ fn render_preset_row(
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if pill(ui, "Delete", theme, false).clicked() {
+                    if pill(ui, &tr!("Delete"), theme, false).clicked() {
                         actions.delete_preset = Some(index);
                     }
-                    if pill(ui, "Recall", theme, true).clicked() {
+                    if pill(ui, &tr!("Recall"), theme, true).clicked() {
                         actions.apply_preset = Some(index);
                     }
                 });
