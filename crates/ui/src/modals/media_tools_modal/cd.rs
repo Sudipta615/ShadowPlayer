@@ -133,7 +133,7 @@ pub(super) fn render_cd(
                         );
                         ui.label(
                             egui::RichText::new(if track.title.trim().is_empty() {
-                                format!("Track {}", track.number)
+                                tr_args!("Track {number}", "number" => track.number)
                             } else {
                                 track.title.clone()
                             })
@@ -164,15 +164,18 @@ pub(super) fn render_cd(
             ui.add(
                 egui::ProgressBar::new(fraction)
                     .desired_width(f32::INFINITY)
-                    .text(format!("Track {track} of {count} — {title}")),
+                    .text(tr_args!("Track {track} of {count} — {title}", "track" => track, "count" => count, "title" => title)),
             );
         }
         ui.add_space(theme.space_sm);
         ui.horizontal(|ui| {
             let label = if state.cd_selected.is_empty() {
-                "Rip Entire Disc".to_string()
+                tr!("Rip Entire Disc")
             } else {
-                format!("Rip {} Selected Track(s)", state.cd_selected.len())
+                tr_args!(
+                    "Rip {count} Selected Track(s)",
+                    "count" => state.cd_selected.len()
+                )
             };
             if ui
                 .add_enabled(

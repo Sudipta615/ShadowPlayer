@@ -220,7 +220,7 @@ pub fn render_zones_tab(
                                     .map(|z| z.config.name.as_str())
                                     .unwrap_or("Master");
                                 ui.label(
-                                    egui::RichText::new(format!("Linked Slave to: {master_name}"))
+                                    egui::RichText::new(tr_args!("Linked Slave to: {master}", "master" => master_name))
                                         .color(theme.accent)
                                         .size(12.0),
                                 );

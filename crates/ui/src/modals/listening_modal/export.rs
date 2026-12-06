@@ -123,7 +123,9 @@ pub fn write_export(
         ExportFormat::Json => to_json(scrobbles),
         ExportFormat::LastFm => to_lastfm_rows(scrobbles),
     };
-    std::fs::write(path, body).map_err(|e| format!("Could not write {}: {e}", path.display()))
+    std::fs::write(path, body).map_err(
+        |e| tr_args!("Could not write {path}: {error}", "path" => path.display(), "error" => e),
+    )
 }
 
 /// Ask for a destination and write the whole history there.
@@ -135,7 +137,7 @@ pub fn export_with_dialog(
 ) -> Result<Option<PathBuf>, String> {
     let scrobbles = repo
         .list_all()
-        .map_err(|e| format!("Could not read the listening history: {e}"))?;
+        .map_err(|e| tr_args!("Could not read the listening history: {error}", "error" => e))?;
     let Some(path) = rfd::FileDialog::new()
         .set_title("Export Listening History")
         .set_file_name(format!("shadowplayer-listening.{}", format.extension()))

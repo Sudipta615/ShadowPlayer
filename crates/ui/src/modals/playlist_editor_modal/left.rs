@@ -21,10 +21,12 @@ pub(super) fn render_playlist_list(
         |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(format!("Playlists ({})", playlists.len()))
-                        .font(crate::theme::font(13.5))
-                        .strong()
-                        .color(theme.text_primary),
+                    egui::RichText::new(
+                        tr_args!("Playlists ({count})", "count" => playlists.len()),
+                    )
+                    .font(crate::theme::font(13.5))
+                    .strong()
+                    .color(theme.text_primary),
                 );
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -122,7 +124,7 @@ pub(super) fn render_playlist_list(
                             egui::WidgetInfo::labeled(
                                 egui::Role::Button,
                                 true,
-                                format!("Playlist: {}", pl.name),
+                                tr_args!("Playlist: {name}", "name" => &pl.name),
                             )
                         });
                         let is_hovered = resp.hovered();

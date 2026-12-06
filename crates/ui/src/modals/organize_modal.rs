@@ -324,9 +324,9 @@ pub fn show_organize_modal(
             let plan_ready = !state.plan_dirty;
             let can_apply = pending > 0 && plan_ready;
             let label = if pending == 1 {
-                "Move 1 file".to_string()
+                tr!("Move 1 file")
             } else {
-                format!("Move {pending} files")
+                tr_args!("Move {count} files", "count" => pending)
             };
             let btn = egui::Button::new(egui::RichText::new(label).color(Color32::WHITE))
                 .fill(theme.accent);

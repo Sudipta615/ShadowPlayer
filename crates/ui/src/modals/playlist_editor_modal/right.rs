@@ -58,7 +58,7 @@ pub(super) fn render_contents(
             // Header for active playlist
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(format!("Playlist: {sel_name}"))
+                    egui::RichText::new(tr_args!("Playlist: {name}", "name" => &sel_name))
                         .font(crate::theme::font(15.0))
                         .strong()
                         .color(theme.accent),

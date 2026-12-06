@@ -93,13 +93,17 @@ pub fn show_artwork_fetch_modal(
 
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new(format!("Downloaded: {}", state.progress.found))
-                            .color(theme.bit_perfect_green),
+                        egui::RichText::new(
+                            tr_args!("Downloaded: {count}", "count" => state.progress.found),
+                        )
+                        .color(theme.bit_perfect_green),
                     );
                     ui.add_space(16.0);
                     ui.label(
-                        egui::RichText::new(format!("Not found: {}", state.progress.failed))
-                            .color(theme.text_muted),
+                        egui::RichText::new(
+                            tr_args!("Not found: {count}", "count" => state.progress.failed),
+                        )
+                        .color(theme.text_muted),
                     );
                     ui.add_space(16.0);
                     ui.label(

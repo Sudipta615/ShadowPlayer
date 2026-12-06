@@ -72,7 +72,7 @@ impl DspState {
                 let removed = self.clap_rack.presets.remove(index);
                 self.clap_rack.selected_preset = None;
                 self.clap_rack.notice =
-                    Some(format!("Deleted preset \u{201c}{}\u{201d}", removed.name));
+                    Some(tr_args!("Deleted preset “{name}”", "name" => &removed.name));
             }
         }
     }

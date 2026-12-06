@@ -227,14 +227,14 @@ impl DspState {
                 ChainPreset::capture(name.clone(), note, &self.eq_panel, &self.settings_tab);
             chain_preset::upsert(&mut self.settings_tab.chain_presets, preset);
             self.settings_tab.chain_preset_notice =
-                Some(format!("Saved chain preset \"{}\"", name.trim()));
+                Some(tr_args!("Saved chain preset \"{name}\"", "name" => name.trim()));
         }
         if let Some(idx) = s.chain_preset_apply {
             if let Some(preset) = self.settings_tab.chain_presets.get(idx).cloned() {
                 preset.apply(&mut self.eq_panel, &mut self.settings_tab);
                 self.sync_chain_to_session(session);
                 self.settings_tab.chain_preset_notice =
-                    Some(format!("Applied chain preset \"{}\"", preset.name));
+                    Some(tr_args!("Applied chain preset \"{name}\"", "name" => &preset.name));
             }
         }
         if let Some((idx, name)) = s.chain_preset_rename.clone() {

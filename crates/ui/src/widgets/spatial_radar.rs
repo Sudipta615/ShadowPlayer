@@ -185,7 +185,8 @@ impl<'a> SpatialRadarWidget<'a> {
         );
 
         // Source Label & Telemetry
-        let source_info = format!("Centre {:+.0}°", *self.center_azimuth_deg);
+        let source_info =
+            tr_args!("Centre {degrees}°", "degrees" => format!("{:+.0}", *self.center_azimuth_deg));
         painter.text(
             Pos2::new(source_pos.x, source_pos.y - 12.0),
             egui::Align2::CENTER_BOTTOM,

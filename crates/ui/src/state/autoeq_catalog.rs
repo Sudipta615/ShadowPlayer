@@ -262,24 +262,30 @@ impl AutoEqCatalog {
         for index in 0..count as usize {
             let name = reader.text()?;
             if name.is_empty() {
-                return Err(format!("AutoEQ entry {index} has an empty name"));
+                return Err(tr_args!("AutoEQ entry {index} has an empty name", "index" => index));
             }
             let source = reader.text()?;
             let flags = reader.u8()?;
             if flags & !1 != 0 {
-                return Err(format!(
-                    "AutoEQ entry {index} has unknown flags 0x{flags:02X}"
+                return Err(tr_args!(
+                    "AutoEQ entry {index} has unknown flags 0x{flags}",
+                    "index" => index,
+                    "flags" => format!("{flags:02X}")
                 ));
             }
             let preamp_db = reader.f32()?;
             if !preamp_db.is_finite() || !(-60.0..=24.0).contains(&preamp_db) {
-                return Err(format!(
-                    "AutoEQ entry {index} has an invalid preamp {preamp_db}"
+                return Err(tr_args!(
+                    "AutoEQ entry {index} has an invalid preamp {preamp}",
+                    "index" => index,
+                    "preamp" => preamp_db
                 ));
             }
             let band_count = reader.u8()? as usize;
             if band_count == 0 || band_count > MAX_BANDS {
-                return Err(format!("AutoEQ entry {index} has {band_count} bands"));
+                return Err(
+                    tr_args!("AutoEQ entry {index} has {count} bands", "index" => index, "count" => band_count),
+                );
             }
 
             let mut bands = Vec::with_capacity(band_count);
@@ -290,8 +296,11 @@ impl AutoEqCatalog {
                     1 => FilterType::LowShelf,
                     2 => FilterType::HighShelf,
                     other => {
-                        return Err(format!(
-                            "AutoEQ entry {index} band {band_index} has filter kind {other}"
+                        return Err(tr_args!(
+                            "AutoEQ entry {index} band {band} has filter kind {kind}",
+                            "index" => index,
+                            "band" => band_index,
+                            "kind" => other
                         ));
                     }
                 };
@@ -299,17 +308,28 @@ impl AutoEqCatalog {
                 let gain_db = reader.f32()?;
                 let q = reader.f32()?;
                 if !frequency.is_finite() || !(1.0..=24_000.0).contains(&frequency) {
-                    return Err(format!(
-                        "AutoEQ entry {index} band {band_index} has frequency {frequency}"
+                    return Err(tr_args!(
+                        "AutoEQ entry {index} band {band} has frequency {frequency}",
+                        "index" => index,
+                        "band" => band_index,
+                        "frequency" => frequency
                     ));
                 }
                 if !gain_db.is_finite() || !(-30.0..=30.0).contains(&gain_db) {
-                    return Err(format!(
-                        "AutoEQ entry {index} band {band_index} has gain {gain_db}"
+                    return Err(tr_args!(
+                        "AutoEQ entry {index} band {band} has gain {gain}",
+                        "index" => index,
+                        "band" => band_index,
+                        "gain" => gain_db
                     ));
                 }
                 if !q.is_finite() || !(0.05..=20.0).contains(&q) {
-                    return Err(format!("AutoEQ entry {index} band {band_index} has Q {q}"));
+                    return Err(tr_args!(
+                        "AutoEQ entry {index} band {band} has Q {q}",
+                        "index" => index,
+                        "band" => band_index,
+                        "q" => q
+                    ));
                 }
                 bands.push(EqBandConfig {
                     enabled: true,

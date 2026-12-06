@@ -253,25 +253,38 @@ impl ClapCardSummary {
     /// The settings card's status line.
     pub fn status_line(&self) -> String {
         if let Some(error) = &self.error {
-            return format!("Last attempt failed: {error}");
+            return tr_args!("Last attempt failed: {error}", "error" => error);
         }
         if !self.loaded {
-            return "No plugin loaded — the insert is pass-through".to_string();
+            return tr!("No plugin loaded — the insert is pass-through");
         }
         let vendor = if self.vendor.trim().is_empty() {
             String::new()
         } else {
             format!(" · {}", self.vendor)
         };
-        let state = if self.bypassed { " · bypassed" } else { "" };
-        format!(
-            "{}{} · {} parameter{}{}",
-            self.name,
-            vendor,
-            self.parameter_count,
-            if self.parameter_count == 1 { "" } else { "s" },
-            state
-        )
+        let state = if self.bypassed {
+            tr!(" · bypassed")
+        } else {
+            String::new()
+        };
+        if self.parameter_count == 1 {
+            tr_args!(
+                "{name}{vendor} · {count} parameter{state}",
+                "name" => &self.name,
+                "vendor" => vendor,
+                "count" => self.parameter_count,
+                "state" => state
+            )
+        } else {
+            tr_args!(
+                "{name}{vendor} · {count} parameters{state}",
+                "name" => &self.name,
+                "vendor" => vendor,
+                "count" => self.parameter_count,
+                "state" => state
+            )
+        }
     }
 }
 
@@ -368,10 +381,10 @@ impl ClapRackState {
         self.selected_preset = Some(index);
         let plugin_declares_state = view.rack.has_state;
         self.announce(match (had_state, plugin_declares_state) {
-            (true, _) => format!("Saved preset \u{201c}{}\u{201d}", pending.name),
-            (false, false) => format!(
-                "Saved preset \u{201c}{}\u{201d} (parameters only — the plugin exposes no state)",
-                pending.name
+            (true, _) => tr_args!("Saved preset “{name}”", "name" => &pending.name),
+            (false, false) => tr_args!(
+                "Saved preset “{name}” (parameters only — the plugin exposes no state)",
+                "name" => &pending.name
             ),
             (false, true) => format!(
                 "Saved preset \u{201c}{}\u{201d} (parameters only — the plugin did not return its state)",
