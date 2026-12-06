@@ -96,12 +96,12 @@ pub fn render_info_icon_button(
     // the control's accessible name, so the button used to be an unnamed node
     // in the accessibility tree.
     resp.clone()
-        .on_hover_text(format!("Details on {}", content.title));
+        .on_hover_text(tr_args!("Details on {title}", "title" => content.title));
     resp.widget_info(|| {
         egui::WidgetInfo::labeled(
             egui::Role::Button,
             true,
-            format!("Details on {}", content.title),
+            tr_args!("Details on {title}", "title" => content.title),
         )
     });
 

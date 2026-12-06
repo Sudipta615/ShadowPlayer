@@ -190,7 +190,8 @@ pub(super) fn render_graphic_eq_tab(
             {
                 state.is_saving_preset = !state.is_saving_preset;
                 if state.is_saving_preset && state.new_preset_name.is_empty() {
-                    state.new_preset_name = format!("Preset {}", state.custom_presets.len() + 1);
+                    state.new_preset_name =
+                        tr_args!("Preset {n}", "n" => state.custom_presets.len() + 1);
                 }
             }
 
