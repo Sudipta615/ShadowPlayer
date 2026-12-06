@@ -203,6 +203,13 @@ pub(super) fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
 pub(super) fn color_wheel_widget(ui: &mut egui::Ui, color: &mut Color32, theme: &Theme) -> bool {
     let size = 110.0;
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::click_and_drag());
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Slider,
+            true,
+            tr!("Hue and saturation color wheel"),
+        )
+    });
     let center = rect.center();
     let radius = (size / 2.0 - 4.0).max(1.0);
 

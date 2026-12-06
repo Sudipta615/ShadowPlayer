@@ -379,17 +379,17 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
                     egui::Role::Button,
                     true,
                     if ascending {
-                        "Sort ascending — activate for descending"
+                        tr!("Sort ascending — activate for descending")
                     } else {
-                        "Sort descending — activate for ascending"
+                        tr!("Sort descending — activate for ascending")
                     },
                 )
             });
             if dir_resp
                 .on_hover_text(if ascending {
-                    "Ascending — click for descending"
+                    tr!("Ascending — click for descending")
                 } else {
-                    "Descending — click for ascending"
+                    tr!("Descending — click for ascending")
                 })
                 .clicked()
             {
