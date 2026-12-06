@@ -101,21 +101,55 @@ pub fn render_main_playback_view(
                                 )
                                 .clicked()
                             };
-                            for artist in result.artists.iter().take(4) {
+                            // Chips are capped per group for layout, but
+                            // never silently: the overflow count is shown
+                            // so a truncated group reads as truncated.
+                            let chip_cap = 12;
+                            for artist in result.artists.iter().take(chip_cap) {
                                 if chip(ui, format!("Artist: {artist}")) {
                                     view_action.search_query = Some(artist.clone());
                                 }
                             }
-                            for album in result.albums.iter().take(4) {
+                            if result.artists.len() > chip_cap {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "+{} more artists",
+                                        result.artists.len() - chip_cap
+                                    ))
+                                    .font(crate::theme::font(11.0))
+                                    .color(theme.text_muted),
+                                );
+                            }
+                            for album in result.albums.iter().take(chip_cap) {
                                 if chip(ui, format!("Album: {album}")) {
                                     view_action.search_query = Some(album.clone());
                                 }
                             }
-                            for playlist in result.playlists.iter().take(4) {
+                            if result.albums.len() > chip_cap {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "+{} more albums",
+                                        result.albums.len() - chip_cap
+                                    ))
+                                    .font(crate::theme::font(11.0))
+                                    .color(theme.text_muted),
+                                );
+                            }
+                            for playlist in result.playlists.iter().take(chip_cap) {
                                 if chip(ui, format!("Playlist: {}", playlist.name)) {
                                     view_action.switch_nav = Some(NavItem::Playlist(playlist.id));
                                     view_action.search_query = Some(String::new());
                                 }
+                            }
+                            if result.playlists.len() > chip_cap {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "+{} more playlists",
+                                        result.playlists.len() - chip_cap
+                                    ))
+                                    .font(crate::theme::font(11.0))
+                                    .color(theme.text_muted),
+                                );
                             }
                         });
                     });
