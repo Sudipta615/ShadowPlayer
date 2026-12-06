@@ -118,15 +118,18 @@ impl ShadowPlayerApp {
                     self.media_tools.cd_progress = None;
                     match result {
                         Ok(report) => {
-                            self.media_tools.cd_message = Some(format!(
-                                "Ripped {} file(s){}",
-                                report.files.len(),
-                                if report.warnings.is_empty() {
-                                    String::new()
-                                } else {
-                                    format!(" · {} warning(s)", report.warnings.len())
-                                }
-                            ));
+                            self.media_tools.cd_message = Some(if report.warnings.is_empty() {
+                                tr_args!(
+                                    "Ripped {count} file(s)",
+                                    "count" => report.files.len()
+                                )
+                            } else {
+                                tr_args!(
+                                    "Ripped {count} file(s) · {warnings} warning(s)",
+                                    "count" => report.files.len(),
+                                    "warnings" => report.warnings.len()
+                                )
+                            });
                             self.media_tools.cd_error = None;
                             if !report.warnings.is_empty() {
                                 self.toasts.warning(report.warnings.join("; "));

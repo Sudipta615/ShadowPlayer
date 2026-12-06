@@ -154,12 +154,19 @@ impl MediaToolsModalState {
 
     pub fn apply_disc(&mut self, disc: CdDisc) {
         self.cd_selected = disc.tracks.iter().map(|track| track.number).collect();
-        self.cd_message = Some(format!(
-            "{} audio track{} · {:.0} min",
-            disc.tracks.len(),
-            if disc.tracks.len() == 1 { "" } else { "s" },
-            disc.total_duration_secs() / 60.0
-        ));
+        self.cd_message = Some(if disc.tracks.len() == 1 {
+            tr_args!(
+                "{count} audio track · {minutes} min",
+                "count" => disc.tracks.len(),
+                "minutes" => format!("{:.0}", disc.total_duration_secs() / 60.0)
+            )
+        } else {
+            tr_args!(
+                "{count} audio tracks · {minutes} min",
+                "count" => disc.tracks.len(),
+                "minutes" => format!("{:.0}", disc.total_duration_secs() / 60.0)
+            )
+        });
         self.cd_error = None;
         self.disc = Some(disc);
     }
