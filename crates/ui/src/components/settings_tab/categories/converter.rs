@@ -125,7 +125,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                 ui.horizontal(|ui| {
                     let mut dir_str = state.converter_output_dir.to_string_lossy().into_owned();
                     let edit = egui::TextEdit::singleline(&mut dir_str)
-                        .hint_text("Default (source file directory)")
+                        .hint_text(tr!("Default (source file directory)"))
                         .desired_width(240.0)
                         .font(crate::theme::font(12.0));
                     if ui.add(edit).changed() {
@@ -273,7 +273,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                         if ui
                             .add(
                                 egui::Button::new(
-                                    egui::RichText::new("Cancel")
+                                    egui::RichText::new(tr!("Cancel"))
                                         .font(crate::theme::font(12.0))
                                         .strong()
                                         .color(crate::theme::on_fill(theme.destructive)),
@@ -292,7 +292,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                         .add_enabled(
                             can_start,
                             egui::Button::new(
-                                egui::RichText::new("Start Conversion")
+                                egui::RichText::new(tr!("Start Conversion"))
                                     .font(crate::theme::font(12.0))
                                     .strong()
                                     .color(if can_start {

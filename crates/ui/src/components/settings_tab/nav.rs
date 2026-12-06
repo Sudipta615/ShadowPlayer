@@ -24,7 +24,7 @@ pub(super) fn render_view_mode_toggle_pill(
 
         let std_btn = ui.add(
             egui::Button::new(
-                egui::RichText::new("Standard")
+                egui::RichText::new(tr!("Standard"))
                     .font(crate::theme::font(11.0))
                     .strong()
                     .color(if !is_pro {
@@ -58,7 +58,7 @@ pub(super) fn render_view_mode_toggle_pill(
 
         let pro_btn = ui.add(
             egui::Button::new(
-                egui::RichText::new("Pro Studio")
+                egui::RichText::new(tr!("Pro Studio"))
                     .font(crate::theme::font(11.0))
                     .strong()
                     .color(if is_pro {

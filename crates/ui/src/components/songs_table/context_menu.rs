@@ -74,7 +74,7 @@ pub(super) fn render_track_context_menu(
     if bulk {
         // Bulk favourite is add-all (the bulk bar's semantics); it never
         // removes, so the label does not depend on the clicked track.
-        if ui.button("Add to Favorites").clicked() {
+        if ui.button(tr!("Add to Favorites")).clicked() {
             action.favorite_selected = true;
             ui.close();
         }
@@ -131,7 +131,7 @@ pub(super) fn render_track_context_menu(
         if !playlists.is_empty() {
             ui.separator();
         }
-        if ui.button("Create new playlist…").clicked() {
+        if ui.button(tr!("Create new playlist…")).clicked() {
             action.create_playlist = true;
             ui.close();
         }
@@ -161,7 +161,7 @@ pub(super) fn render_track_context_menu(
         ui.close();
     }
 
-    if ui.button("Auto-Tag with MusicBrainz…").clicked() {
+    if ui.button(tr!("Auto-Tag with MusicBrainz…")).clicked() {
         action.autotag_track = Some(track.id);
         ui.close();
     }

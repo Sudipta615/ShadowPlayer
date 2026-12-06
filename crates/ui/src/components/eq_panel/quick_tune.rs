@@ -32,7 +32,7 @@ pub(super) fn render_quick_tune_view(
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, theme.space_xs);
                 ui.label(
-                    egui::RichText::new("Acoustic Profile:")
+                    egui::RichText::new(tr!("Acoustic Profile:"))
                         .font(crate::theme::font(11.5))
                         .strong()
                         .color(theme.text_secondary),
@@ -171,14 +171,14 @@ pub(super) fn render_quick_tune_view(
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new("Need 64-band control, AutoEQ targets, multiband dynamics, or creative effects?")
+                        egui::RichText::new(tr!("Need 64-band control, AutoEQ targets, multiband dynamics, or creative effects?"))
                             .font(crate::theme::font(11.0))
                             .color(theme.text_secondary),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .button(
-                                egui::RichText::new("Open Studio Pro Mode →")
+                                egui::RichText::new(tr!("Open Studio Pro Mode →"))
                                     .font(crate::theme::font(11.5))
                                     .color(theme.accent_highlight),
                             )
@@ -226,7 +226,7 @@ fn render_crossfeed_quick_card(
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
                     ui.label(
-                        egui::RichText::new("Headphone Crossfeed")
+                        egui::RichText::new(tr!("Headphone Crossfeed"))
                             .font(crate::theme::font(13.5))
                             .strong()
                             .color(theme.text_primary),

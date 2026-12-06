@@ -117,7 +117,7 @@ pub(in crate::components::eq_panel) fn render_tab_navigation(
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xs, 0.0);
                 ui.label(
-                    egui::RichText::new("Equalizer Engine:")
+                    egui::RichText::new(tr!("Equalizer Engine:"))
                         .font(crate::theme::font(10.5))
                         .color(theme.text_muted),
                 );

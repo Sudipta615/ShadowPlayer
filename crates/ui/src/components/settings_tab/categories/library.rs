@@ -307,7 +307,7 @@ pub(in crate::components::settings_tab) fn render_library_category(
             if ui
                 .add(
                     egui::Button::new(
-                        egui::RichText::new("Open Themes & Appearance →")
+                        egui::RichText::new(tr!("Open Themes & Appearance →"))
                             .font(crate::theme::font(12.0))
                             .strong()
                             .color(crate::theme::on_fill(theme.accent)),

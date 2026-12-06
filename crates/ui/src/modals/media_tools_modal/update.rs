@@ -36,7 +36,7 @@ pub(super) fn render_update(
                 .font(crate::theme::mono_font(10.5))
                 .color(theme.text_secondary),
         );
-        if ui.button("Choose…").clicked() {
+        if ui.button(tr!("Choose…")).clicked() {
             actions.pick_update_dir = true;
         }
     });
@@ -110,7 +110,7 @@ pub(super) fn render_update(
                     .add_enabled(
                         state.update_enabled && !state.busy,
                         egui::Button::new(
-                            egui::RichText::new("Download and Verify")
+                            egui::RichText::new(tr!("Download and Verify"))
                                 .color(egui::Color32::WHITE)
                                 .strong(),
                         )
@@ -131,21 +131,21 @@ pub(super) fn render_update(
             }
             Some(_) => {
                 ui.label(
-                    egui::RichText::new("This is the newest release for your platform.")
+                    egui::RichText::new(tr!("This is the newest release for your platform."))
                         .font(crate::theme::font(11.0))
                         .color(theme.bit_perfect_green),
                 );
             }
             None => {
                 ui.label(
-                    egui::RichText::new("This release publishes no build for this platform.")
+                    egui::RichText::new(tr!("This release publishes no build for this platform."))
                         .font(crate::theme::font(11.0))
                         .color(theme.warning_yellow),
                 );
             }
         }
 
-        if ui.button("Open Release Page").clicked() {
+        if ui.button(tr!("Open Release Page")).clicked() {
             actions.open_release_page = true;
         }
     }

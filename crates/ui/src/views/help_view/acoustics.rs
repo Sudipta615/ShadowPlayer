@@ -173,7 +173,7 @@ pub(super) fn render_equalizer_tab(ui: &mut egui::Ui, state: &mut HelpState, the
         );
         ui.add_space(6.0);
         egui::CollapsingHeader::new(
-            egui::RichText::new("AutoEQ MIT license")
+            egui::RichText::new(tr!("AutoEQ MIT license"))
                 .font(crate::theme::font(11.5))
                 .color(theme.text_primary),
         )

@@ -21,10 +21,10 @@ pub(super) fn render_export(
     ui.add_space(theme.space_md);
 
     row(ui, theme, "Source files", |ui| {
-        if ui.button("Add Files…").clicked() {
+        if ui.button(tr!("Add Files…")).clicked() {
             actions.pick_export_files = true;
         }
-        if !state.export_inputs.is_empty() && ui.button("Clear").clicked() {
+        if !state.export_inputs.is_empty() && ui.button(tr!("Clear")).clicked() {
             actions.clear_export_files = true;
         }
         ui.label(
@@ -72,7 +72,7 @@ pub(super) fn render_export(
                 .font(crate::theme::mono_font(10.5))
                 .color(theme.text_secondary),
         );
-        if ui.button("Choose…").clicked() {
+        if ui.button(tr!("Choose…")).clicked() {
             actions.pick_export_output = true;
         }
     });
@@ -109,7 +109,7 @@ pub(super) fn render_export(
         .add_enabled(
             !state.busy && !state.export_inputs.is_empty(),
             egui::Button::new(
-                egui::RichText::new("Export")
+                egui::RichText::new(tr!("Export"))
                     .color(egui::Color32::WHITE)
                     .strong(),
             )

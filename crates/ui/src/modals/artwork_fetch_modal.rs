@@ -56,7 +56,7 @@ pub fn show_artwork_fetch_modal(
             if state.progress.running {
                 // ── Progress view ──────────────────────────────────────────
                 ui.label(
-                    egui::RichText::new("Querying MusicBrainz Cover Art Archive & mirrors…")
+                    egui::RichText::new(tr!("Querying MusicBrainz Cover Art Archive & mirrors…"))
                         .color(theme.text_secondary)
                         .size(13.0),
                 );
@@ -116,7 +116,7 @@ pub fn show_artwork_fetch_modal(
                 ui.horizontal(|ui| {
                     if ui
                         .button(
-                            egui::RichText::new("Cancel")
+                            egui::RichText::new(tr!("Cancel"))
                                 .color(theme.destructive)
                                 .size(13.0),
                         )
@@ -128,7 +128,7 @@ pub fn show_artwork_fetch_modal(
             } else if state.finished {
                 // ── Finished view ──────────────────────────────────────────
                 ui.label(
-                    egui::RichText::new("Artwork scan completed!")
+                    egui::RichText::new(tr!("Artwork scan completed!"))
                         .color(theme.bit_perfect_green)
                         .strong()
                         .size(15.0),
@@ -145,7 +145,7 @@ pub fn show_artwork_fetch_modal(
 
                 ui.add_space(16.0);
                 if ui
-                    .button(egui::RichText::new("Done").color(theme.text_primary))
+                    .button(egui::RichText::new(tr!("Done")).color(theme.text_primary))
                     .clicked()
                 {
                     state.close();
@@ -188,7 +188,7 @@ pub fn show_artwork_fetch_modal(
 
                 ui.horizontal(|ui| {
                     let btn = egui::Button::new(
-                        egui::RichText::new("Start Downloading Artwork")
+                        egui::RichText::new(tr!("Start Downloading Artwork"))
                             .color(theme.text_primary)
                             .strong(),
                     )
@@ -199,7 +199,7 @@ pub fn show_artwork_fetch_modal(
                     }
 
                     if ui
-                        .button(egui::RichText::new("Close").color(theme.text_muted))
+                        .button(egui::RichText::new(tr!("Close")).color(theme.text_muted))
                         .clicked()
                     {
                         state.close();

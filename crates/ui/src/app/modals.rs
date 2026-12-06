@@ -41,7 +41,7 @@ impl ShadowPlayerApp {
                     }
                     ui.add_space(theme.space_sm);
                     if ui
-                        .button(egui::RichText::new("Cancel").font(crate::theme::font(13.5)))
+                        .button(egui::RichText::new(tr!("Cancel")).font(crate::theme::font(13.5)))
                         .clicked()
                     {
                         cancelled = true;

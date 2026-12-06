@@ -257,7 +257,7 @@ pub fn show_media_tools_modal(
                         .font(crate::theme::font(12.0))
                         .color(theme.accent_highlight),
                     );
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(tr!("Cancel")).clicked() {
                         actions.cancel = true;
                     }
                 });

@@ -710,13 +710,15 @@ pub(super) fn render_bulk_bar(
                     action.organize_selected = true;
                 }
                 if ui
-                    .button(egui::RichText::new("Auto-Tag").font(crate::theme::font(12.0)))
+                    .button(egui::RichText::new(tr!("Auto-Tag")).font(crate::theme::font(12.0)))
                     .clicked()
                 {
                     action.autotag_selected = true;
                 }
                 if ui
-                    .button(egui::RichText::new("Fetch Artwork").font(crate::theme::font(12.0)))
+                    .button(
+                        egui::RichText::new(tr!("Fetch Artwork")).font(crate::theme::font(12.0)),
+                    )
                     .clicked()
                 {
                     action.fetch_artwork_selected = true;

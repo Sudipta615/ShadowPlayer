@@ -26,7 +26,7 @@ pub(super) fn render_cd(
     row(ui, theme, "Drive", |ui| {
         let device_edit = ui.add(
             egui::TextEdit::singleline(&mut state.cd_device)
-                .hint_text("/dev/sr0 — blank uses the system default")
+                .hint_text(tr!("/dev/sr0 — blank uses the system default"))
                 .desired_width(260.0),
         );
         if first_frame {
@@ -67,7 +67,7 @@ pub(super) fn render_cd(
                 .font(crate::theme::mono_font(10.5))
                 .color(theme.text_secondary),
         );
-        if ui.button("Choose…").clicked() {
+        if ui.button(tr!("Choose…")).clicked() {
             actions.pick_cd_output = true;
         }
     });

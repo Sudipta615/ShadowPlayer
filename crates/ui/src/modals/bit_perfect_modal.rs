@@ -390,7 +390,7 @@ pub fn show_bit_perfect_modal(
                             ui.horizontal(|ui| {
                                 paint_status_dot(ui, theme.accent_highlight, 3.5);
                                 ui.label(
-                                    egui::RichText::new("DSP processing active in audio pipeline")
+                                    egui::RichText::new(tr!("DSP processing active in audio pipeline"))
                                         .font(crate::theme::font(11.5))
                                         .color(theme.text_secondary),
                                 );
