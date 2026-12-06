@@ -89,14 +89,14 @@ impl DspState {
         let view = session.clap_view();
 
         if !view.rack.is_loaded() {
-            self.clap_rack.announce(format!(
-                "Load {} before recalling \u{201c}{}\u{201d}",
-                if preset.plugin_name.is_empty() {
-                    "the plugin"
+            self.clap_rack.announce(tr_args!(
+                "Load {plugin} before recalling “{name}”",
+                "plugin" => if preset.plugin_name.is_empty() {
+                    tr!("the plugin")
                 } else {
-                    &preset.plugin_name
+                    preset.plugin_name.clone()
                 },
-                preset.name
+                "name" => &preset.name
             ));
             return;
         }
@@ -108,11 +108,11 @@ impl DspState {
             .map(|p| p.id.clone())
             .unwrap_or_default();
         if !preset.matches_plugin(&loaded_id) {
-            self.clap_rack.announce(format!(
-                "\u{201c}{}\u{201d} was captured from {}, not {}",
-                preset.name,
-                preset.plugin_name,
-                view.rack.display_name()
+            self.clap_rack.announce(tr_args!(
+                "“{name}” was captured from {from}, not {to}",
+                "name" => &preset.name,
+                "from" => &preset.plugin_name,
+                "to" => view.rack.display_name()
             ));
             return;
         }
@@ -132,15 +132,14 @@ impl DspState {
         }
 
         self.clap_rack.selected_preset = Some(index);
-        self.clap_rack.announce(format!(
-            "Recalled \u{201c}{}\u{201d}{}",
-            preset.name,
-            if restored_state {
-                ""
-            } else {
-                " (parameter values only)"
-            }
-        ));
+        self.clap_rack.announce(if restored_state {
+            tr_args!("Recalled “{name}”", "name" => &preset.name)
+        } else {
+            tr_args!(
+                "Recalled “{name}” (parameter values only)",
+                "name" => &preset.name
+            )
+        });
     }
 
     /// Complete a preset save once the engine hands over the plugin's state.
