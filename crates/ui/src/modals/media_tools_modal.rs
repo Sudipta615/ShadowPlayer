@@ -69,6 +69,9 @@ impl ExportChoice {
 pub struct MediaToolsModalState {
     pub is_open: bool,
     pub tab: MediaToolsTab,
+    /// Whether the modal was open last frame; parks keyboard focus in
+    /// the active tab's first text field on the first frame only.
+    pub was_open: bool,
 
     // CD extraction
     pub cd_device: String,
@@ -113,6 +116,7 @@ impl Default for MediaToolsModalState {
         Self {
             is_open: false,
             tab: MediaToolsTab::Cd,
+            was_open: false,
             cd_device: String::new(),
             cd_output_dir: music.join("CD Rips"),
             cd_format: RipFormat::Flac24,
@@ -195,8 +199,11 @@ pub fn show_media_tools_modal(
 ) -> MediaToolsActions {
     let mut actions = MediaToolsActions::default();
     if !state.is_open {
+        state.was_open = false;
         return actions;
     }
+    let first_frame = !state.was_open;
+    state.was_open = true;
 
     let closed = crate::dialog::show_modal_scrollable(
         ctx,
@@ -258,7 +265,7 @@ pub fn show_media_tools_modal(
             }
 
             match state.tab {
-                MediaToolsTab::Cd => render_cd(ui, state, theme, &mut actions),
+                MediaToolsTab::Cd => render_cd(ui, state, theme, &mut actions, first_frame),
                 MediaToolsTab::Export => render_export(ui, state, theme, &mut actions),
                 MediaToolsTab::Update => render_update(ui, state, theme, &mut actions),
             }

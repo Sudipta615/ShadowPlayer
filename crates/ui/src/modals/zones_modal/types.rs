@@ -24,6 +24,9 @@ pub struct ZoneManagerModalState {
     pub rule_op: SmartOp,
     pub rule_val: String,
     pub rule_priority: i32,
+    /// Whether the modal was open last frame; parks focus in the
+    /// active tab's first text field on the first frame only.
+    pub was_open: bool,
 }
 
 impl Default for ZoneManagerModalState {
@@ -40,6 +43,7 @@ impl Default for ZoneManagerModalState {
             rule_op: SmartOp::Equals,
             rule_val: "DSD".to_string(),
             rule_priority: 10,
+            was_open: false,
         }
     }
 }

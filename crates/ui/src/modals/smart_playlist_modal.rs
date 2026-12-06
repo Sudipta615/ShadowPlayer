@@ -23,6 +23,9 @@ pub struct SmartPlaylistEditorState {
     pub is_new: bool,
     /// Set whenever a widget changes the draft, so the caller re-evaluates.
     pub draft_dirty: bool,
+    /// Whether the editor was open last frame; parks keyboard focus in
+    /// the name field on the first frame only.
+    was_open: bool,
 }
 
 impl Default for SmartPlaylistEditorState {
@@ -32,6 +35,7 @@ impl Default for SmartPlaylistEditorState {
             draft: SmartPlaylist::draft(PlaylistId::new()),
             is_new: true,
             draft_dirty: false,
+            was_open: false,
         }
     }
 }
@@ -73,8 +77,11 @@ pub fn show_smart_playlist_editor(
 ) -> SmartPlaylistActions {
     let mut actions = SmartPlaylistActions::default();
     if !state.is_open {
+        state.was_open = false;
         return actions;
     }
+    let first_frame = !state.was_open;
+    state.was_open = true;
 
     let mut is_open = state.is_open;
     // The app's minimum window is 640 px wide; a fixed 640 px modal would be
@@ -110,6 +117,9 @@ pub fn show_smart_playlist_editor(
                             .hint_text(tr!(Msg::S9D8617B1A686A83D))
                             .desired_width(ui.available_width()),
                     );
+                    if first_frame {
+                        edit.request_focus();
+                    }
                     if edit.changed() {
                         state.draft_dirty = true;
                     }

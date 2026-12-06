@@ -10,6 +10,7 @@ pub(super) fn render_cd(
     state: &mut MediaToolsModalState,
     theme: &Theme,
     actions: &mut MediaToolsActions,
+    first_frame: bool,
 ) {
     ui.label(
         egui::RichText::new(
@@ -23,11 +24,14 @@ pub(super) fn render_cd(
     ui.add_space(theme.space_md);
 
     row(ui, theme, "Drive", |ui| {
-        ui.add(
+        let device_edit = ui.add(
             egui::TextEdit::singleline(&mut state.cd_device)
                 .hint_text("/dev/sr0 — blank uses the system default")
                 .desired_width(260.0),
         );
+        if first_frame {
+            device_edit.request_focus();
+        }
         if ui
             .add_enabled(!state.busy, egui::Button::new("Read Disc"))
             .clicked()

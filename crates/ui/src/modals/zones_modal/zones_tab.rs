@@ -14,6 +14,7 @@ pub fn render_zones_tab(
     available_devices: &[String],
     theme: &Theme,
     actions: &mut Vec<ZoneManagerAction>,
+    first_frame: bool,
 ) {
     let active_id = coordinator.active_zone_id();
     let all_zones = coordinator.all_zones();
@@ -298,11 +299,14 @@ pub fn render_zones_tab(
     // Create New Zone Section
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new("New Zone:").strong().size(13.0));
-        ui.add(
+        let zone_name_edit = ui.add(
             egui::TextEdit::singleline(&mut state.new_zone_name)
                 .hint_text("Zone Name (e.g. Office DAC)")
                 .desired_width(180.0),
         );
+        if first_frame {
+            zone_name_edit.request_focus();
+        }
 
         let dev_label = if state.new_zone_device.is_empty() {
             "Select Device (Optional)"

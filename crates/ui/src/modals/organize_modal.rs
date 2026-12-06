@@ -52,6 +52,9 @@ pub struct OrganizeState {
     /// True once an apply has run in this session, so the app knows to refresh
     /// the library and rebuild its watchers.
     pub applied: bool,
+    /// Whether the modal was open last frame; parks keyboard focus in
+    /// the pattern field on the first frame only.
+    was_open: bool,
 }
 
 impl OrganizeState {
@@ -142,8 +145,11 @@ pub fn show_organize_modal(
 ) -> OrganizeActions {
     let mut actions = OrganizeActions::default();
     if !state.is_open {
+        state.was_open = false;
         return actions;
     }
+    let first_frame = !state.was_open;
+    state.was_open = true;
 
     // Keep the preview live while typing, without rebuilding on every frame.
     if let Some(remaining) = state.rebuild_if_due() {
@@ -182,6 +188,9 @@ pub fn show_organize_modal(
                     .desired_width(380.0)
                     .font(crate::theme::font(12.5)),
             );
+            if first_frame {
+                response.request_focus();
+            }
             if response.changed() {
                 state.plan_dirty = true;
             }

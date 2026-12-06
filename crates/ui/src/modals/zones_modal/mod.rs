@@ -22,8 +22,11 @@ pub fn show_zone_manager_modal(
 ) -> Vec<ZoneManagerAction> {
     let mut actions = Vec::new();
     if !state.is_open {
+        state.was_open = false;
         return actions;
     }
+    let first_frame = !state.was_open;
+    state.was_open = true;
 
     let mut is_open = state.is_open;
 
@@ -67,10 +70,18 @@ pub fn show_zone_manager_modal(
                         available_devices,
                         theme,
                         &mut actions,
+                        first_frame,
                     );
                 }
                 ZoneModalTab::RoutingRules => {
-                    rules_tab::render_rules_tab(ui, state, coordinator, theme, &mut actions);
+                    rules_tab::render_rules_tab(
+                        ui,
+                        state,
+                        coordinator,
+                        theme,
+                        &mut actions,
+                        first_frame,
+                    );
                 }
             }
         });

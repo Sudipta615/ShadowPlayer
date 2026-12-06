@@ -15,6 +15,7 @@ pub fn render_rules_tab(
     coordinator: &ZoneCoordinator,
     theme: &Theme,
     actions: &mut Vec<ZoneManagerAction>,
+    first_frame: bool,
 ) {
     ui.add_space(4.0);
     ui.label(
@@ -140,11 +141,14 @@ pub fn render_rules_tab(
                 .color(theme.text_secondary)
                 .size(12.0),
         );
-        ui.add(
+        let rule_name_edit = ui.add(
             egui::TextEdit::singleline(&mut state.rule_name)
                 .hint_text("e.g. Route DSD or 5.1 Multichannel")
                 .desired_width(180.0),
         );
+        if first_frame {
+            rule_name_edit.request_focus();
+        }
 
         ui.label(
             egui::RichText::new("Target Zone:")
