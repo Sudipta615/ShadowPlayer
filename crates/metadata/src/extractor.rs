@@ -203,18 +203,6 @@ fn extract_bpm_from_tagged(tagged: &lofty::file::TaggedFile) -> Option<u16> {
     parse_bpm(raw)
 }
 
-/// Read a track's tempo from its tags.
-///
-/// `TBPM`, `tmpo` and the MP4 `tmpo` atom all arrive as `IntegerBpm`; a few
-/// taggers write the free-form `BPM` key instead. Both are accepted, and a
-/// decimal value (`"128.5"`) is rounded because [`domain::models::Track`]
-/// stores a whole number of beats per minute.
-#[allow(dead_code)]
-fn extract_bpm(path: &Path) -> Option<u16> {
-    let tagged = lofty::read_from_path(path).ok()?;
-    extract_bpm_from_tagged(&tagged)
-}
-
 /// Parse the tag's textual tempo, tolerating `"128"`, `"128.0"` and `"128 BPM"`.
 fn parse_bpm(raw: &str) -> Option<u16> {
     let number: String = raw

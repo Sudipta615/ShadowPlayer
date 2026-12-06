@@ -71,8 +71,6 @@ macro_rules! for_each_optional_color_token {
         }
     };
 }
-#[allow(unused_imports)]
-pub(crate) use for_each_optional_color_token;
 
 macro_rules! make_token_str_slice {
     ($($token:ident),* $(,)?) => {
