@@ -4,7 +4,7 @@ pub use engine::events::{EngineEvent, OutputEvent};
 pub use engine::playback_info::{BitPerfectCause, PlaybackInfo, PlaybackState};
 pub use engine::playlist::RepeatMode;
 pub use engine::{AudioEngine, AudioSource, EngineCommand, EngineConfig, EngineHandle};
-use log::{info, warn};
+use log::info;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,6 +27,9 @@ pub enum SessionError {
 pub struct AudioSession {
     handle: EngineHandle,
     running: Arc<AtomicBool>,
+    /// Set once a command has failed on a closed channel, so a dead
+    /// engine logs one clear line instead of one per command forever.
+    command_failure_logged: AtomicBool,
     worker_thread: Option<std::thread::JoinHandle<()>>,
     /// The threads that forward engine/output events onto the channels the UI
     /// drains. Kept so `Drop` can join them.
@@ -60,7 +63,14 @@ impl AudioSession {
         config.loudness.background_scan_enabled = false;
         let mut engine = AudioEngine::new(config)?;
         if let Err(e) = engine.start() {
-            log::warn!("Audio Engine failed to start output hardware: {e}");
+            // Not fatal here: device-less machines (headless servers, CI)
+            // still get a session whose reported output state stays
+            // honest via the engine's own fallback reporting. But it is
+            // an error, not a warning — the user must be able to find it.
+            log::error!(
+                "Audio Engine failed to start output hardware: {e}; \
+                 continuing without output (playback will report fallback state)"
+            );
         }
         let handle = engine.handle();
         handle.analyzer().set_enabled(false);
@@ -130,6 +140,7 @@ impl AudioSession {
         Ok(Self {
             handle,
             running,
+            command_failure_logged: AtomicBool::new(false),
             worker_thread: Some(worker_thread),
             forwarder_threads: vec![forwarder],
             event_rx,
@@ -189,6 +200,7 @@ impl AudioSession {
         Ok(Self {
             handle,
             running,
+            command_failure_logged: AtomicBool::new(false),
             worker_thread: Some(worker_thread),
             forwarder_threads: vec![forwarder],
             event_rx,
@@ -206,7 +218,14 @@ impl AudioSession {
         match self.handle.send_command(command) {
             Ok(()) => true,
             Err(_) => {
-                warn!("The engine command channel is closed; the command was dropped");
+                // Once only: a dead engine would otherwise log this per
+                // command, per frame, forever — burying the one line
+                // that matters under thousands of repeats.
+                if !self.command_failure_logged.swap(true, Ordering::Relaxed) {
+                    log::error!(
+                        "The engine command channel is closed; further commands will be dropped"
+                    );
+                }
                 false
             }
         }
