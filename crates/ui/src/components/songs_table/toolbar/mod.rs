@@ -1,12 +1,16 @@
 //! The songs-table toolbar: title, view controls, sorting, filter chips,
 //! column-preset menu, and the multi-select action bar.
+//!
+//! Façade: `SORT_FIELDS` and `render_toolbar` live here; the Columns menu
+//! helpers (`presets`) and the selection strip (`bulk_bar`) are submodules.
 
-use super::columns::{ColumnPreset, SongColumn};
+use super::columns::ColumnPreset;
 use super::prefs::{QuickFilter, RowDensity};
 use super::SongsTableAction;
 use crate::theme::Theme;
-use domain::models::{Playlist, SortField, SortOrder};
+use domain::models::{SortField, SortOrder};
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use presets::{quick_filter_tooltip, render_column_preset_menu, sort_field_label};
 
 /// Everything the toolbar needs, borrowed from the table for one frame.
 pub(super) struct TableToolbar<'a, 'b> {
@@ -462,7 +466,7 @@ pub(super) fn render_toolbar(ui: &mut Ui, toolbar: &mut TableToolbar<'_, '_>) {
 }
 
 /// The sort fields offered by the sort menu, in the order they are listed.
-const SORT_FIELDS: &[(SortField, &str)] = &[
+pub(super) const SORT_FIELDS: &[(SortField, &str)] = &[
     (SortField::TrackNumber, "Track"),
     (SortField::Title, "Title"),
     (SortField::Artist, "Artist"),
@@ -479,282 +483,7 @@ const SORT_FIELDS: &[(SortField, &str)] = &[
     (SortField::SampleRate, "Sample Rate"),
 ];
 
-/// The short name of a sort field, as shown on the sort pill.
-fn sort_field_label(field: SortField) -> &'static str {
-    SORT_FIELDS
-        .iter()
-        .find(|(f, _)| *f == field)
-        .map(|(_, label)| *label)
-        .unwrap_or("Title")
-}
+mod bulk_bar;
+mod presets;
 
-/// A one-line explanation of what a quick-filter chip does.
-fn quick_filter_tooltip(filter: QuickFilter) -> String {
-    match filter {
-        QuickFilter::All => "Show every track".to_string(),
-        QuickFilter::ForYou => {
-            tr!("A local mix that learns from what you play, skip, like and rate")
-        }
-        QuickFilter::Lossless => "Show only lossless tracks (FLAC, ALAC, WAV, DSD…)".to_string(),
-        QuickFilter::HiRes => "Show only Hi-Res tracks (above 48 kHz or 1000 kbps)".to_string(),
-        QuickFilter::Favorites => "Show only tracks you have favorited".to_string(),
-        QuickFilter::Played => "Show only tracks you have played before".to_string(),
-        QuickFilter::Rating => "Show only tracks with at least one star".to_string(),
-    }
-}
-
-/// The "Columns" menu: load a saved layout, reorder columns, and save the
-/// current arrangement as a new preset.
-fn render_column_preset_menu(
-    ui: &mut Ui,
-    column_preset: &ColumnPreset,
-    column_preset_names: &[String],
-    active_preset: usize,
-    preset_name_draft: &mut String,
-    theme: &Theme,
-    action: &mut SongsTableAction,
-) {
-    ui.scope(|ui| {
-        ui.visuals_mut().widgets.inactive.weak_bg_fill = theme.bg_pill;
-        ui.visuals_mut().widgets.inactive.bg_fill = theme.bg_pill;
-        ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, theme.border_subtle);
-        ui.visuals_mut().widgets.inactive.corner_radius = CornerRadius::same(theme.radius_md);
-        ui.visuals_mut().widgets.hovered.weak_bg_fill = theme.bg_card_hover;
-        ui.visuals_mut().widgets.hovered.bg_fill = theme.bg_card_hover;
-        ui.visuals_mut().widgets.hovered.bg_stroke = egui::Stroke::new(1.0, theme.border_subtle);
-        ui.visuals_mut().widgets.hovered.corner_radius = CornerRadius::same(theme.radius_md);
-        ui.visuals_mut().widgets.open.weak_bg_fill = theme.bg_card_active;
-        ui.visuals_mut().widgets.open.bg_fill = theme.bg_card_active;
-        ui.visuals_mut().widgets.open.bg_stroke = egui::Stroke::new(1.0, theme.accent);
-        ui.visuals_mut().widgets.open.corner_radius = CornerRadius::same(theme.radius_md);
-
-        ui.menu_button(
-            egui::RichText::new(tr!("Columns"))
-                .font(crate::theme::font(11.5))
-                .color(theme.text_secondary),
-            |ui| {
-                ui.set_min_width(240.0);
-                for (idx, name) in column_preset_names.iter().enumerate() {
-                    if ui.selectable_label(idx == active_preset, name).clicked() {
-                        action.select_column_preset = Some(idx);
-                        ui.close();
-                    }
-                }
-
-                ui.separator();
-                ui.label(
-                    egui::RichText::new(tr!("Column order"))
-                        .font(crate::theme::font(11.0))
-                        .strong()
-                        .color(theme.text_muted),
-                );
-
-                let mut edited = column_preset.clone();
-                let mut changed = false;
-                let count = edited.columns.len();
-                for (idx, column) in edited.columns.clone().iter().enumerate() {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(column.label())
-                                .font(crate::theme::font(11.5))
-                                .color(theme.text_primary),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if idx > 0 && ui.small_button("×").clicked() {
-                                edited.columns.remove(idx);
-                                edited.weights.remove(idx);
-                                changed = true;
-                            }
-                            if idx + 1 < count && ui.small_button("↓").clicked() {
-                                edited.move_column(idx, idx + 1);
-                                changed = true;
-                            }
-                            if idx > 0 && ui.small_button("↑").clicked() {
-                                edited.move_column(idx, idx - 1);
-                                changed = true;
-                            }
-                        });
-                    });
-                }
-
-                let missing: Vec<SongColumn> = SongColumn::OPTIONAL
-                    .iter()
-                    .copied()
-                    .filter(|column| !edited.columns.contains(column))
-                    .collect();
-                if !missing.is_empty() {
-                    ui.menu_button(tr!("Add column"), |ui| {
-                        for column in missing {
-                            if ui.button(column.label()).clicked() {
-                                edited.columns.push(column);
-                                edited.weights.push(column.default_weight());
-                                changed = true;
-                                ui.close();
-                            }
-                        }
-                    });
-                }
-
-                if changed {
-                    action.column_preset_changed = Some(edited.clone().normalized());
-                    action.column_preset_edited = true;
-                }
-
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(preset_name_draft)
-                            .hint_text(tr!("Preset name"))
-                            .desired_width(130.0),
-                    );
-                    if ui.button(tr!("Save as preset")).clicked() {
-                        action.save_column_preset = Some(edited.clone().normalized());
-                        ui.close();
-                    }
-                });
-                if ui.button(tr!("Reset this preset")).clicked() {
-                    let reset = ColumnPreset::factory(&column_preset.name).unwrap_or_else(|| {
-                        ColumnPreset {
-                            name: column_preset.name.clone(),
-                            ..ColumnPreset::default()
-                        }
-                    });
-                    action.column_preset_changed = Some(reset);
-                    ui.close();
-                }
-                if column_preset_names.len() > 1 && ui.button(tr!("Delete preset")).clicked() {
-                    action.delete_column_preset = true;
-                    ui.close();
-                }
-            },
-        );
-    });
-}
-
-/// The context-sensitive action strip shown while tracks are multi-selected.
-pub(super) fn render_bulk_bar(
-    ui: &mut Ui,
-    count: usize,
-    playlists: &[Playlist],
-    theme: &Theme,
-    action: &mut SongsTableAction,
-) {
-    egui::Frame::NONE
-        .fill(theme.bg_card)
-        .corner_radius(CornerRadius::same(theme.radius_md))
-        .stroke(Stroke::new(1.0_f32, theme.info))
-        .inner_margin(egui::Margin {
-            left: 10,
-            right: 10,
-            top: 6,
-            bottom: 6,
-        })
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(theme.space_md, 0.0);
-                ui.label(
-                    egui::RichText::new(format!("{count} selected"))
-                        .font(crate::theme::font(12.5))
-                        .strong()
-                        .color(theme.info),
-                );
-                ui.add_space(4.0);
-
-                if ui
-                    .button(egui::RichText::new(tr!("Play")).font(crate::theme::font(12.0)))
-                    .clicked()
-                {
-                    action.play_selected = true;
-                }
-                if ui
-                    .button(egui::RichText::new(tr!("Play Next")).font(crate::theme::font(12.0)))
-                    .clicked()
-                {
-                    action.queue_next_selected = true;
-                }
-                if ui
-                    .button(egui::RichText::new(tr!("Add to Queue")).font(crate::theme::font(12.0)))
-                    .clicked()
-                {
-                    action.add_selected_to_queue = true;
-                }
-                if ui
-                    .button(egui::RichText::new(tr!("Favorite")).font(crate::theme::font(12.0)))
-                    .clicked()
-                {
-                    action.favorite_selected = true;
-                }
-                ui.menu_button(
-                    egui::RichText::new(tr!("Rate")).font(crate::theme::font(12.0)),
-                    |ui| {
-                        for stars in 1..=5u8 {
-                            let label = match stars {
-                                1 => "1 star".to_string(),
-                                _ => format!("{stars} stars"),
-                            };
-                            if ui.button(label).clicked() {
-                                action.rate_selected = Some(stars);
-                                ui.close();
-                            }
-                        }
-                        if ui.button(tr!(Msg::SDA396F7DB3F6E8D7)).clicked() {
-                            action.rate_selected = Some(0);
-                            ui.close();
-                        }
-                    },
-                );
-                if ui
-                    .button(egui::RichText::new(tr!("Organize")).font(crate::theme::font(12.0)))
-                    .clicked()
-                {
-                    action.organize_selected = true;
-                }
-                if ui
-                    .button(egui::RichText::new(tr!("Auto-Tag")).font(crate::theme::font(12.0)))
-                    .clicked()
-                {
-                    action.autotag_selected = true;
-                }
-                if ui
-                    .button(
-                        egui::RichText::new(tr!("Fetch Artwork")).font(crate::theme::font(12.0)),
-                    )
-                    .clicked()
-                {
-                    action.fetch_artwork_selected = true;
-                }
-                if !playlists.is_empty() {
-                    ui.menu_button(
-                        egui::RichText::new(tr!("Add to Playlist")).font(crate::theme::font(12.0)),
-                        |ui| {
-                            for pl in playlists {
-                                if ui.button(&pl.name).clicked() {
-                                    action.add_selected_to_playlist = Some(pl.id);
-                                    ui.close();
-                                }
-                            }
-                        },
-                    );
-                }
-                if ui
-                    .button(
-                        egui::RichText::new(tr!("Remove"))
-                            .font(crate::theme::font(12.0))
-                            .color(theme.destructive),
-                    )
-                    .clicked()
-                {
-                    action.remove_selected = true;
-                }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .button(egui::RichText::new(tr!("Clear")).font(crate::theme::font(12.0)))
-                        .clicked()
-                    {
-                        action.clear_selection = true;
-                    }
-                });
-            });
-        });
-}
+pub(super) use bulk_bar::render_bulk_bar;
