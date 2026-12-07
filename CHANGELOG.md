@@ -6,8 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-*Development branch `experiment`: a full correctness, performance, and UX
-pass over the player (engine untouched). Not yet released.*
+## [0.34.0] - 2026-12-07
+
+*Released with audio-engine 1.15.1. The player and the engine are versioned
+separately and released together; the startup log prints both. This release
+merges the long-running `experiment` branch: a full correctness,
+performance, localization, and UX pass over the player.*
 
 ### Added
 - **Library backup & restore** (Settings → Library): validated,
@@ -64,6 +68,10 @@ pass over the player (engine untouched). Not yet released.*
 - The playlist editor searches through the shared library index.
 - Track context menu acts on the whole selection when invoked on a
   selected track, and always offers "Create new playlist…".
+- Engine: the output-status vocabulary (`OutputSampleFormat`,
+  `BitPerfectReport`, `VolumePath`, …) moved from `dsp::pipeline::format`
+  to its canonical home at `dsp::status`, with compatibility re-exports;
+  no behaviour change (audio-engine 1.15.1).
 
 ### Fixed
 - Playback accounting no longer registers phantom plays (zero-duration

@@ -4,7 +4,7 @@
 
 ### Independent, Headless, Bit-Perfect Audiophile Audio & DSP Engine built with pure Rust
 
-[![Version](https://img.shields.io/badge/version-1.15.0-blue.svg?style=flat-square&logo=rust)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-1.15.1-blue.svg?style=flat-square&logo=rust)](Cargo.toml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg?style=flat-square)](LICENSE-APACHE)
 [![MSRV](https://img.shields.io/badge/MSRV-1.98-orange.svg?style=flat-square&logo=rust)](Cargo.toml)
 [![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg?style=flat-square)](#-hardware-output-backends--os-integration)
@@ -177,7 +177,7 @@ The command exits non-zero if any check fails, so it can gate a release.
 
 The block below is a **captured run of `selftest`, taken on 1.4.0**. It is reproduced verbatim rather
 than re-labelled: the engine version in the output is the one that actually produced these numbers.
-It is therefore historical evidence, not a current result — the engine is now 1.15.0, and the
+It is therefore historical evidence, not a current result — the engine is now 1.15.1, and the
 `qualification-100% PASS` badge above is only as current as the last run somebody captured. Re-run
 `selftest` on the release you are shipping before treating the badge as a claim about that release.
 
