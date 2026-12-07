@@ -119,64 +119,92 @@ pub fn show_duplicates_modal(
                         .color(theme.text_muted),
                 );
             } else {
+                // Flattened rows (group headers + one row per copy)
+                // through show_rows: a library with thousands of
+                // duplicate copies must not build a widget per copy
+                // per frame. Track rows are two lines (title, path)
+                // in a fixed 40px cell.
+                let rows: Vec<(usize, Option<usize>)> = state
+                    .groups
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(gi, group)| {
+                        std::iter::once((gi, None)).chain(
+                            group
+                                .tracks
+                                .iter()
+                                .enumerate()
+                                .map(move |(ti, _)| (gi, Some(ti))),
+                        )
+                    })
+                    .collect();
+                let groups = &state.groups;
+                let selected = &mut state.selected;
                 egui::ScrollArea::vertical()
                     .id_salt("duplicates_scroll")
                     .auto_shrink([false, false])
                     .max_height(300.0)
-                    .show(ui, |ui| {
-                        for (gi, group) in state.groups.iter().enumerate() {
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(tr_args!(
-                                        "Group {n} · {count} copies",
-                                        "n" => gi + 1,
-                                        "count" => group.tracks.len()
-                                    ))
-                                    .font(crate::theme::font(12.5))
-                                    .strong()
-                                    .color(theme.text_primary),
-                                );
-                            });
-                            ui.indent(("dupe_group", gi), |ui| {
-                                for t in &group.tracks {
-                                    let is_keeper = Some(t.id) == group.keep;
-                                    ui.horizontal(|ui| {
-                                        ui.spacing_mut().item_spacing =
-                                            Vec2::new(theme.space_sm, 0.0);
-                                        let mut checked = state.selected.contains(&t.id);
-                                        let label = format!(
-                                            "{} — {}  ({:.0}s)",
-                                            t.title, t.artist, t.duration_secs
-                                        );
-                                        if is_keeper {
-                                            // The keeper is not removable.
-                                            ui.add_enabled(
-                                                false,
-                                                egui::Checkbox::new(&mut checked, label),
-                                            );
-                                            ui.label(
-                                                egui::RichText::new(tr!("keep"))
-                                                    .font(crate::theme::font(11.0))
-                                                    .color(theme.bit_perfect_green),
-                                            );
-                                        } else {
-                                            if ui.checkbox(&mut checked, label).changed() {
-                                                if checked {
-                                                    state.selected.insert(t.id);
-                                                } else {
-                                                    state.selected.remove(&t.id);
-                                                }
-                                            }
-                                        }
-                                    });
+                    .show_rows(ui, 40.0, rows.len(), |ui, row_range| {
+                        for row_idx in row_range {
+                            let (gi, track_idx) = rows[row_idx];
+                            let group = &groups[gi];
+                            match track_idx {
+                                None => {
                                     ui.label(
-                                        egui::RichText::new(t.path.display().to_string())
-                                            .font(crate::theme::font(10.5))
-                                            .color(theme.text_muted),
+                                        egui::RichText::new(tr_args!(
+                                            "Group {n} · {count} copies",
+                                            "n" => gi + 1,
+                                            "count" => group.tracks.len()
+                                        ))
+                                        .font(crate::theme::font(12.5))
+                                        .strong()
+                                        .color(theme.text_primary),
                                     );
                                 }
-                            });
-                            ui.add_space(6.0);
+                                Some(ti) => {
+                                    let t = &group.tracks[ti];
+                                    let is_keeper = Some(t.id) == group.keep;
+                                    ui.horizontal(|ui| {
+                                        ui.add_space(12.0);
+                                        ui.vertical(|ui| {
+                                            ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+                                            ui.horizontal(|ui| {
+                                                ui.spacing_mut().item_spacing =
+                                                    Vec2::new(theme.space_sm, 0.0);
+                                                let mut checked = selected.contains(&t.id);
+                                                let label = format!(
+                                                    "{} — {}  ({:.0}s)",
+                                                    t.title, t.artist, t.duration_secs
+                                                );
+                                                if is_keeper {
+                                                    // The keeper is not removable.
+                                                    ui.add_enabled(
+                                                        false,
+                                                        egui::Checkbox::new(&mut checked, label),
+                                                    );
+                                                    ui.label(
+                                                        egui::RichText::new(tr!("keep"))
+                                                            .font(crate::theme::font(11.0))
+                                                            .color(theme.bit_perfect_green),
+                                                    );
+                                                } else if ui.checkbox(&mut checked, label).changed()
+                                                {
+                                                    if checked {
+                                                        selected.insert(t.id);
+                                                    } else {
+                                                        selected.remove(&t.id);
+                                                    }
+                                                }
+                                            });
+                                            ui.label(
+                                                egui::RichText::new(t.path.display().to_string())
+                                                    .font(crate::theme::font(10.5))
+                                                    .color(theme.text_muted),
+                                            );
+                                        });
+                                    });
+                                }
+                            }
                         }
                     });
             }
