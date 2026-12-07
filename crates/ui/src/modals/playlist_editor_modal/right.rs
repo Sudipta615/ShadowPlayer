@@ -128,19 +128,22 @@ pub(super) fn render_contents(
                     .color(theme.text_secondary),
             );
 
-            egui::ScrollArea::vertical()
-                .id_salt("playlist_editor_tracks")
-                .auto_shrink([false, false])
-                .max_height(150.0)
-                .show(ui, |ui| {
-                    if playlist_tracks.is_empty() {
-                        ui.label(
-                            egui::RichText::new(tr!("Playlist is empty — search and add tracks below."))
-                                .font(crate::theme::font(11.5))
-                                .color(theme.text_muted),
-                        );
-                    }
-                    for (idx, t) in playlist_tracks.iter().enumerate() {
+            if playlist_tracks.is_empty() {
+                ui.label(
+                    egui::RichText::new(tr!("Playlist is empty — search and add tracks below."))
+                        .font(crate::theme::font(11.5))
+                        .color(theme.text_muted),
+                );
+            } else {
+                // Virtualized: a long playlist must not build a widget
+                // per track per frame. Rows are a fixed 24px tall.
+                egui::ScrollArea::vertical()
+                    .id_salt("playlist_editor_tracks")
+                    .auto_shrink([false, false])
+                    .max_height(150.0)
+                    .show_rows(ui, 24.0, playlist_tracks.len(), |ui, row_range| {
+                        for idx in row_range {
+                            let t = &playlist_tracks[idx];
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(theme.space_md, 0.0);
 
@@ -152,7 +155,7 @@ pub(super) fn render_contents(
                                 egui::WidgetInfo::labeled(
                                     egui::Role::Button,
                                     idx > 0,
-                                    "Move up in the playlist",
+                                    tr!("Move up in the playlist"),
                                 )
                             });
                             let up_col = if idx > 0 && up_resp.hovered() {
@@ -184,7 +187,7 @@ pub(super) fn render_contents(
                                 egui::WidgetInfo::labeled(
                                     egui::Role::Button,
                                     idx + 1 < playlist_tracks.len(),
-                                    "Move down in the playlist",
+                                    tr!("Move down in the playlist"),
                                 )
                             });
                             let can_down = idx + 1 < playlist_tracks.len();
@@ -241,8 +244,9 @@ pub(super) fn render_contents(
                                     .color(theme.text_muted),
                             );
                         });
-                    }
-                });
+                        }
+                    });
+            }
 
             ui.add_space(4.0);
             ui.separator();
