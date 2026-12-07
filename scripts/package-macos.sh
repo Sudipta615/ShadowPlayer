@@ -48,3 +48,10 @@ else
     echo "Notice: hdiutil not available (not running on macOS). DMG creation skipped."
 fi
 
+# The .app bundle itself must not stay in the output directory: the dist
+# workflow uploads the whole directory as the artifact, and the release
+# publish then handed the bundle directory to `gh release create` as an
+# asset, which failed the publish. The bundle is preserved inside the
+# zip (and the dmg); remove the loose copy.
+rm -rf "$app_path"
+
