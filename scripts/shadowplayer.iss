@@ -46,8 +46,10 @@ WizardStyle=modern
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64
 #else
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+; Plain x64 (not x64compatible, which needs Inno Setup 6.3+): accepted by
+; every Inno version that can build a 64-bit installer at all.
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
 #endif
 ChangesAssociations=yes
 

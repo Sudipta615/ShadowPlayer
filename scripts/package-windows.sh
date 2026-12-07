@@ -39,21 +39,22 @@ cp "$here/LICENSE" "$stage/"
 # default install location, then PowerShell `Compress-Archive`. Failing
 # every one must fail the package step loudly — silently shipping no zip
 # used to surface only as an empty-artifact upload error in CI.
+# Each attempt runs in an `if` condition so a failing tool falls through
+# to the next one instead of aborting the script under `set -e`.
 zip_created=0
-if command -v zip >/dev/null 2>&1; then
-    (cd "$out_dir" && zip -r "${base_name}.zip" "$base_name")
+if command -v zip >/dev/null 2>&1 && (cd "$out_dir" && zip -r "${base_name}.zip" "$base_name"); then
     zip_created=1
-elif command -v 7z >/dev/null 2>&1; then
-    (cd "$out_dir" && 7z a "${base_name}.zip" "$base_name")
+elif command -v 7z >/dev/null 2>&1 && (cd "$out_dir" && 7z a "${base_name}.zip" "$base_name"); then
     zip_created=1
-elif [[ -n "${PROGRAMFILES:-}" && -x "${PROGRAMFILES}/7-Zip/7z.exe" ]]; then
-    (cd "$out_dir" && "${PROGRAMFILES}/7-Zip/7z.exe" a "${base_name}.zip" "$base_name")
+elif [[ -n "${PROGRAMFILES:-}" && -x "${PROGRAMFILES}/7-Zip/7z.exe" ]] \
+    && (cd "$out_dir" && "${PROGRAMFILES}/7-Zip/7z.exe" a "${base_name}.zip" "$base_name"); then
     zip_created=1
 elif command -v powershell >/dev/null 2>&1; then
     stage_win="$(cygpath -w "$out_dir/$base_name" 2>/dev/null || echo "$out_dir/$base_name")"
     zip_win="$(cygpath -w "$out_dir/${base_name}.zip" 2>/dev/null || echo "$out_dir/${base_name}.zip")"
-    powershell -NoProfile -Command "Compress-Archive -LiteralPath '$stage_win' -DestinationPath '$zip_win' -Force"
-    zip_created=1
+    if powershell -NoProfile -Command "Compress-Archive -LiteralPath '$stage_win' -DestinationPath '$zip_win' -Force"; then
+        zip_created=1
+    fi
 fi
 rm -rf "$stage"
 if [[ "$zip_created" -ne 1 || ! -f "$out_dir/${base_name}.zip" ]]; then
@@ -79,17 +80,33 @@ if command -v iscc >/dev/null 2>&1; then
         arm64=1
     fi
 
-    iscc_binary="$binary"
-    if command -v cygpath >/dev/null 2>&1; then
-        iscc_binary="$(cygpath -w "$binary")"
-    fi
+    # Native Windows executables (ISCC.exe) do not understand Git Bash
+    # POSIX paths (`/c/...`): every path handed to iscc — the .iss file
+    # itself included — must be a Windows path. Passing the POSIX script
+    # path made the compiler exit 1 with "file not found" on CI runners,
+    # which failed the whole packaging step (and lost the portable zip
+    # with it). Convert everything through cygpath when available.
+    to_windows_path() {
+        if command -v cygpath >/dev/null 2>&1; then
+            cygpath -w "$1"
+        else
+            echo "$1"
+        fi
+    }
+    iscc_binary="$(to_windows_path "$binary")"
+    iscc_script="$(to_windows_path "$here/scripts/shadowplayer.iss")"
 
     echo "Compiling Inno Setup installer for $arch..."
-    iscc "/DMyAppVersion=$version" "/DMyAppArch=$arch" \
+    if iscc "/DMyAppVersion=$version" "/DMyAppArch=$arch" \
         "/DMyAppArm64=$arm64" "/DMyAppBinary=$iscc_binary" \
-        "/DMyAppRemote=$(cygpath -w "$remote_binary" 2>/dev/null || echo "$remote_binary")" \
-        "$here/scripts/shadowplayer.iss"
-    echo "Installer generated successfully."
+        "/DMyAppRemote=$(to_windows_path "$remote_binary")" \
+        "$iscc_script"; then
+        echo "Installer generated successfully."
+    else
+        # The portable zip above is the primary Windows artefact; a
+        # missing/failed optional installer must not discard it.
+        echo "::warning::Inno Setup installer generation failed; shipping the portable zip only."
+    fi
 else
     echo "Notice: iscc (Inno Setup Compiler) not found in PATH; skipping installer generation."
 fi
