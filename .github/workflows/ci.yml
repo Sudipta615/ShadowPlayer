@@ -229,12 +229,24 @@ jobs:
           - name: Linux
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+          - name: Linux arm64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
           - name: Windows
             os: windows-latest
             target: x86_64-pc-windows-msvc
+          # Native ARM64 runner: cross-compiling the C dependencies
+          # (ring, libsqlite3-sys) for aarch64-pc-windows-msvc from an
+          # x86 runner needs ARM64 MSVC tools that are not installed.
+          - name: Windows arm64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
           - name: macOS
             os: macos-latest
             target: aarch64-apple-darwin
+          - name: macOS x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
