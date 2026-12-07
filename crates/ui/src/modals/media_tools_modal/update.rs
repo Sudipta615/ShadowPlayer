@@ -172,9 +172,16 @@ pub(super) fn render_update(
                 .color(theme.text_secondary),
         );
         ui.label(
-            egui::RichText::new(format!("SHA-256 {}", download.sha256))
-                .font(crate::theme::mono_font(9.5))
-                .color(theme.text_dim),
+            egui::RichText::new(if download.signature_verified {
+                tr_args!(
+                    "SHA-256 {sha256} · signature verified",
+                    "sha256" => &download.sha256
+                )
+            } else {
+                tr_args!("SHA-256 {sha256}", "sha256" => &download.sha256)
+            })
+            .font(crate::theme::mono_font(9.5))
+            .color(theme.text_dim),
         );
     }
 }

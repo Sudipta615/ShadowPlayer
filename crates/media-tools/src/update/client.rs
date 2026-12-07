@@ -76,6 +76,7 @@ pub struct UpdateClient {
     repository: String,
     enabled: bool,
     agent: ureq::Agent,
+    signature_key: Option<[u8; 32]>,
 }
 
 impl UpdateClient {
@@ -84,7 +85,16 @@ impl UpdateClient {
             repository: DEFAULT_REPOSITORY.to_string(),
             enabled,
             agent: build_agent(),
+            signature_key: super::TRUSTED_UPDATE_PUBLIC_KEY,
         }
+    }
+
+    /// Require release signatures verified against `public_key`
+    /// (Ed25519, 32 raw bytes). Downloads without a valid `<asset>.sig`
+    /// are refused before any asset bytes are fetched.
+    pub fn with_trusted_key(mut self, public_key: [u8; 32]) -> Self {
+        self.signature_key = Some(public_key);
+        self
     }
 
     /// A client over another repository, for tests and forks.
@@ -93,6 +103,7 @@ impl UpdateClient {
             repository: repository.into(),
             enabled,
             agent: build_agent(),
+            signature_key: super::TRUSTED_UPDATE_PUBLIC_KEY,
         }
     }
 
@@ -147,6 +158,31 @@ impl UpdateClient {
             return Err(MediaError::UpdateDisabled);
         }
         let expected = self.expected_checksum(release, &asset.name)?;
+        // Authenticity gate: when a trusted signature key is configured
+        // the release must carry a valid detached signature over the
+        // digest, verified before any asset bytes are fetched.
+        let signature_verified = if let Some(public_key) = self.signature_key {
+            let sig_name = super::signature_asset_name(&asset.name);
+            let Some(sig_asset) = release
+                .assets
+                .iter()
+                .find(|item| item.name.eq_ignore_ascii_case(&sig_name))
+            else {
+                return Err(MediaError::MissingSignature {
+                    version: release.version.clone(),
+                    asset: asset.name.clone(),
+                });
+            };
+            let signature = self.get_bytes(&sig_asset.url, MAX_TEXT_BYTES)?;
+            if !super::verify_signature(&public_key, &expected, &signature) {
+                return Err(MediaError::SignatureMismatch {
+                    asset: asset.name.clone(),
+                });
+            }
+            true
+        } else {
+            false
+        };
         let final_path = safe_destination(directory.as_ref(), &asset.name)?;
         if final_path.exists() && !overwrite {
             return Err(MediaError::InvalidInput(format!(
@@ -161,6 +197,7 @@ impl UpdateClient {
             asset: asset.name.clone(),
             sha256: expected,
             bytes,
+            signature_verified,
         })
     }
 
@@ -223,6 +260,28 @@ impl UpdateClient {
             )));
         }
         Ok(text)
+    }
+
+    /// Bounded binary fetch (signatures and other small binary sidecars).
+    fn get_bytes(&self, url: &str, cap: u64) -> Result<Vec<u8>, MediaError> {
+        ensure_trusted_url(url)?;
+        let response = self
+            .agent
+            .get(url)
+            .call()
+            .map_err(|error| MediaError::Network(format!("GET {url}: {error}")))?;
+        let mut bytes = Vec::new();
+        response
+            .into_reader()
+            .take(cap + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| MediaError::Network(format!("reading {url}: {error}")))?;
+        if bytes.len() as u64 > cap {
+            return Err(MediaError::Network(format!(
+                "{url} returned more than {cap} bytes; refusing it"
+            )));
+        }
+        Ok(bytes)
     }
 
     /// Stream the response into a temporary sibling, hashing as it is written,

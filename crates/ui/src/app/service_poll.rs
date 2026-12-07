@@ -194,9 +194,17 @@ impl ShadowPlayerApp {
                 },
                 MediaToolEvent::UpdateDownloaded(result) => match result {
                     Ok(download) => {
-                        self.media_tools.update_message = Some(
-                            tr_args!("Verified {version} · SHA-256 matched", "version" => &download.version),
-                        );
+                        self.media_tools.update_message = Some(if download.signature_verified {
+                            tr_args!(
+                                "Verified {version} · SHA-256 + signature matched",
+                                "version" => &download.version
+                            )
+                        } else {
+                            tr_args!(
+                                "Verified {version} · SHA-256 matched",
+                                "version" => &download.version
+                            )
+                        });
                         self.media_tools.update_error = None;
                         self.media_tools.update_download = Some(download);
                     }

@@ -48,6 +48,12 @@ pub enum MediaError {
     NoCompatibleAsset,
     #[error("release {version} has no SHA-256 checksum; refusing to download it")]
     MissingChecksum { version: String },
+    #[error(
+        "release {version} asset {asset} has no signature; refusing to download it unverified"
+    )]
+    MissingSignature { version: String, asset: String },
+    #[error("signature verification failed for {asset}")]
+    SignatureMismatch { asset: String },
     #[error("SHA-256 mismatch for {path}: expected {expected}, got {actual}")]
     ChecksumMismatch {
         path: PathBuf,

@@ -5,6 +5,10 @@
 //! [`DEFAULT_REPOSITORY`], choose a build for this platform, download it beside
 //! the user's chosen destination, and refuse to hand back a path unless a
 //! SHA-256 checksum published with the release matches the bytes on disk.
+//! When a trusted release-signing public key is provisioned
+//! ([`TRUSTED_UPDATE_PUBLIC_KEY`]), a detached Ed25519 signature over the
+//! digest is additionally required before any asset bytes are fetched;
+//! until then downloads are SHA-256-verified only, and say so.
 //!
 //! The network is touched only when the caller constructs the client with
 //! updates enabled and explicitly calls [`UpdateClient::check`]. There is no
@@ -64,6 +68,55 @@ pub struct VerifiedDownload {
     pub asset: String,
     pub sha256: String,
     pub bytes: u64,
+    /// True when a release signature was verified against
+    /// [`TRUSTED_UPDATE_PUBLIC_KEY`]; false means SHA-256-only.
+    #[serde(default)]
+    pub signature_verified: bool,
+}
+
+/// Trusted Ed25519 public key for release signatures, if provisioned.
+///
+/// When set, every download must additionally carry a detached
+/// `<asset>.sig` signature (64 raw bytes) over the asset's raw SHA-256
+/// digest, verified before any asset bytes are fetched; a missing or
+/// invalid signature refuses the download. When `None` (the current
+/// state until release signing is provisioned), downloads are verified
+/// by published SHA-256 only and `signature_verified` reports false.
+///
+/// Provisioning: generate an Ed25519 keypair offline, sign each release
+/// asset's raw SHA-256 digest with the private key, publish the raw
+/// 64-byte signature as `<asset>.sig` beside the asset, and embed the
+/// 32-byte public key here. The private key never enters this repo.
+pub const TRUSTED_UPDATE_PUBLIC_KEY: Option<[u8; 32]> = None;
+
+/// Verify a detached Ed25519 signature over the raw bytes of a hex
+/// SHA-256 digest. Signing the digest (not the whole asset) keeps
+/// verification O(1) in the asset size while still binding the
+/// signature to the exact bytes downloaded.
+pub fn verify_signature(public_key: &[u8; 32], sha256_hex: &str, signature: &[u8]) -> bool {
+    fn decode_digest(hex: &str) -> Option<[u8; 32]> {
+        if hex.len() != 64 {
+            return None;
+        }
+        let mut out = [0u8; 32];
+        for (i, pair) in hex.as_bytes().chunks(2).enumerate() {
+            let hi = char::from(pair[0]).to_digit(16)? as u8;
+            let lo = char::from(pair[1]).to_digit(16)? as u8;
+            out[i] = (hi << 4) | lo;
+        }
+        Some(out)
+    }
+    let Some(digest) = decode_digest(sha256_hex) else {
+        return false;
+    };
+    let key = ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, public_key);
+    key.verify(&digest, signature).is_ok()
+}
+
+/// The signature asset name expected beside `asset_name`, if releases
+/// are signed.
+pub fn signature_asset_name(asset_name: &str) -> String {
+    format!("{asset_name}.sig")
 }
 
 /// Why a download was refused.
@@ -243,5 +296,47 @@ mod tests {
         let digest = hex(&Sha256::digest(b"the release bytes"));
         verify_file(&path, &digest).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn signatures_verify_over_the_digest_and_tampering_fails() {
+        use ring::rand::SystemRandom;
+        use ring::signature::{Ed25519KeyPair, KeyPair};
+
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        let key_pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        let public_key: [u8; 32] = key_pair.public_key().as_ref().try_into().unwrap();
+
+        let payload = b"the release bytes";
+        let digest_bytes = Sha256::digest(payload);
+        let digest_hex = hex(&digest_bytes);
+        let signature = key_pair.sign(&digest_bytes);
+
+        assert!(verify_signature(
+            &public_key,
+            &digest_hex,
+            signature.as_ref()
+        ));
+
+        // Tampered digest, truncated signature, and malformed hex all fail
+        // closed rather than passing or erroring ambiguously.
+        let other_hex = hex(&Sha256::digest(b"other bytes"));
+        assert!(!verify_signature(
+            &public_key,
+            &other_hex,
+            signature.as_ref()
+        ));
+        assert!(!verify_signature(
+            &public_key,
+            &digest_hex,
+            &signature.as_ref()[..32]
+        ));
+        assert!(!verify_signature(
+            &public_key,
+            "not-hex",
+            signature.as_ref()
+        ));
+        assert_eq!(signature_asset_name("app.tar.gz"), "app.tar.gz.sig");
     }
 }
