@@ -98,93 +98,41 @@ jobs:
           # to sha256sum or to the release upload as an asset.
           find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
-      # Creation and asset upload are separate steps on purpose. The
-      # previous combined form died in under a second on every attempt:
-      # `--generate-notes` needs a previous published release to diff
-      # against (none exists yet), so creation failed before any asset
-      # moved. Create the empty draft first (notes are a nice-to-have;
-      # the maintainer edits them before publishing), then upload each
-      # file separately so one bad asset cannot take the rest with it.
-      # Address the release by ID via the REST API, never by tag:
-      # `gh release view/upload <tag>` resolves through the by-tag
-      # endpoint, which does not return drafts, so with a draft already
-      # present every run died trying to create it again (422). Resolve
-      # through the list endpoint, create only when absent, and upload
-      # assets with the assets API (deleting a same-name asset first,
-      # which is what --clobber does).
-      - name: Create the draft release if needed
-        id: release
+      # One invocation on purpose. A draft created by a workflow token
+      # is invisible to later runs' tokens (verified empirically: the
+      # REST list, by-tag and GraphQL endpoints all omit it), so any
+      # create-by-tag existence check fails and creation dies on 422.
+      # `gh release create` with assets addresses the new release by
+      # the ID from its own creation response — the only reliable
+      # path. Assets are top-level files only; if notes generation
+      # fails (no previous published release to diff against yet),
+      # fall back to a plain title. Note: this requires that no stale
+      # draft for the tag exists (a maintainer deletes it in the UI);
+      # a pre-existing draft makes creation fail with 422.
+      - name: Create the draft release with assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          repo="${{ github.repository }}"
-          resolve_id() {
-            gh api "repos/$repo/releases?per_page=100" > /tmp/releases.json
-            python3 - "$TAG" <<'PYEOF' 2>>"$GITHUB_STEP_SUMMARY"
-          import json, sys
-          tag = sys.argv[1]
-          with open("/tmp/releases.json") as fh:
-              releases = json.load(fh)
-          print("### Releases visible to this token", file=sys.stderr)
-          for r in releases:
-              print(f"- {r['tag_name']} id={r['id']} draft={r['draft']}", file=sys.stderr)
-          print(next((str(r["id"]) for r in releases if r["tag_name"] == tag), ""))
-          PYEOF
-          }
-          release_id=$(resolve_id)
-          if [ -z "$release_id" ]; then
-            gh release create "$TAG" \
-              --draft \
-              --title "ShadowPlayer $TAG" \
-              --generate-notes \
-            || gh release create "$TAG" \
-              --draft \
-              --title "ShadowPlayer $TAG"
-            release_id=$(resolve_id)
-          fi
-          if [ -z "$release_id" ]; then
-            echo "::error::Could not resolve a release ID for tag $TAG after creation."
-            exit 1
-          fi
-          echo "Release ID for $TAG: $release_id"
-          echo "id=$release_id" >> "$GITHUB_OUTPUT"
-
-      - name: Upload the artefacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.plan.outputs.tag }}
-          RELEASE_ID: ${{ steps.release.outputs.id }}
-        run: |
-          set -euo pipefail
-          repo="${{ github.repository }}"
           {
             echo "### Files to upload"
             echo '```'
             find target/distrib -maxdepth 1 -type f -printf '%f (%s bytes)\n' | sort
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          gh api "repos/$repo/releases/$RELEASE_ID/assets?per_page=100" > /tmp/assets.json
-          for f in target/distrib/*; do
-            [ -f "$f" ] || continue
-            name="$(basename "$f")"
-            existing="$(python3 -c '
-          import json, sys
-          with open("/tmp/assets.json") as fh:
-              assets = json.load(fh)
-          print(next((str(a["id"]) for a in assets if a["name"] == sys.argv[1]), ""))
-          ' "$name")"
-            if [ -n "$existing" ]; then
-              echo "Replacing existing asset $name (id $existing)"
-              gh api -X DELETE "repos/$repo/releases/assets/$existing" >/dev/null
-            fi
-            echo "Uploading $name"
-            gh api --method POST \
-              -H "Content-Type: application/octet-stream" \
-              "repos/$repo/releases/$RELEASE_ID/assets?name=$name" \
-              --input "$f" >/dev/null
-          done
+          assets=()
+          while IFS= read -r -d '' f; do assets+=("$f"); done \
+            < <(find target/distrib -maxdepth 1 -type f -print0 | sort -z)
+          gh release create "$TAG" \
+            --draft \
+            --title "ShadowPlayer $TAG" \
+            --generate-notes \
+            "${assets[@]}" \
+          || gh release create "$TAG" \
+            --draft \
+            --title "ShadowPlayer $TAG" \
+            "${assets[@]}"
 
       - name: Report the checksums
         run: |
