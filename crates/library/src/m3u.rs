@@ -447,13 +447,22 @@ mod tests {
 
     /// A library root reached through a symlink must still produce relative
     /// entries, or the playlist only works on the machine that wrote it.
+    #[cfg(any(unix, windows))]
     #[test]
     fn relative_paths_survive_a_symlinked_base_dir() {
         let root = std::env::temp_dir().join(format!("sp_m3u_rel_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("real/Album")).unwrap();
         std::fs::write(root.join("real/Album/01.flac"), b"x").unwrap();
+        // Creating a directory symlink needs privilege/Developer Mode on
+        // Windows; without it this test cannot run there, so skip rather
+        // than fail. The Unix case always runs (CI covers it).
+        #[cfg(unix)]
         std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        #[cfg(windows)]
+        if std::os::windows::fs::symlink_dir(root.join("real"), root.join("link")).is_err() {
+            return;
+        }
 
         let entry = M3uEntry::new(root.join("real/Album/01.flac"));
         // Base dir spelled the other way round: same directory, different text.
