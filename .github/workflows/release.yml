@@ -98,26 +98,48 @@ jobs:
           # to sha256sum or to the release upload as an asset.
           find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
-      - name: Create the draft release
+      # Creation and asset upload are separate steps on purpose. The
+      # previous combined form died in under a second on every attempt:
+      # `--generate-notes` needs a previous published release to diff
+      # against (none exists yet), so creation failed before any asset
+      # moved. Create the empty draft first (notes are a nice-to-have;
+      # the maintainer edits them before publishing), then upload each
+      # file separately so one bad asset cannot take the rest with it.
+      - name: Create the draft release if needed
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          assets=()
-          while IFS= read -r -d '' f; do assets+=("$f"); done \
-            < <(find target/distrib -maxdepth 1 -type f -print0 | sort -z)
-          # Idempotent: a re-run after a partial publish (draft exists,
-          # some assets already uploaded) clobbers instead of failing.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --clobber
+            echo "Release $TAG already exists; assets will be clobber-uploaded."
           else
             gh release create "$TAG" \
               --draft \
               --title "ShadowPlayer $TAG" \
               --generate-notes \
-              "${assets[@]}"
+            || gh release create "$TAG" \
+              --draft \
+              --title "ShadowPlayer $TAG"
           fi
+
+      - name: Upload the artefacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### Files to upload"
+            echo '```'
+            find target/distrib -maxdepth 1 -type f -printf '%f (%s bytes)\n' | sort
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in target/distrib/*; do
+            [ -f "$f" ] || continue
+            echo "Uploading $f"
+            gh release upload "$TAG" "$f" --clobber
+          done
 
       - name: Report the checksums
         run: |
@@ -125,5 +147,4 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Checksum | File |" >> "$GITHUB_STEP_SUMMARY"
           echo "| :--- | :--- |" >> "$GITHUB_STEP_SUMMARY"
-          (cd target/distrib && sha256sum * 2>/dev/null || shasum -a 256 * 2>/dev/null) \
-            | awk '{print "| `" $1 "` | `" $2 "` |"}' >> "$GITHUB_STEP_SUMMARY"
+          awk '{print "| `" $1 "` | `" $2 "` |"}' target/distrib/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
