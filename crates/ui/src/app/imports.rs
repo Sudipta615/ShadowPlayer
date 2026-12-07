@@ -363,7 +363,10 @@ impl ShadowPlayerApp {
                         .fill(self.theme.bg_card)
                         .stroke(egui::Stroke::new(1.0, self.theme.accent_highlight))
                         .corner_radius(egui::CornerRadius::same(self.theme.radius_lg))
-                        .inner_margin(egui::Margin::symmetric(24, 16))
+                        .inner_margin(egui::Margin::symmetric(
+                            self.theme.space_5xl as i8,
+                            self.theme.space_3xl as i8,
+                        ))
                         .show(ui, |ui| {
                             ui.label(
                                 egui::RichText::new(tr!(
