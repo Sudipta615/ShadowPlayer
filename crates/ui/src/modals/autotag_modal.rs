@@ -360,16 +360,15 @@ fn show_review_phase(
             }
         });
 
-    if pending_total > rendered {
-        if ui
+    if pending_total > rendered
+        && ui
             .button(tr_args!(
                 "Show more ({remaining} more)",
                 "remaining" => pending_total - rendered
             ))
             .clicked()
-        {
-            state.review_visible = visible + REVIEW_PAGE;
-        }
+    {
+        state.review_visible = visible + REVIEW_PAGE;
     }
 }
 
