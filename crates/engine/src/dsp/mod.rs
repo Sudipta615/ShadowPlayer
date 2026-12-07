@@ -29,6 +29,7 @@ pub mod meters;
 pub mod modulation;
 pub mod multiband_compressor;
 pub mod neural;
+pub mod output_guard;
 pub mod parameters;
 pub mod pipeline;
 #[cfg(feature = "resample")]

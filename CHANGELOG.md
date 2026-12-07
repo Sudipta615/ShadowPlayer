@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **EQ response and output protection.** Preamp, headroom and post-gain
+  moves now use a 10 ms time constant at every sample rate instead of a
+  fixed per-sample coefficient — a 1000-sample constant, ~23 ms at
+  44.1 kHz but ~5 ms at 192 kHz — so a slider move settled in about 100 ms
+  at the common rates and changed duration with the device. All three
+  stages now apply 99 % of a move within 46 ms at every rate. With the
+  limiter off, the final output stage now ends in a soft peak guard that
+  is bit-exact below −0.18 dBFS and cannot exceed full scale, so a boosted
+  EQ or tone control no longer hard-clips at the DAC; an enabled limiter's
+  negotiated ceiling is delivered unchanged. Existing `eq_settings` are
+  migrated once to re-arm the output limiter and true-peak detection,
+  which earlier builds defaulted off.
+
 ## [0.34.0] - 2026-12-07
 
 *Released with audio-engine 1.15.1. The player and the engine are versioned

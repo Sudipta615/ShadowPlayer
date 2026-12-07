@@ -124,6 +124,26 @@ fn shape_q(filter_type: EqFilterType, bandwidth_q: f32) -> f32 {
     }
 }
 
+/// Time constant of the preamp, headroom and post-gain ramps.
+///
+/// 10 ms is the same one-pole the output volume and pipeline preamp use. It
+/// is long enough that a full-range gain change is a fade rather than a step,
+/// and short enough that a slider move is heard immediately: 95 % of the new
+/// gain is applied within 30 ms, 99 % within 46 ms. The old `GainProcessor`
+/// default (`slew_rate = 0.001`) was a fixed 1000-sample time constant — 23 ms
+/// at 44.1 kHz but only 5 ms at 192 kHz — so the same slider move changed
+/// speed with the device, and at the common rates it took about 100 ms to
+/// settle after the drag ended. That is the "EQ takes time" feel this
+/// replaces.
+const GAIN_STAGE_TIME_CONSTANT_MS: f32 = 10.0;
+
+/// A unity gain stage configured for the EQ's control-rate ramp.
+fn gain_stage(sample_rate: f32) -> GainProcessor {
+    let mut stage = GainProcessor::unbounded();
+    stage.set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
+    stage
+}
+
 impl ParametricEq {
     /// Create a new 10-band parametric EQ with standard ISO frequencies
     pub fn default_10_band(sample_rate: f32) -> Self {
@@ -177,11 +197,11 @@ impl ParametricEq {
             sample_rate,
             enabled: false,
             preamp_db: 0.0,
-            preamp: GainProcessor::unbounded(),
+            preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
-            post_gain: GainProcessor::unbounded(),
+            post_gain: gain_stage(sample_rate),
             headroom_db: 0.0,
-            headroom: GainProcessor::unbounded(),
+            headroom: gain_stage(sample_rate),
             auto_headroom: false,
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
@@ -244,11 +264,11 @@ impl ParametricEq {
             sample_rate,
             enabled: false,
             preamp_db: 0.0,
-            preamp: GainProcessor::unbounded(),
+            preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
-            post_gain: GainProcessor::unbounded(),
+            post_gain: gain_stage(sample_rate),
             headroom_db: 0.0,
-            headroom: GainProcessor::unbounded(),
+            headroom: gain_stage(sample_rate),
             auto_headroom: false,
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
@@ -322,11 +342,11 @@ impl ParametricEq {
             sample_rate,
             enabled: false,
             preamp_db: 0.0,
-            preamp: GainProcessor::unbounded(),
+            preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
-            post_gain: GainProcessor::unbounded(),
+            post_gain: gain_stage(sample_rate),
             headroom_db: 0.0,
-            headroom: GainProcessor::unbounded(),
+            headroom: gain_stage(sample_rate),
             auto_headroom: false,
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
@@ -392,11 +412,11 @@ impl ParametricEq {
             sample_rate,
             enabled: false,
             preamp_db: 0.0,
-            preamp: GainProcessor::unbounded(),
+            preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
-            post_gain: GainProcessor::unbounded(),
+            post_gain: gain_stage(sample_rate),
             headroom_db: 0.0,
-            headroom: GainProcessor::unbounded(),
+            headroom: gain_stage(sample_rate),
             auto_headroom: false,
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
@@ -1046,6 +1066,15 @@ impl ParametricEq {
         }
         self.bass_band.update_coefficients(sample_rate);
         self.treble_band.update_coefficients(sample_rate);
+        // The ramp coefficient is sample-rate dependent. Re-derive it so a
+        // device switch keeps the same 10 ms feel instead of silently
+        // changing the fade duration.
+        self.preamp
+            .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
+        self.post_gain
+            .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
+        self.headroom
+            .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
         self.refresh_auto_headroom();
     }
 
@@ -1123,7 +1152,11 @@ mod tests {
     /// the stage is disabled, so a test that forgot to enable it would measure
     /// a passthrough and conclude the ramp never happens.
     fn enabled_eq() -> ParametricEq {
-        let mut eq = ParametricEq::default_10_band(RATE);
+        enabled_eq_at(RATE)
+    }
+
+    fn enabled_eq_at(sample_rate: f32) -> ParametricEq {
+        let mut eq = ParametricEq::default_10_band(sample_rate);
         eq.set_enabled(true);
         eq
     }
@@ -1183,6 +1216,45 @@ mod tests {
             "the ramp must still reach the target: got {}, wanted {target}",
             out[out.len() - 1]
         );
+    }
+
+    /// A preamp change must be *heard* within 50 ms at every supported rate.
+    ///
+    /// This is the user-facing half of the ramp contract. The old
+    /// `GainProcessor` default was a fixed 1000-sample time constant — 23 ms
+    /// at 44.1 kHz, 10 ms at 96 kHz, 5 ms at 192 kHz — so the same preamp move
+    /// changed speed with the device, and at 44.1/48 kHz it took about 100 ms
+    /// to settle after the drag ended. The 10 ms time constant leaves under
+    /// 1 % of a +6 dB step after five time constants.
+    #[test]
+    fn a_preamp_change_is_heard_within_fifty_milliseconds() {
+        let target = 10f64.powf(6.0 / 20.0);
+        for sr in [44_100.0f32, 48_000.0, 192_000.0] {
+            // Cover both ways a stage gets its rate: the constructor and a
+            // live device switch through `set_sample_rate`.
+            for rebuilt in [false, true] {
+                let mut eq = if rebuilt {
+                    let mut eq = enabled_eq_at(44_100.0);
+                    eq.set_sample_rate(sr);
+                    eq
+                } else {
+                    enabled_eq_at(sr)
+                };
+                assert!((settled_gain(&mut eq) - 1.0).abs() < 1e-6);
+                eq.set_preamp_db(6.0);
+
+                let frames = (sr * 0.050).round() as usize;
+                let mut out = 0.0;
+                for _ in 0..frames {
+                    out = eq.process_f64(1.0, 1.0).0;
+                }
+                assert!(
+                    (out - target).abs() < 0.01,
+                    "at {sr} Hz (rebuilt={rebuilt}), 50 ms after a +6 dB preamp \
+                     change the output is {out:.4}, not within 1 % of {target:.4}"
+                );
+            }
+        }
     }
     /// A non-positive frequency or Q must be rejected at the install point,
     /// not merely clamped at coefficient time: the value is installed as a

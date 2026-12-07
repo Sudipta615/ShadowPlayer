@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 ///
 /// Bumped when a stored field's semantics change, so [`PersistentEqState::apply_to`]
 /// can migrate the blobs written by an older build. Version 1 reverses the
-/// default of `auto_headroom`; see the migration there.
-const SCHEMA_VERSION: u32 = 1;
+/// default of `auto_headroom`; version 2 re-arms the output limiter that
+/// older builds defaulted off. See the migrations there.
+const SCHEMA_VERSION: u32 = 2;
 
 /// Serde-serializable snapshot of EQ panel settings for persistent storage across sessions
 ///
@@ -238,6 +239,17 @@ impl PersistentEqState {
         state.limiter_release_ms = self.limiter_release_ms;
         state.limiter_ceiling_db = self.limiter_ceiling_db;
         state.limiter_soft_clip = self.limiter_soft_clip;
+        // Version 2: the output limiter was introduced in builds that
+        // defaulted it **off**, so a v0/v1 blob records `false` whether the
+        // user chose that or merely inherited the default. A disabled limiter
+        // is what turned a boosted EQ into hard-clipped distortion at the
+        // output, so it is re-armed once on migration — the same shape as the
+        // v1 auto-headroom reset. A v2 snapshot's `false` is a real choice and
+        // survives untouched.
+        if self.schema_version < 2 {
+            state.limiter_enabled = true;
+            state.limiter_true_peak = true;
+        }
         state.compressor_enabled = self.compressor_enabled;
         state.comp_threshold = self.comp_threshold;
         state.comp_ratio = self.comp_ratio;

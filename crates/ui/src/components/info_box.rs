@@ -361,7 +361,7 @@ pub const INFO_GRAPHIC_EQ_BANDS: InfoBoxContent = InfoBoxContent {
     title: "Graphic EQ Band Topology",
     subtitle: "Constant-Q Minimum-Phase Filter Bank",
     description: "Splits audible audio into precision frequency bands across the 20 Hz to 20 kHz spectrum for surgical acoustic tailoring.",
-    technical_note: "10 bands = 1-octave ISO spacing (standard consumer); 15 bands = 2/3-octave; 31 bands = 1/3-octave studio grade; 64 bands = 1/6-octave surgical acoustic tuning. Filters use 2nd-order biquad peaking designs.",
+    technical_note: "10 bands = 1-octave ISO spacing (standard consumer); 15 bands = 2/3-octave; 31 bands = 1/3-octave studio grade; 64 bands = 1/6-octave surgical acoustic tuning. Interior bands are 2nd-order biquad peaking filters; the lowest and highest band of a layout compile to low/high shelves so the curve reaches the ends of the spectrum without a resonant overshoot.",
     recommendation: "Use 10 or 15 bands for music tonal shaping; 31 or 64 bands for room mode notch cuts.",
 };
 
@@ -457,7 +457,7 @@ pub const INFO_LIMITER: InfoBoxContent = InfoBoxContent {
     title: "Output Limiter",
     subtitle: "True-Peak Clip Guard",
     description: "Catches peaks that would exceed the digital ceiling after EQ, preamp and compressor gain.",
-    technical_note: "A look-ahead brickwall limiter delays the signal by the lookahead time, computes the required gain from future peaks, and applies it before the transient reaches the output. True-peak mode oversamples to catch inter-sample peaks. It protects the output; it is not a substitute for preamp headroom when the boost is large.",
+    technical_note: "A look-ahead brickwall limiter delays the signal by the lookahead time, computes the required gain from future peaks, and applies it before the transient reaches the output. True-peak mode oversamples to catch inter-sample peaks. It protects the output; it is not a substitute for preamp headroom when the boost is large. With the limiter off, a final soft guard eases samples above -0.18 dBFS toward, but never past, full scale, so the output converter never has to hard-clip. An enabled limiter's ceiling is delivered unchanged, and bit-perfect output bypasses both stages.",
     recommendation: "Keep ON with a -1.0 dB ceiling for a transparent safety net. Raise the ceiling to -0.1 dB only when the DAC is known to tolerate inter-sample peaks.",
 };
 

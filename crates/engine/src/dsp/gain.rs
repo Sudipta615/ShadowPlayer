@@ -108,6 +108,26 @@ impl<T: AudioFloat> GainProcessor<T> {
         self.slew_rate = T::from_f32(rate.clamp(0.0001, 1.0));
     }
 
+    /// Set the ramp as a one-pole **time constant** in milliseconds.
+    ///
+    /// A step reaches 63 % of its target in `ms`, 95 % in `3·ms`, and 99 % in
+    /// `4.6·ms`, independent of the sample rate. This is the correct way to
+    /// ask for "a 10 ms fade": [`Self::set_slew_rate`] takes a per-sample
+    /// coefficient, so the same number means a different duration at every
+    /// sample rate (and the default `0.001` means ~23 ms at 44.1 kHz, which
+    /// is why an EQ preamp change used to feel late).
+    ///
+    /// The coefficient is `1 − exp(−1 / (ms · 0.001 · sample_rate))`, the
+    /// exact discrete one-pole for that time constant.
+    pub fn set_time_constant_ms(&mut self, ms: f32, sample_rate: f32) {
+        let rate = if ms > 0.0 && sample_rate > 0.0 {
+            1.0 - (-1000.0 / (ms * sample_rate)).exp()
+        } else {
+            1.0
+        };
+        self.set_slew_rate(rate);
+    }
+
     /// Process a frame with smooth gain ramping
     pub fn process_frame(&mut self, frame: &mut AudioFrame) {
         self.gain += (self.target_gain - self.gain) * self.slew_rate;
@@ -599,6 +619,44 @@ mod tests {
         let gp = GainProcessor::<f32>::with_ramp(0.5, 10.0, 44100.0);
         assert!((gp.gain - 0.5).abs() < 1e-5);
         assert!((gp.current_gain() - 0.5).abs() < 1e-5);
+    }
+
+    /// The time-constant setter means the same duration at every sample rate.
+    ///
+    /// One time constant must reach 63.2 % of a step, and five must be close
+    /// enough to the target that a listener hears the change as immediate.
+    /// This is the property the EQ's 10 ms preamp/headroom ramp relies on; the
+    /// old raw `slew_rate` default was a fixed sample count, so the same
+    /// coefficient was a 23 ms constant at 44.1 kHz and a 5 ms constant at
+    /// 192 kHz.
+    #[test]
+    fn time_constant_setting_is_sample_rate_independent() {
+        for sr in [44_100.0f32, 48_000.0, 96_000.0, 192_000.0] {
+            let mut gp = GainProcessor::<f64>::new();
+            gp.set_time_constant_ms(10.0, sr);
+            gp.gain = 0.0;
+            gp.set_gain(1.0);
+
+            let one_tau = (sr * 0.010).round() as usize;
+            for _ in 0..one_tau {
+                let _ = gp.process_sample(1.0);
+            }
+            assert!(
+                (gp.gain - 0.632).abs() < 0.005,
+                "at {sr} Hz, one 10 ms time constant reached {} of the step, not 0.632",
+                gp.gain
+            );
+
+            let total_five_tau = (sr * 0.050).round() as usize;
+            for _ in one_tau..total_five_tau {
+                let _ = gp.process_sample(1.0);
+            }
+            assert!(
+                (gp.gain - 1.0).abs() < 0.01,
+                "at {sr} Hz, 50 ms left {} of a 10 ms ramp, not within 1 %",
+                gp.gain
+            );
+        }
     }
 
     #[test]

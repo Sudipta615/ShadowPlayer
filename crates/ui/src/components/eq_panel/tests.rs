@@ -70,8 +70,49 @@ fn a_pre_migration_snapshot_drops_the_stale_auto_headroom_default() {
     assert!(state.auto_headroom);
 
     let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 1);
+    assert_eq!(written.schema_version, 2);
     assert!(written.auto_headroom);
+}
+
+#[test]
+fn a_pre_v2_snapshot_re_arms_the_output_limiter() {
+    // v0/v1 builds defaulted the limiter and the true-peak detector off, so a
+    // stored `false` cannot be told apart from the default. A disabled limiter
+    // is what let a boosted EQ hard-clip at the output, so the migration
+    // re-arms both once.
+    let legacy = PersistentEqState {
+        schema_version: 1,
+        limiter_enabled: false,
+        limiter_true_peak: false,
+        ..Default::default()
+    };
+    let mut state = EqPanelState::default();
+    legacy.apply_to(&mut state);
+    assert!(
+        state.limiter_enabled,
+        "a pre-v2 snapshot must not keep the output limiter off"
+    );
+    assert!(
+        state.limiter_true_peak,
+        "a pre-v2 snapshot must not keep sample-peak-only detection"
+    );
+
+    // A v2 snapshot's explicit choice is the user's: it survives untouched.
+    let chosen = PersistentEqState {
+        schema_version: 2,
+        limiter_enabled: false,
+        limiter_true_peak: false,
+        ..Default::default()
+    };
+    let mut state = EqPanelState::default();
+    chosen.apply_to(&mut state);
+    assert!(!state.limiter_enabled);
+    assert!(!state.limiter_true_peak);
+
+    // Writing it back stamps the current version, so the migration does not
+    // run a second time.
+    let written = PersistentEqState::from(&state);
+    assert_eq!(written.schema_version, 2);
 }
 
 #[test]
@@ -114,7 +155,7 @@ fn a_legacy_blob_without_a_version_field_is_treated_as_version_zero() {
     let rewritten = PersistentEqState::from(&state);
     let json = serde_json::to_string(&rewritten).unwrap();
     let reloaded: PersistentEqState = serde_json::from_str(&json).unwrap();
-    assert_eq!(reloaded.schema_version, 1);
+    assert_eq!(reloaded.schema_version, 2);
     assert!(!reloaded.auto_headroom);
 }
 

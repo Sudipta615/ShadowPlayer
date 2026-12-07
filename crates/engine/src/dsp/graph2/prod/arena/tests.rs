@@ -2069,6 +2069,12 @@ fn the_creative_fx_settings_survive_a_rebuild() {
 /// Disabled, the output-domain ultrasonic stage must not touch a single
 /// sample — the limiter is disabled here so the only stage in the path is
 /// the one under test.
+///
+/// The signal stays at half scale, below the output guard's −0.18 dBFS
+/// knee. A full-scale sine would cross the knee and be shaped by the guard,
+/// which is a separate stage with its own test; keeping this signal under
+/// the knee is what makes the comparison a statement about the ultrasonic
+/// filter.
 #[test]
 fn the_ultrasonic_stage_is_bit_exact_when_off() {
     let mut cfg = EngineConfig::default();
@@ -2076,13 +2082,47 @@ fn the_ultrasonic_stage_is_bit_exact_when_off() {
     cfg.ultrasonic_filter = config::UltrasonicFilter::Off;
     let mut graph = DspGraph::from_config(&cfg, 192_000.0);
 
-    let left_in: Vec<f32> = (0..512).map(|n| (n as f32 * 0.013).sin()).collect();
-    let right_in: Vec<f32> = (0..512).map(|n| (n as f32 * 0.017).cos()).collect();
+    let left_in: Vec<f32> = (0..512).map(|n| 0.5 * (n as f32 * 0.013).sin()).collect();
+    let right_in: Vec<f32> = (0..512).map(|n| 0.5 * (n as f32 * 0.017).cos()).collect();
     let mut left = left_in.clone();
     let mut right = right_in.clone();
     graph.process_final_limiter_block(&mut left, &mut right);
     assert_eq!(left, left_in);
     assert_eq!(right, right_in);
+}
+
+/// With the limiter off, the output guard is the only thing standing
+/// between an over-full-scale signal and the backend's hard clamp.
+#[test]
+fn the_output_guard_shapes_overs_with_the_limiter_off() {
+    let mut cfg = EngineConfig::default();
+    cfg.limiter.enabled = false;
+    cfg.ultrasonic_filter = config::UltrasonicFilter::Off;
+    let mut graph = DspGraph::from_config(&cfg, 48_000.0);
+
+    // +6 dB over full scale, the level a boosted EQ reaches with no
+    // headroom. Hard-clamped, this is a square wave; shaped, it stays
+    // below full scale.
+    let mut left = vec![2.0f32; 256];
+    let mut right = vec![-2.0f32; 256];
+    graph.process_final_limiter_block(&mut left, &mut right);
+    assert!(
+        left.iter().all(|&x| (0.98..1.0).contains(&x)),
+        "the guard must shape the positive over toward, not past, full scale: {:?}",
+        left.first()
+    );
+    assert!(
+        right.iter().all(|&x| (-1.0..=-0.98).contains(&x)),
+        "the guard must shape the negative over toward, not past, full scale: {:?}",
+        right.first()
+    );
+
+    // Below the knee the same path is bit-exact.
+    let mut left = vec![0.5f32; 256];
+    let mut right = vec![-0.75f32; 256];
+    graph.process_final_limiter_block(&mut left, &mut right);
+    assert!(left.iter().all(|&x| x == 0.5));
+    assert!(right.iter().all(|&x| x == -0.75));
 }
 
 /// Enabled, the 20 kHz selection rejects ultrasonics and keeps the audio band.

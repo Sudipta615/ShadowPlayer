@@ -659,7 +659,13 @@ impl DspPipeline {
             return (left, right);
         }
         let (left, right) = self.ultrasonic.process(left, right);
-        self.limiter.process(left, right)
+        let limiter_enabled = self.limiter.is_enabled();
+        let (left, right) = self.limiter.process(left, right);
+        if limiter_enabled {
+            (left, right)
+        } else {
+            crate::dsp::output_guard::guard_stereo(left, right)
+        }
     }
 
     /// Block form of [`Self::process_final_limiter`].
@@ -669,7 +675,13 @@ impl DspPipeline {
         }
         self.ultrasonic
             .process_block(&mut [&mut left[..], &mut right[..]]);
+        let limiter_enabled = self.limiter.is_enabled();
         self.limiter.process_block(left, right);
+        if !limiter_enabled {
+            for sample in left.iter_mut().chain(right.iter_mut()) {
+                *sample = crate::dsp::output_guard::guard_sample(*sample);
+            }
+        }
     }
 
     /// Block form of [`Self::process_final_limiter`] for multichannel interleaved streams.
@@ -678,8 +690,14 @@ impl DspPipeline {
             return;
         }
         self.ultrasonic.process_interleaved(interleaved, channels);
+        let limiter_enabled = self.limiter.is_enabled();
         self.limiter
             .process_block_multichannel(interleaved, channels);
+        if !limiter_enabled {
+            for sample in interleaved.iter_mut() {
+                *sample = crate::dsp::output_guard::guard_sample(*sample);
+            }
+        }
     }
 
     /// Flush the final safety limiter's lookahead tail (output-domain samples).
@@ -691,7 +709,14 @@ impl DspPipeline {
         if self.bit_perfect || self.dop_bypass {
             return Vec::new();
         }
-        self.limiter.flush()
+        if self.limiter.is_enabled() {
+            return self.limiter.flush();
+        }
+        self.limiter
+            .flush()
+            .into_iter()
+            .map(|(l, r)| crate::dsp::output_guard::guard_stereo(l, r))
+            .collect()
     }
 
     /// Multichannel flush for final safety limiter.
@@ -699,6 +724,13 @@ impl DspPipeline {
         if self.bit_perfect || self.dop_bypass {
             return Vec::new();
         }
-        self.limiter.flush_multichannel(channels)
+        if self.limiter.is_enabled() {
+            return self.limiter.flush_multichannel(channels);
+        }
+        self.limiter
+            .flush_multichannel(channels)
+            .into_iter()
+            .map(crate::dsp::output_guard::guard_sample)
+            .collect()
     }
 }

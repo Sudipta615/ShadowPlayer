@@ -448,6 +448,67 @@ fn final_limiter_enforces_ceiling_after_post_mix() {
 }
 
 #[test]
+fn final_guard_prevents_hard_clipping_with_the_limiter_off() {
+    let mut cfg = EngineConfig::default();
+    cfg.limiter.enabled = false;
+    let mut pipeline = DspPipeline::from_config(&cfg, 48_000.0);
+
+    let n = 512usize;
+    // +6 dB over full scale: without the guard this reaches the output
+    // converter as 2.0, and every backend hard-clamps it — the distortion a
+    // user hears after pushing the EQ with the limiter off.
+    let mut l = vec![2.0f32; n];
+    let mut r = vec![-2.0f32; n];
+    pipeline.process_final_limiter_block(&mut l, &mut r);
+    for &x in &l {
+        assert!(x < 1.0 && x > 0.99, "guard left a +6 dB over at {x}");
+    }
+    for &x in &r {
+        assert!(x > -1.0 && x < -0.99, "guard left a −6 dB over at {x}");
+    }
+
+    // Below the knee the guard is bit-exact, so normal material is untouched.
+    let mut l = vec![0.5f32; n];
+    let mut r = vec![-0.75f32; n];
+    pipeline.process_final_limiter_block(&mut l, &mut r);
+    assert!(l.iter().all(|&x| x == 0.5));
+    assert!(r.iter().all(|&x| x == -0.75));
+}
+
+#[test]
+fn an_enabled_limiter_ceiling_reaches_the_output_unshaped() {
+    // The guard runs only while the limiter is disabled. If it also shaped
+    // the limiter's output, a −0.1 dBFS ceiling would leave the peaks at
+    // about 0.986 instead of 0.9886 — a ceiling the UI did not promise.
+    // The sine sits just above the ceiling, so the required gain reduction
+    // is tiny and the limiter's own attack does not blur the comparison.
+    let mut cfg = EngineConfig::default();
+    cfg.limiter.enabled = true;
+    cfg.limiter.ceiling_db = -0.1;
+    cfg.ultrasonic_filter = config::UltrasonicFilter::Off;
+    let ceiling = 10.0_f32.powf(-0.1 / 20.0);
+    let mut pipeline = DspPipeline::from_config(&cfg, 48_000.0);
+
+    let n = 8192usize;
+    let mut l: Vec<f32> = (0..n)
+        .map(|i| 0.99 * (2.0 * std::f32::consts::PI * 997.0 * i as f32 / 48_000.0).sin())
+        .collect();
+    let mut r = l.clone();
+    pipeline.process_final_limiter_block(&mut l, &mut r);
+
+    let settled = pipeline.limiter.lookahead_samples() + 512;
+    let peak = l[settled..].iter().fold(0.0f32, |m, &x| m.max(x.abs()));
+    assert!(
+        peak <= ceiling + 1e-3,
+        "the limiter must respect its ceiling: {peak} > {ceiling}"
+    );
+    assert!(
+        peak > 0.9875,
+        "the guard must not re-shape an enabled limiter's output: {peak}"
+    );
+}
+
+#[test]
 fn multichannel_stereo_path_matches_process_block() {
     let mut cfg = full_config();
     cfg.precision_mode = PrecisionMode::Performance;
