@@ -1,0 +1,180 @@
+//! Mix-bus rows.
+
+use super::super::{SettingsCategory, SettingsEntry};
+
+pub(super) static ENTRIES: &[SettingsEntry] = &[
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Multitrack Lane Mixer",
+        label: "Add Audio Source File",
+        description: "Ingest secondary stems, reference tracks, or voice commentary channels",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Multitrack Lane Mixer",
+        label: "Active Channel Slot",
+        description: "Select mixer channel strip to control",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Multitrack Lane Mixer",
+        label: "Channel Gain & Pan",
+        description: "Fine-tune channel volume level and stereo pan balance",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Multitrack Lane Mixer",
+        label: "Channel Status",
+        description: "Mute and active playback enable state",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Sidechain Ducking Compressor",
+        label: "Trigger Source Slot",
+        description: "Mixer channel monitored to trigger ducking attenuation",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Sidechain Ducking Compressor",
+        label: "Threshold & Depth",
+        description: "Level that activates ducking (dB) and total volume reduction depth (dB)",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Sidechain Ducking Compressor",
+        label: "Attack & Release Envelope",
+        description: "Reaction speed (ms) and recovery return time (ms)",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Auxiliary Bus & Psychoacoustic Enhancer",
+        label: "Stereo Field Enhancer",
+        description: "Mid-side psychoacoustic stereo image width expander",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Auxiliary Bus & Psychoacoustic Enhancer",
+        label: "Auxiliary Return Bus",
+        description: "Enable parallel effects return loop with dedicated return gain",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Auxiliary Bus & Psychoacoustic Enhancer",
+        label: "Bus Summation Headroom",
+        description: "Scale every mix-bus input by 1/√N or 1/N, weighted by each lane's applied gain",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Bass Management",
+        description: "Enable a high-pass on the mains plus a matching low-pass for the subwoofer",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Crossover Frequency",
+        description: "Hand-off point between mains and subwoofer (60–120 Hz is the usual home-theatre range)",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Crossover Slope",
+        description: "Steeper slopes protect the mains but add group delay",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Filter Topology",
+        description: "Linkwitz-Riley sums flat at the crossover; Butterworth is −3 dB there",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Filter Q",
+        description: "1/√2 ≈ 0.707 is the Butterworth default",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Mains High-Pass",
+        description: "Also high-pass the main speakers. Disable to high-pass only the sub path",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Subwoofer Distance/Delay",
+        description: "Align the sub's arrival with the mains (0–50 ms; 1 ms ≈ 34 cm)",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Subwoofer Phase",
+        description: "Continuously trim the sub's phase for the smoothest crossover sum",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Bass Management & Subwoofer Integration",
+        label: "Subwoofer Polarity",
+        description: "Invert the sub's polarity (use instead of, not with, coarse phase)",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "LFE Channel",
+        label: "LFE Processing",
+        description: "Apply gain and an optional low-pass to LFE-role channels",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "LFE Channel",
+        label: "LFE Gain",
+        description: "Trim the .1 channel relative to the other speakers",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "LFE Channel",
+        label: "LFE Low-Pass",
+        description: "Standard LFE content is band-limited to 120 Hz",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Up / Down Mixing",
+        label: "Channel Mapping",
+        description: "Identity by default; ITU-R BS.775 folds multichannel to stereo and can build 5.1/7.1 from stereo",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Up / Down Mixing",
+        label: "Mapping Template",
+        description: "Choose the up-mix or down-mix matrix applied at the output boundary",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "CLAP Plugin Insert",
+        label: "Hosted Plugin",
+        description: "A plugin's own editor opens as a floating native window; the rack also exposes every parameter and named presets",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "CLAP Plugin Insert",
+        label: "Plugin Rack",
+        description: "Parameters, host bypass, and named presets that capture the plugin's own state",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Matrix FIR Routing",
+        label: "Matrix FIR Routing",
+        description: "Enable sparse per-route convolution for multichannel output",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Matrix FIR Routing",
+        label: "FIR Routes",
+        description: "Source/destination, gain, delay, and impulse response for each convolution route",
+    },
+    SettingsEntry {
+        category: SettingsCategory::MixBus,
+        card: "Matrix FIR Routing",
+        label: "Add FIR Route",
+        description: "Add another sparse convolution route (maximum 16)",
+    },
+];

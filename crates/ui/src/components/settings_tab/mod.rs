@@ -33,7 +33,7 @@ use categories::{
 use nav::{render_settings_nav, render_settings_nav_compact, render_view_mode_toggle_pill};
 use search::{render_settings_search, render_settings_search_results};
 
-pub use index::{search_settings, CategoryGroup, SettingsCategory, SettingsEntry, SETTINGS_INDEX};
+pub use index::{search_settings, settings_index, CategoryGroup, SettingsCategory, SettingsEntry};
 pub use jump::{request_settings_jump, settings_jump_pending};
 pub use state::{
     CrossfadePreviewContext, LaneState, RecommendationSettingsContext, SettingsExtraContext,

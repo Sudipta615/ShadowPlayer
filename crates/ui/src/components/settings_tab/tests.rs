@@ -198,22 +198,22 @@ mod search_tests {
     fn every_rendered_setting_is_indexed() {
         let sources = category_sources();
         let indexed: std::collections::BTreeSet<&str> =
-            SETTINGS_INDEX.iter().map(|entry| entry.label).collect();
+            settings_index().iter().map(|entry| entry.label).collect();
         let mut rendered_count = 0;
         for (_, source) in &sources {
             for (at, label) in rendered_rows(source) {
                 rendered_count += 1;
                 assert!(
                     indexed.contains(label.as_str()),
-                    "`{label}` is rendered at byte {at} but missing from SETTINGS_INDEX"
+                    "`{label}` is rendered at byte {at} but missing from settings_index()"
                 );
             }
         }
         assert_eq!(
             rendered_count,
-            SETTINGS_INDEX.len(),
+            settings_index().len(),
             "the render has {rendered_count} setting rows, the index has {}",
-            SETTINGS_INDEX.len()
+            settings_index().len()
         );
     }
 
@@ -226,7 +226,7 @@ mod search_tests {
             }
         }
         let mut indexed: BTreeMap<&str, usize> = BTreeMap::new();
-        for entry in SETTINGS_INDEX.iter() {
+        for entry in settings_index().iter() {
             *indexed.entry(entry.label).or_default() += 1;
         }
         for (label, count) in &indexed {
@@ -254,7 +254,7 @@ mod search_tests {
         }
         let card_set: std::collections::BTreeSet<&str> = cards.iter().map(String::as_str).collect();
         let indexed_cards: std::collections::BTreeSet<&str> =
-            SETTINGS_INDEX.iter().map(|entry| entry.card).collect();
+            settings_index().iter().map(|entry| entry.card).collect();
         assert!(
             indexed_cards.is_subset(&card_set),
             "the index names cards the page does not render: {:?}",
@@ -263,7 +263,7 @@ mod search_tests {
 
         for (category, source) in &sources {
             for (at, label) in rendered_rows(source) {
-                let entry = SETTINGS_INDEX
+                let entry = settings_index()
                     .iter()
                     .find(|entry| entry.label == label)
                     .unwrap_or_else(|| panic!("`{label}` is not indexed"));
@@ -343,7 +343,7 @@ mod search_tests {
 
     #[test]
     fn every_index_entry_can_be_found_by_its_own_label() {
-        for entry in SETTINGS_INDEX.iter() {
+        for entry in settings_index().iter() {
             let results = search_settings(entry.label);
             assert!(
                 results.iter().any(|found| found.label == entry.label),

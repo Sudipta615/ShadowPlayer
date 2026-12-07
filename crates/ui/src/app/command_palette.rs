@@ -226,7 +226,7 @@ impl ShadowPlayerApp {
         // called. Only with a query: seventy rows would bury the commands
         // when the palette first opens.
         if !self.app_state.command_palette.query.trim().is_empty() {
-            for entry in crate::components::settings_tab::SETTINGS_INDEX.iter() {
+            for entry in crate::components::settings_tab::settings_index().iter() {
                 entries.push(
                     PaletteEntry::new(
                         "Settings",

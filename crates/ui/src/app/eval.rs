@@ -117,7 +117,7 @@ impl ShadowPlayerApp {
                     self.dsp_state.settings_tab.search_query = query;
                 }
                 if let Ok(label) = std::env::var("SHADOWPLAYER_EVAL_SETTINGS_JUMP") {
-                    if let Some(entry) = crate::components::settings_tab::SETTINGS_INDEX
+                    if let Some(entry) = crate::components::settings_tab::settings_index()
                         .iter()
                         .find(|entry| entry.label == label)
                     {

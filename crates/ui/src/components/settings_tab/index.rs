@@ -266,7 +266,7 @@ pub struct SettingsEntry {
     pub description: &'static str,
 }
 
-pub use index_table::SETTINGS_INDEX;
+pub use index_table::settings_index;
 
 mod index_table;
 
@@ -338,7 +338,7 @@ pub(crate) fn scored_settings(query: &str) -> Vec<(i32, &'static SettingsEntry)>
     if query.is_empty() {
         return Vec::new();
     }
-    let mut scored: Vec<(i32, &'static SettingsEntry)> = SETTINGS_INDEX
+    let mut scored: Vec<(i32, &'static SettingsEntry)> = settings_index()
         .iter()
         .filter_map(|entry| {
             // Score the localized label/card too, so a query in the UI
