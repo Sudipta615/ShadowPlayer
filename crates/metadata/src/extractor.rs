@@ -105,19 +105,29 @@ pub fn extract_metadata_indexed(
     // file opens and tag parses per audio track on disk.
     let lofty_file = lofty::read_from_path(path).ok();
 
-    let embedded_artwork = artwork.or_else(|| {
-        use lofty::prelude::*;
-        let tagged_file = lofty_file.as_ref()?;
-        let tag = tagged_file
-            .primary_tag()
-            .or_else(|| tagged_file.first_tag())?;
-        let picture = tag.pictures().first()?;
-        let mime = picture
-            .mime_type()
-            .map(|m| m.as_str().to_string())
-            .unwrap_or_else(|| "image/jpeg".to_string());
-        Some((picture.data().to_vec(), mime))
-    });
+    let embedded_artwork = artwork
+        .or_else(|| {
+            use lofty::prelude::*;
+            let tagged_file = lofty_file.as_ref()?;
+            let tag = tagged_file
+                .primary_tag()
+                .or_else(|| tagged_file.first_tag())?;
+            let picture = tag.pictures().first()?;
+            let mime = picture
+                .mime_type()
+                .map(|m| m.as_str().to_string())
+                .unwrap_or_else(|| "image/jpeg".to_string());
+            Some((picture.data().to_vec(), mime))
+        })
+        .or_else(|| {
+            // A malformed frame earlier in ID3v2 must not hide a later valid
+            // attached picture. Recover only APIC; leave all other tags alone.
+            let is_mp3 = path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("mp3"));
+            is_mp3.then(|| crate::id3_artwork::read_id3v2_attached_picture(path))?
+        });
 
     // Check lyrics: if lofty already has them or if sidecar exists
     let sidecar = crate::lyrics::sidecar_lyrics_exists_indexed(path, sidecars);

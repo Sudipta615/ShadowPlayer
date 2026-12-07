@@ -419,12 +419,6 @@ impl<'a> SongsTable<'a> {
             );
         }
 
-        // Bulk action bar — only shown while a selection exists.
-        if !selected_track_ids.is_empty() {
-            toolbar::render_bulk_bar(ui, selected_track_ids.len(), playlists, theme, &mut action);
-            ui.add_space(6.0);
-        }
-
         // An empty list gets an explanation and a way out, not a blank area.
         if tracks.is_empty() {
             render_empty_state(

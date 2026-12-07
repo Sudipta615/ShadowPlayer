@@ -219,6 +219,40 @@ fn a_cue_album_is_indexed_once() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// An unchanged track still rebuilds a missing per-track artwork thumbnail.
+#[test]
+fn unchanged_tracks_restore_missing_artwork() {
+    let root = temp_root("artwork_backfill");
+    let song = root.join("track.wav");
+    write_wav(&song, 440.0, 0.2);
+    let cover = root.join("cover.png");
+    image::RgbImage::from_pixel(8, 8, image::Rgb([0x40, 0x80, 0xC0]))
+        .save(&cover)
+        .expect("write cover");
+
+    let db = Database::in_memory().expect("in-memory db");
+    let artwork_mgr = Arc::new(ArtworkManager::new(root.join("art")));
+    let scanner = LibraryScanner::new(db.clone(), artwork_mgr.clone());
+    let repo = TrackRepo::new(db.clone());
+
+    scan(&scanner, &root);
+    let track = repo
+        .list(SortField::Title, SortOrder::Ascending)
+        .unwrap()
+        .remove(0);
+    let cached = artwork_mgr.get_cached_thumbnail_path(&track.id);
+    assert!(cached.exists(), "the first scan creates per-track artwork");
+
+    std::fs::remove_file(&cached).unwrap();
+    scan(&scanner, &root);
+    assert!(
+        cached.exists(),
+        "an unchanged track re-extracts when its cached artwork is missing"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Files removed from disk must leave the library on the next scan.
 #[test]
 fn files_deleted_from_disk_are_pruned() {

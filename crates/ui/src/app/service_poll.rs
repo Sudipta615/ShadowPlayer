@@ -325,12 +325,17 @@ impl ShadowPlayerApp {
     fn poll_library_file_subsystems(&mut self, ctx: &egui::Context) {
         // Poll Library Scanner progress
         if self.scanner_service.poll() {
+            // Scanning may have created per-track artwork or replaced stale
+            // thumbnails. Retry failed lookups and refresh previously decoded
+            // folder/fallback artwork against the updated cache.
+            self.artwork_service.invalidate_all();
             // The library changed, so the smart playlists may have new
             // answers. Under the library-change policy that is the trigger;
             // under the manual policy it changes nothing. The note comes
             // first, so the rebuild below already sees it.
             self.library_state.note_library_change();
             self.reload_library();
+            ctx.request_repaint();
             // A finished scan may unblock the next queued root.
             self.pump_scan_queue();
             // Only announce scans the user (or a watched folder) asked for;

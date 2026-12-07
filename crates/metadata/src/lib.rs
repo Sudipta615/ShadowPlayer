@@ -1,4 +1,5 @@
 pub mod extractor;
+pub mod id3_artwork;
 pub mod lyrics;
 
 pub use extractor::*;

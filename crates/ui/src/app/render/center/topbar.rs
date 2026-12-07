@@ -9,32 +9,10 @@ impl ShadowPlayerApp {
         ui: &mut egui::Ui,
         ctx: &egui::Context,
         window_w: f32,
-        playback: &PlaybackView<'_>,
+        _playback: &PlaybackView<'_>,
         is_help_view: bool,
         show_right_panel: bool,
     ) {
-        // Main menu bar: the discoverable surface over the search
-        // row. The command palette mirrors the same actions.
-        let menu_state = crate::components::topbar::MenuBarState {
-            is_playing: playback.is_playing,
-            shuffle: self.coordinator.is_shuffle(),
-            repeat_on: self.coordinator.repeat_mode() != domain::models::RepeatModeChoice::Off,
-            muted: self.app_state.is_muted,
-            bit_perfect: self.session.bit_perfect(),
-            queue_panel_visible: if window_w >= 1100.0 {
-                self.app_state.right_panel_visible
-            } else {
-                self.app_state.right_overlay_open
-            },
-            mini_player: self.app_state.mini_player,
-            is_light: self.theme.is_light,
-        };
-        if let Some(menu_action) =
-            crate::components::topbar::render_menu_bar(ui, &self.theme, &menu_state)
-        {
-            self.handle_menu_action(menu_action, ctx, window_w);
-        }
-
         // Top bar: search plus queue/theme/mini actions. On
         // Settings and Help the search is replaced by the
         // page title, but the actions stay reachable.

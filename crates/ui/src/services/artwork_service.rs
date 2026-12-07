@@ -101,6 +101,13 @@ impl ArtworkService {
         self.missing.clear();
     }
 
+    /// Drop cached decodes and failed lookups after library artwork changed.
+    pub fn invalidate_all(&mut self) {
+        self.texture_cache.clear();
+        self.order.clear();
+        self.missing.clear();
+    }
+
     /// Mark a track as most-recently-used so it survives LRU eviction.
     pub fn touch(&mut self, track_id: &TrackId) {
         if let Some(pos) = self.order.iter().position(|id| id == track_id) {

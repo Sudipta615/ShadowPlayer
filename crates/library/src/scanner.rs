@@ -293,7 +293,19 @@ impl LibraryScanner {
                                         &existing.id,
                                     );
                                 }
-                                continue;
+                                // Older indexes and interrupted scans can have
+                                // metadata but no per-track cover. Re-extract
+                                // only those tracks; unchanged tracks with a
+                                // cached thumbnail keep the cheap skip path.
+                                let cached_artwork =
+                                    self.artwork_mgr.get_cached_thumbnail_path(&existing.id);
+                                if cached_artwork.exists()
+                                    && !self
+                                        .artwork_mgr
+                                        .cached_thumbnail_matches_folder_artwork(&existing.id, path)
+                                {
+                                    continue;
+                                }
                             }
                         }
 

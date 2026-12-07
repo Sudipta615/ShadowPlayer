@@ -63,8 +63,8 @@ pub(super) fn render_grid(ui: &mut Ui, rows: &mut RowEnv<'_>, action: &mut Songs
     let cursor_anchor = &mut *rows.cursor_anchor;
     let cursor_needs_scroll = &mut *rows.cursor_needs_scroll;
 
-    let card_w = theme.card_w;
-    let card_h = 180.0;
+    let card_w = theme.card_w * 0.85;
+    let card_h = 158.0;
     let gap = theme.card_gutter;
     let avail_w = ui.available_width();
     ui.set_width(avail_w);
@@ -276,6 +276,11 @@ fn render_grid_card(
     let is_cur = active_track_id == Some(track.id);
     let is_fav = favorite_track_ids.contains(&track.id);
     let is_selected = selected_track_ids.contains(&track.id);
+    let checkbox_checked = if selected_track_ids.len() > 1 {
+        is_selected
+    } else {
+        is_cur
+    };
 
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
     resp.widget_info(|| {
@@ -294,13 +299,11 @@ fn render_grid_card(
                 selected_track_ids.insert(track.id);
             }
             *last_clicked_index = Some(_idx);
-        } else if resp.double_clicked() {
-            action.play_track = Some(track.id);
-            *last_clicked_index = Some(_idx);
         } else {
-            // Plain click selects (double-click plays), as in list view.
+            // A plain click plays immediately, as in list view.
             selected_track_ids.clear();
             selected_track_ids.insert(track.id);
+            action.play_track = Some(track.id);
             *last_clicked_index = Some(_idx);
         }
         *cursor_anchor = Some(_idx);
@@ -309,7 +312,7 @@ fn render_grid_card(
     let p = ui.painter_at(rect);
     let bg = if is_cur {
         theme.bg_card_active
-    } else if resp.hovered() || is_selected {
+    } else if resp.hovered() {
         theme.bg_card_hover
     } else {
         theme.bg_card
@@ -317,8 +320,6 @@ fn render_grid_card(
     p.rect_filled(rect, CornerRadius::same(theme.radius_lg), bg);
     let stroke_col = if is_cur {
         theme.accent
-    } else if is_selected {
-        theme.info
     } else {
         theme.border_card
     };
@@ -337,7 +338,7 @@ fn render_grid_card(
         );
     }
 
-    if is_selected {
+    if checkbox_checked {
         let cb = Rect::from_center_size(
             Pos2::new(rect.min.x + 18.0, rect.min.y + 18.0),
             Vec2::new(16.0, 16.0),
@@ -417,9 +418,21 @@ pub(crate) fn art_for(
     budget: &mut usize,
     track: &Track,
 ) -> Option<TextureHandle> {
-    if artwork.get_texture(&track.id).is_none() && *budget > 0 && !artwork.is_missing(&track.id) {
-        *budget -= 1;
-        artwork.ensure_loaded(ctx, track);
+    let needs_artwork = artwork.get_texture(&track.id).is_none() && !artwork.is_missing(&track.id);
+    if needs_artwork {
+        if *budget > 0 {
+            *budget -= 1;
+            if artwork.ensure_loaded(ctx, track) {
+                // One frame may only decode a bounded number of covers.
+                // Schedule the next frame for the remaining artwork instead
+                // of leaving later rows blank until unrelated input arrives.
+                ctx.request_repaint();
+            }
+        } else {
+            // Re-render when this frame's artwork budget is spent; the next
+            // frame can decode the tracks that were not attempted yet.
+            ctx.request_repaint();
+        }
     }
     let tex = artwork.get_texture(&track.id).cloned();
     if tex.is_some() {

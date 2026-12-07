@@ -17,7 +17,9 @@ impl ShadowPlayerApp {
         let album = current_track.map(|t| t.album.as_str()).unwrap_or("Ready");
 
         if let Some(t) = current_track {
-            self.artwork_service.ensure_loaded(ui.ctx(), t);
+            if self.artwork_service.ensure_loaded(ui.ctx(), t) {
+                ui.ctx().request_repaint();
+            }
         }
         let art_tex = current_track
             .and_then(|t| self.artwork_service.get_texture(&t.id))

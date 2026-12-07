@@ -8,7 +8,7 @@
 //! 3. Queries the MusicBrainz Cover Art Archive (CAA) and public metadata
 //!    mirrors for album art.
 //! 4. Downloads image bytes, generates a thumbnail via [`library::ArtworkManager`],
-//!    and persists it in `<data_dir>/artwork_cache/{track_id}.png`.
+//!    and persists it in `<data_dir>/artwork_cache/{track_id}.jpg`.
 //! 5. Emits events back to the UI so [`crates::ui::services::ArtworkService`]
 //!    can invalidate its cache and render the newly acquired album covers.
 //!
@@ -21,8 +21,7 @@
 //!   being written as a thumbnail or folder cover.
 //! - Network timeouts and 404s are treated as soft failures; never panics.
 
-use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -175,7 +174,7 @@ fn worker_loop(
     tx: Sender<ArtworkFetchEvent>,
 ) {
     // Group tracks by album and artist
-    let mut album_groups: Vec<(String, String, Vec<TrackId>, PathBuf)> = Vec::new();
+    let mut album_groups: Vec<(String, String, Vec<TrackId>)> = Vec::new();
     for track in tracks {
         let album = track.album.trim().to_string();
         let artist = track.artist.trim().to_string();
@@ -185,11 +184,11 @@ fn worker_loop(
 
         if let Some(group) = album_groups
             .iter_mut()
-            .find(|(a, art, _, _)| a == &album && art == &artist)
+            .find(|(a, art, _)| a == &album && art == &artist)
         {
             group.2.push(track.id);
         } else {
-            album_groups.push((album, artist, vec![track.id], track.path.clone()));
+            album_groups.push((album, artist, vec![track.id]));
         }
     }
 
@@ -198,7 +197,7 @@ fn worker_loop(
     let mut found = 0;
     let mut failed = 0;
 
-    for (album, artist, track_ids, path) in album_groups {
+    for (album, artist, track_ids) in album_groups {
         if cancel.load(Ordering::Relaxed) {
             break;
         }
@@ -220,47 +219,36 @@ fn worker_loop(
         match fetch_album_art(&album, &artist) {
             Some(image_bytes) => {
                 // The bytes came from the network: decode them under the same
-                // bounds used for thumbnails before they touch the library or
-                // a `cover.*` file. Invalid bytes are a soft failure.
-                let Some(format) = validate_image_bytes(&image_bytes) else {
+                // bounds used for thumbnails. Invalid bytes are a soft failure.
+                if validate_image_bytes(&image_bytes).is_none() {
                     log::warn!(
                         "ArtworkFetchService: rejecting invalid image for {artist} — {album}"
                     );
                     failed += 1;
                     done += 1;
                     continue;
-                };
-
-                // Save thumbnail for every track in this album
-                for tid in &track_ids {
-                    manager.save_thumbnail(tid, &image_bytes);
                 }
 
-                // With a valid image, add a folder cover beside the audio file.
-                // `create_new` never replaces an existing file or follows a
-                // symlink placed where the cover would go.
-                if let Some(parent) = path.parent() {
-                    let cover_name = match format {
-                        image::ImageFormat::Jpeg => Some("cover.jpg"),
-                        image::ImageFormat::Png => Some("cover.png"),
-                        _ => None,
-                    };
-                    if let Some(name) = cover_name {
-                        let cover_path = parent.join(name);
-                        if let Ok(mut file) = std::fs::OpenOptions::new()
-                            .write(true)
-                            .create_new(true)
-                            .open(&cover_path)
-                        {
-                            let _ = file.write_all(&image_bytes);
-                            let _ = file.sync_all();
-                        }
+                // Save artwork per track. Do not create a directory-wide
+                // `cover.*`: songs in the same folder can belong to different
+                // albums, and folder fallback would then reuse one track's
+                // artwork for every track without its own cached thumbnail.
+                let mut saved_track_ids = Vec::new();
+                for tid in &track_ids {
+                    if manager.save_thumbnail(tid, &image_bytes).is_some() {
+                        saved_track_ids.push(*tid);
                     }
+                }
+
+                if saved_track_ids.is_empty() {
+                    failed += 1;
+                    done += 1;
+                    continue;
                 }
 
                 found += 1;
                 let _ = tx.send(ArtworkFetchEvent::ArtworkSaved {
-                    track_ids,
+                    track_ids: saved_track_ids,
                     album: album.clone(),
                 });
             }

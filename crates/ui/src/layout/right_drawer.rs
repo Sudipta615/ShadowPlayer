@@ -14,7 +14,7 @@ pub fn render_right_drawer(
     ui: &mut egui::Ui,
     _ctx: &egui::Context,
     right_w: f32,
-    avail_h: f32,
+    _avail_h: f32,
     app_state: &mut AppState,
     coordinator: &mut PlaybackCoordinator,
     _session: &AudioSession,
@@ -28,8 +28,9 @@ pub fn render_right_drawer(
     theme: &mut Theme,
     _show_theme_toggle: bool,
 ) {
+    let remaining_h = ui.available_height().max(0.0);
     ui.allocate_ui_with_layout(
-        Vec2::new(right_w, avail_h),
+        Vec2::new(right_w.max(0.0), remaining_h),
         egui::Layout::top_down(egui::Align::Min),
         |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
@@ -50,7 +51,6 @@ pub fn render_right_drawer(
                 lyrics_editor: &mut app_state.lyrics_editor,
                 artwork: artwork_service,
                 theme,
-                queue_filter: &mut app_state.queue_filter,
             }
             .show(ui);
 

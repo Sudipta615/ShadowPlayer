@@ -5,8 +5,8 @@ use std::sync::Mutex;
 
 /// Longest edge of a cached thumbnail, in pixels.
 ///
-/// 160px is plenty for the 36px list rows and the 140px grid cards, and keeps
-/// both the on-disk cache and the GPU texture memory small.
+/// 160px is plenty for list rows and compact grid cards, and keeps both the
+/// on-disk cache and GPU texture memory small.
 const THUMBNAIL_MAX_EDGE: u32 = 160;
 use std::fs;
 use std::io::Cursor;
@@ -137,36 +137,58 @@ impl ArtworkManager {
             .and_then(|seen| seen.get(&hash).cloned())
         {
             if source == out_path {
+                if source.exists() {
+                    return Some(out_path);
+                }
+            } else if source.exists() && fs::copy(&source, &out_path).is_ok() {
                 return Some(out_path);
             }
-            if fs::copy(&source, &out_path).is_ok() {
-                return Some(out_path);
-            }
+            // A remembered source may have been evicted or removed. Fall
+            // through and recreate this output instead of reporting a
+            // thumbnail that is no longer on disk.
         }
 
-        let img = decode_bounded(image_bytes)?;
-
-        // `thumbnail` is a fast box filter; Lanczos3 would cost far more CPU
-        // for no visible gain at this size.
-        let thumb = img.thumbnail(THUMBNAIL_MAX_EDGE, THUMBNAIL_MAX_EDGE);
-
-        if let Ok(mut file) = fs::File::create(&out_path) {
-            let rgb = thumb.to_rgb8();
-            let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 85);
-            if enc.encode_image(&rgb).is_ok() {
-                // If a legacy .png existed, remove it to reclaim disk space
-                let legacy_png = self.cache_dir.join(format!("{}.png", track_id));
-                if legacy_png.exists() {
-                    let _ = fs::remove_file(legacy_png);
-                }
-                if let Ok(mut seen) = self.seen_thumbs.lock() {
-                    seen.insert(hash, out_path.clone());
-                }
-                return Some(out_path);
+        let encoded = render_thumbnail(image_bytes)?;
+        if fs::write(&out_path, encoded).is_ok() {
+            // If a legacy .png existed, remove it to reclaim disk space
+            let legacy_png = self.cache_dir.join(format!("{}.png", track_id));
+            if legacy_png.exists() {
+                let _ = fs::remove_file(legacy_png);
             }
+            if let Ok(mut seen) = self.seen_thumbs.lock() {
+                seen.insert(hash, out_path.clone());
+            }
+            return Some(out_path);
         }
 
         None
+    }
+
+    /// Whether this track's cached JPEG is byte-for-byte what rendering the
+    /// directory-wide artwork would produce. Such caches can contain a shared
+    /// fallback rendered before per-track artwork was checked, so the scanner
+    /// can recheck them. Nonmatching per-track caches are left untouched.
+    pub fn cached_thumbnail_matches_folder_artwork(
+        &self,
+        track_id: &TrackId,
+        song_path: &Path,
+    ) -> bool {
+        let Some(folder_art) = self.find_folder_artwork(song_path) else {
+            return false;
+        };
+        let Some(image_bytes) = read_bounded_image(&folder_art) else {
+            return false;
+        };
+        let Some(expected) = render_thumbnail(&image_bytes) else {
+            return false;
+        };
+
+        let jpg = self.cache_dir.join(format!("{track_id}.jpg"));
+        if let Ok(actual) = fs::read(jpg) {
+            return actual == expected;
+        }
+        let png = self.cache_dir.join(format!("{track_id}.png"));
+        png.exists()
     }
 
     /// Look for folder cover art beside audio file (e.g. cover.jpg, folder.png).
@@ -198,6 +220,21 @@ impl ArtworkManager {
         self.get_cached_thumbnail_path(track_id).exists()
             || self.find_folder_artwork(song_path).is_some()
     }
+}
+
+fn render_thumbnail(image_bytes: &[u8]) -> Option<Vec<u8>> {
+    let img = decode_bounded(image_bytes)?;
+    // `thumbnail` is a fast box filter; Lanczos3 would cost far more CPU
+    // for no visible gain at this size.
+    let thumb = img.thumbnail(THUMBNAIL_MAX_EDGE, THUMBNAIL_MAX_EDGE);
+    let rgb = thumb.to_rgb8();
+    let mut encoded = Vec::new();
+    {
+        let mut enc =
+            image::codecs::jpeg::JpegEncoder::new_with_quality(Cursor::new(&mut encoded), 85);
+        enc.encode_image(&rgb).ok()?;
+    }
+    Some(encoded)
 }
 
 #[cfg(test)]
@@ -338,6 +375,27 @@ mod tests {
             std::fs::read(&p2).unwrap(),
             "the copy carries the already-produced thumbnail"
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn folder_derived_cached_thumbnails_are_detected_without_touching_track_art() {
+        let dir = temp_dir("folder-derived");
+        let album = dir.join("album");
+        let cache = dir.join("cache");
+        std::fs::create_dir_all(&album).unwrap();
+        let cover_bytes = png_of(8, 8);
+        std::fs::write(album.join("cover.png"), &cover_bytes).unwrap();
+        let song = album.join("track.mp3");
+        let manager = ArtworkManager::new(&cache);
+        let id = TrackId::new();
+
+        manager.save_thumbnail(&id, &cover_bytes).unwrap();
+        assert!(manager.cached_thumbnail_matches_folder_artwork(&id, &song));
+
+        manager.save_thumbnail(&id, &png_of(300, 300)).unwrap();
+        assert!(!manager.cached_thumbnail_matches_folder_artwork(&id, &song));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

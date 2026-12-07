@@ -481,7 +481,4 @@ pub(super) const SORT_FIELDS: &[(SortField, &str)] = &[
     (SortField::SampleRate, "Sample Rate"),
 ];
 
-mod bulk_bar;
 mod presets;
-
-pub(super) use bulk_bar::render_bulk_bar;

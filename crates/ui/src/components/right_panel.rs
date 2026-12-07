@@ -45,9 +45,6 @@ pub struct RightPanel<'a> {
     pub lyrics_editor: &'a mut crate::state::LyricsEditorState,
     pub artwork: &'a mut ArtworkService,
     pub theme: &'a Theme,
-    /// Queue filter text (Queue tab), owned by `AppState` so it
-    /// survives the panel being rebuilt every frame.
-    pub queue_filter: &'a mut String,
 }
 
 impl<'a> RightPanel<'a> {
@@ -66,7 +63,7 @@ impl<'a> RightPanel<'a> {
         };
 
         ui.vertical(|ui| {
-            ui.set_width(ui.available_width().max(220.0));
+            ui.set_width(ui.available_width().max(0.0));
 
             // 1. Container Card for Queue/Lyrics (fits 8 items + Clear Queue button)
             let card_frame = egui::Frame::NONE

@@ -16,32 +16,7 @@ impl<'a> RightPanel<'a> {
         };
         let upcoming_len = qlen.saturating_sub(start);
 
-        // Optional filter over the upcoming tracks (display only; queue
-        // indices stay anchored to the real queue so move/remove/play
-        // keep targeting the right entries).
-        let filter_query = self.queue_filter.trim().to_lowercase();
-        let filtered: Option<Vec<usize>> = if filter_query.is_empty() {
-            None
-        } else {
-            let tokens: Vec<&str> = filter_query.split_whitespace().collect();
-            Some(
-                self.queue_tracks[start..]
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, t)| {
-                        let hay = format!(
-                            "{} {} {}",
-                            t.title.to_lowercase(),
-                            t.artist.to_lowercase(),
-                            t.album.to_lowercase()
-                        );
-                        tokens.iter().all(|tok| hay.contains(tok))
-                    })
-                    .map(|(i, _)| start + i)
-                    .collect(),
-            )
-        };
-        let display_len = filtered.as_ref().map_or(upcoming_len, Vec::len);
+        let display_len = upcoming_len;
 
         // Header: "Up Next" and "X songs • MM:SS"
         ui.horizontal(|ui| {
@@ -74,36 +49,6 @@ impl<'a> RightPanel<'a> {
 
         ui.add_space(6.0);
 
-        // Filter + queue actions. Shuffle permutes the upcoming tail,
-        // Remove played drops everything before the current track, and
-        // Save hands the whole queue to the app as a new playlist.
-        if upcoming_len > 0 {
-            ui.add(
-                egui::TextEdit::singleline(self.queue_filter)
-                    .hint_text(tr!("Filter queue"))
-                    .desired_width(ui.available_width()),
-            );
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                let shuffle_resp =
-                    ui.add_enabled(upcoming_len >= 2, egui::Button::new(tr!("Shuffle queue")));
-                if shuffle_resp.clicked() {
-                    action.shuffle_queue = true;
-                }
-                let remove_resp = ui.add_enabled(
-                    self.current_queue_idx > 0,
-                    egui::Button::new(tr!("Remove played")),
-                );
-                if remove_resp.clicked() {
-                    action.remove_played = true;
-                }
-                if ui.button(tr!("Save as playlist")).clicked() {
-                    action.save_queue_as_playlist = true;
-                }
-            });
-            ui.add_space(6.0);
-        }
-
         // An empty queue gets an explanation rather than a
         // blank panel with a "Clear Queue" button under it.
         if upcoming_len == 0 {
@@ -132,24 +77,20 @@ impl<'a> RightPanel<'a> {
             });
         }
 
-        if filtered.as_ref().is_some_and(|f| f.is_empty()) {
-            ui.vertical_centered(|ui| {
-                ui.label(
-                    egui::RichText::new(tr!("Nothing matches that"))
-                        .font(crate::theme::font(13.0))
-                        .color(self.theme.text_muted),
-                );
-            });
-        }
-
         // List of Queue items — virtualized, only visible rows are
         // built, and covers are fetched lazily for those rows.
         let item_height = 46.0;
         let queue_tracks = self.queue_tracks;
         let theme = self.theme;
         let artwork = &mut *self.artwork;
-        // Reserve space for Clear Queue button (40px) and bottom volume bar (36px)
-        let queue_max_h = (ui.available_height() - 84.0).clamp(80.0, 520.0);
+        // Keep Clear Queue outside the scrolling list and reserve its
+        // space so it remains reachable at every panel height.
+        let clear_queue_reserved_h = if self.queue_tracks.is_empty() {
+            0.0
+        } else {
+            40.0
+        };
+        let queue_max_h = (ui.available_height() - clear_queue_reserved_h).clamp(0.0, 520.0);
         egui::ScrollArea::vertical()
             .id_salt("queue_items_scroll")
             .max_height(queue_max_h)
@@ -160,7 +101,7 @@ impl<'a> RightPanel<'a> {
                 let mut art_budget = 4usize;
 
                 for disp_idx in row_range {
-                    let orig_idx = filtered.as_ref().map_or(start + disp_idx, |f| f[disp_idx]);
+                    let orig_idx = start + disp_idx;
                     let track = &queue_tracks[orig_idx];
                     let item_width = ui.available_width();
 
@@ -206,14 +147,8 @@ impl<'a> RightPanel<'a> {
                         Pos2::new(rect.min.x + 22.0, cy - 18.0),
                         Vec2::new(36.0, 36.0),
                     );
-                    if artwork.get_texture(&track.id).is_none()
-                        && art_budget > 0
-                        && !artwork.is_missing(&track.id)
-                    {
-                        art_budget -= 1;
-                        artwork.ensure_loaded(&ctx, track);
-                    }
-                    let tex = artwork.get_texture(&track.id).cloned();
+                    let tex =
+                        crate::components::songs_table::art_for(artwork, &ctx, &mut art_budget, track);
 
                     if let Some(tex) = &tex {
                         egui::Image::new(tex)
@@ -389,9 +324,11 @@ impl<'a> RightPanel<'a> {
         // Clear Queue button INSIDE card at bottom (matching mockup).
         // It is pointless while there is nothing to clear.
         if !self.queue_tracks.is_empty() {
-            ui.add_space(8.0);
+            if queue_max_h > 0.0 {
+                ui.add_space(8.0);
+            }
             ui.vertical_centered(|ui| {
-                let clear_w = (ui.available_width() - 4.0).max(160.0);
+                let clear_w = ui.available_width().max(0.0);
                 let (clear_rect, clear_resp) =
                     ui.allocate_exact_size(Vec2::new(clear_w, 32.0), Sense::click());
                 clear_resp.widget_info(|| {

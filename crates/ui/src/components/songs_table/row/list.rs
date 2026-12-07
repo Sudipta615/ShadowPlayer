@@ -68,6 +68,11 @@ pub(crate) fn render_list(
                 let is_active = active_track_id == Some(track.id);
                 let is_favorite = favorite_track_ids.contains(&track.id);
                 let is_selected = selected_track_ids.contains(&track.id);
+                let checkbox_checked = if selected_track_ids.len() > 1 {
+                    is_selected
+                } else {
+                    is_active
+                };
                 let full_width = ui.available_width();
 
                 let (row_rect, row_resp) =
@@ -108,18 +113,6 @@ pub(crate) fn render_list(
                         vis_rect,
                         CornerRadius::same(theme.radius_md),
                         Stroke::new(1.0_f32, theme.accent),
-                        egui::StrokeKind::Inside,
-                    );
-                } else if is_selected {
-                    painter.rect_filled(
-                        vis_rect,
-                        CornerRadius::same(theme.radius_md),
-                        theme.bg_card_hover,
-                    );
-                    painter.rect_stroke(
-                        vis_rect,
-                        CornerRadius::same(theme.radius_md),
-                        Stroke::new(1.0_f32, theme.info),
                         egui::StrokeKind::Inside,
                     );
                 } else if is_hovered {
@@ -173,7 +166,6 @@ pub(crate) fn render_list(
                         fav_rect.contains(p) || menu_rect.contains(p) || rating_rect.contains(p)
                     })
                     .unwrap_or(false);
-                let over_check = pointer.map(|p| check_rect.contains(p)).unwrap_or(false);
 
                 // Keyboard focus ring on the row that owns egui focus.
                 if row_resp.has_focus() {
@@ -185,10 +177,8 @@ pub(crate) fn render_list(
                     );
                 }
 
-                // Click behaviour (the convention every serious player
-                // uses): plain click selects, double-click plays,
-                // Ctrl/Cmd toggles, Shift extends. Browsing the library
-                // to rate/tag/organize must not hijack playback.
+                // A plain click plays immediately. Ctrl/Cmd toggles and
+                // Shift extends selection.
                 if row_resp.clicked() && !over_widget {
                     *focused_row_id = Some(row_resp.id);
                     row_resp.request_focus();
@@ -206,17 +196,15 @@ pub(crate) fn render_list(
                             }
                         }
                         *last_clicked_index = Some(idx);
-                    } else if modifiers.command || modifiers.ctrl || over_check {
+                    } else if modifiers.command || modifiers.ctrl {
                         if !selected_track_ids.remove(&track.id) {
                             selected_track_ids.insert(track.id);
                         }
                         *last_clicked_index = Some(idx);
-                    } else if row_resp.double_clicked() {
-                        action.play_track = Some(track.id);
-                        *last_clicked_index = Some(idx);
                     } else {
                         selected_track_ids.clear();
                         selected_track_ids.insert(track.id);
+                        action.play_track = Some(track.id);
                         *last_clicked_index = Some(idx);
                     }
                     *cursor_anchor = Some(idx);
@@ -247,7 +235,7 @@ pub(crate) fn render_list(
                     .on_hover_text(tr!(Msg::SCFA981C8B38EA071));
 
                 // Column 1: selection box, else hover play button, else index.
-                if is_selected {
+                if checkbox_checked {
                     paint_checkbox(&painter, check_rect.shrink(3.0), true, false, theme);
                 } else if is_hovered {
                     paint_checkbox(&painter, check_rect.shrink(3.0), false, false, theme);
