@@ -1358,6 +1358,7 @@
   "SCE1BDFF448A74BA0": "GENRE",
   "SCE27DFDDD80C88C3": "{count} · {filter} filter",
   "SCE3BAE08BF064E11": "Could not delete the playlist: {error}",
+  "SCE55E549C8A574D1": "Show more ({remaining} more)",
   "SCEB1185AE69EC27C": "CD Ripper",
   "SCEDAECB090310079": "The pattern matches the device name; the longest match wins",
   "SCF2D5ACFFD2EFFAE": "SOFA dataset profile identifier (e.g. KEMAR_diffuse, IRC_1002)",

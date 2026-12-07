@@ -1358,6 +1358,7 @@
   "SCE1BDFF448A74BA0": "GENRE",
   "SCE27DFDDD80C88C3": "{count} · filtro {filter}",
   "SCE3BAE08BF064E11": "No se pudo eliminar la lista: {error}",
+  "SCE55E549C8A574D1": "Mostrar más ({remaining} más)",
   "SCEB1185AE69EC27C": "Extractor de CD",
   "SCEDAECB090310079": "El patrón coincide con el nombre del dispositivo; la coincidencia más larga prevalece",
   "SCF2D5ACFFD2EFFAE": "Identificador de perfil del conjunto SOFA (p. ej. KEMAR_diffuse, IRC_1002)",

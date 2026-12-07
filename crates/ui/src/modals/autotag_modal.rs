@@ -99,13 +99,21 @@ pub struct AutotagModalState {
     pub progress: AutotagProgress,
     /// Phase 2: review queue.
     pub review: Vec<ReviewEntry>,
+    /// How many pending review cards to render at once. Review cards are
+    /// variable-height (diff tables), so they cannot use `show_rows`;
+    /// paging caps the per-frame widget count instead. 0 = first page.
+    pub review_visible: usize,
 }
+
+/// Review cards rendered per page.
+const REVIEW_PAGE: usize = 40;
 
 impl AutotagModalState {
     pub fn open_progress(&mut self, progress: AutotagProgress) {
         self.is_open = true;
         self.progress = progress;
         self.review.clear();
+        self.review_visible = 0;
     }
 
     pub fn push_result(&mut self, result: AutotagResult, current: Track) {
@@ -185,7 +193,7 @@ pub fn show_autotag_modal(
         if state.progress.running {
             show_progress_phase(ui, &state.progress, theme);
         } else {
-            show_review_phase(ui, &mut state.review, theme, &mut actions);
+            show_review_phase(ui, state, theme, &mut actions);
         }
 
         ui.add_space(12.0);
@@ -312,11 +320,11 @@ fn show_progress_phase(ui: &mut egui::Ui, progress: &AutotagProgress, theme: &Th
 
 fn show_review_phase(
     ui: &mut egui::Ui,
-    review: &mut [ReviewEntry],
+    state: &mut AutotagModalState,
     theme: &Theme,
     actions: &mut AutotagModalActions,
 ) {
-    if review.is_empty() {
+    if state.review.is_empty() {
         ui.label(
             egui::RichText::new(tr!("No matches found for the selected tracks."))
                 .color(theme.text_muted),
@@ -324,17 +332,45 @@ fn show_review_phase(
         return;
     }
 
+    let visible = if state.review_visible == 0 {
+        REVIEW_PAGE
+    } else {
+        state.review_visible
+    };
+    let pending_total = state
+        .review
+        .iter()
+        .filter(|e| !e.dismissed && !e.applied)
+        .count();
+
+    let mut rendered = 0usize;
     egui::ScrollArea::vertical()
         .max_height(480.0)
         .show(ui, |ui| {
-            for entry in review.iter_mut() {
+            for entry in state.review.iter_mut() {
                 if entry.dismissed || entry.applied {
                     continue;
                 }
+                if rendered >= visible {
+                    break;
+                }
                 show_review_card(ui, entry, theme, actions);
                 ui.add_space(8.0);
+                rendered += 1;
             }
         });
+
+    if pending_total > rendered {
+        if ui
+            .button(tr_args!(
+                "Show more ({remaining} more)",
+                "remaining" => pending_total - rendered
+            ))
+            .clicked()
+        {
+            state.review_visible = visible + REVIEW_PAGE;
+        }
+    }
 }
 
 fn show_review_card(

@@ -1358,6 +1358,7 @@
   "SCE1BDFF448A74BA0": "GENRE",
   "SCE27DFDDD80C88C3": "{count} · filtre {filter}",
   "SCE3BAE08BF064E11": "Impossible de supprimer la playlist : {error}",
+  "SCE55E549C8A574D1": "Afficher plus ({remaining} de plus)",
   "SCEB1185AE69EC27C": "Extracteur de CD",
   "SCEDAECB090310079": "Le motif correspond au nom de l'appareil ; la correspondance la plus longue prévaut",
   "SCF2D5ACFFD2EFFAE": "Identifiant de profil du jeu de données SOFA (ex. KEMAR_diffuse, IRC_1002)",

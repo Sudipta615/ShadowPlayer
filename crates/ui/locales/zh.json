@@ -1358,6 +1358,7 @@
   "SCE1BDFF448A74BA0": "GENRE",
   "SCE27DFDDD80C88C3": "{count} · {filter}筛选器",
   "SCE3BAE08BF064E11": "无法删除播放列表：{error}",
+  "SCE55E549C8A574D1": "显示更多（还有 {remaining} 项）",
   "SCEB1185AE69EC27C": "CD 翻录",
   "SCEDAECB090310079": "模式匹配设备名称；最长匹配项优先",
   "SCF2D5ACFFD2EFFAE": "SOFA 数据集配置文件标识符（如 KEMAR_diffuse、IRC_1002）",

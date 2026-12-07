@@ -1358,6 +1358,7 @@
   "SCE1BDFF448A74BA0": "GENRE",
   "SCE27DFDDD80C88C3": "{count} · {filter}-Filter",
   "SCE3BAE08BF064E11": "Wiedergabeliste konnte nicht gelöscht werden: {error}",
+  "SCE55E549C8A574D1": "Mehr anzeigen ({remaining} weitere)",
   "SCEB1185AE69EC27C": "CD-Ripper",
   "SCEDAECB090310079": "Das Muster wird im Gerätenamen gesucht; die längste Übereinstimmung gewinnt",
   "SCF2D5ACFFD2EFFAE": "SOFA-Datensatz-Profilkennung (z. B. KEMAR_diffuse, IRC_1002)",
