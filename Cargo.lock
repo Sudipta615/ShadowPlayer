@@ -2666,6 +2666,7 @@ dependencies = [
  "audio-session",
  "domain",
  "libloading",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
