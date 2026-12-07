@@ -16,6 +16,19 @@ use std::sync::Arc;
 /// `m:ss` duration text — the one implementation every view shares
 /// (the songs table, queue, now-playing, mini player, and modals each
 /// carried a private copy before).
+/// Estimated laid-out height of one wrapped line of `text` at
+/// `font_size` in a `width`-wide column. Lyrics views use this to skip
+/// laying out lines that are far outside the clip rect (a spacer of
+/// this height stands in), so a 500-line song costs a handful of label
+/// layouts per frame instead of hundreds.
+pub fn estimated_line_height(text: &str, font_size: f32, width: f32) -> f32 {
+    let chars_per_line = (width / (font_size * 0.52)).max(8.0);
+    let lines = (text.chars().count() as f32 / chars_per_line)
+        .ceil()
+        .max(1.0);
+    lines * font_size * 1.35
+}
+
 pub fn format_duration(seconds: f64) -> String {
     let s = seconds.max(0.0) as u64;
     format!("{}:{:02}", s / 60, s % 60)

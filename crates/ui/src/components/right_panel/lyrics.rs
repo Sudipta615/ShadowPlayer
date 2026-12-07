@@ -84,7 +84,16 @@ impl<'a> RightPanel<'a> {
                     .max_height((ui.available_height() - 40.0).clamp(120.0, 520.0))
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, self.theme.space_sm);
+                        let clip = ui.clip_rect();
+                        let width = ui.available_width();
                         for line in plain.lines() {
+                            let est_h =
+                                crate::components::text::estimated_line_height(line, 13.0, width);
+                            let top = ui.cursor().min.y;
+                            if top + est_h < clip.top() - 240.0 || top > clip.bottom() + 240.0 {
+                                ui.add_space(est_h);
+                                continue;
+                            }
                             ui.label(
                                 egui::RichText::new(line)
                                     .font(crate::theme::font(13.0))
@@ -175,6 +184,13 @@ impl<'a> RightPanel<'a> {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, self.theme.space_lg);
 
+                    // Windowed rendering: laying out every line every
+                    // frame costs real CPU on long songs. Lines far
+                    // outside the clip rect become height-estimated
+                    // spacers; the cursor read each iteration keeps the
+                    // estimate honest as real labels report true heights.
+                    let clip = ui.clip_rect();
+                    let width = ui.available_width();
                     for (idx, line) in self.lyrics_lines.iter().enumerate() {
                         let is_current = idx == active_idx;
 
@@ -185,6 +201,17 @@ impl<'a> RightPanel<'a> {
                         } else {
                             (13.0, self.theme.text_secondary)
                         };
+
+                        let est_h = crate::components::text::estimated_line_height(
+                            &line.text, font_size, width,
+                        );
+                        let top = ui.cursor().min.y;
+                        if !is_current
+                            && (top + est_h < clip.top() - 240.0 || top > clip.bottom() + 240.0)
+                        {
+                            ui.add_space(est_h);
+                            continue;
+                        }
 
                         let rich = if is_current {
                             egui::RichText::new(&line.text)

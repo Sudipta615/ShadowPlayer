@@ -218,8 +218,25 @@ impl<'a> NowPlayingFull<'a> {
                                         ui.set_width(lyrics_w);
                                         ui.spacing_mut().item_spacing =
                                             Vec2::new(0.0, theme.space_xs);
+                                        // Windowed like the side panel: only
+                                        // lines near the clip rect (and the
+                                        // active line) pay layout cost.
+                                        let clip = ui.clip_rect();
                                         for (idx, line) in self.lyrics_lines.iter().enumerate() {
                                             let is_active = self.active_lyric == Some(idx);
+                                            let font_size = if is_active { 15.0 } else { 13.0 };
+                                            let est_h =
+                                                crate::components::text::estimated_line_height(
+                                                    &line.text, font_size, lyrics_w,
+                                                );
+                                            let top = ui.cursor().min.y;
+                                            if !is_active
+                                                && (top + est_h < clip.top() - 240.0
+                                                    || top > clip.bottom() + 240.0)
+                                            {
+                                                ui.add_space(est_h + 2.0);
+                                                continue;
+                                            }
                                             let color = if is_active {
                                                 theme.accent_highlight
                                             } else {
