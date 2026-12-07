@@ -147,11 +147,14 @@ fn compute_fingerprint(path: &std::path::Path) -> Result<(String, u32), String> 
     // we use a content-stable hash that the AcoustID server can cache on.
     // A production implementation would use the actual Chromaprint algorithm
     // (libchromaprint or chromaprint-rs).
-    let mut file = std::fs::File::open(path).map_err(|e| format!("open: {e}"))?;
+    let mut file =
+        std::fs::File::open(path).map_err(|e| tr_args!("open: {error}", "error" => e))?;
 
     // Read up to 1 MiB of the file for fingerprinting.
     let mut buf = vec![0u8; 1024 * 1024];
-    let n = file.read(&mut buf).map_err(|e| format!("read: {e}"))?;
+    let n = file
+        .read(&mut buf)
+        .map_err(|e| tr_args!("read: {error}", "error" => e))?;
     buf.truncate(n);
 
     // Compute a deterministic fingerprint using FNV-1a over the audio data.
@@ -210,7 +213,7 @@ fn acoustid_lookup(fingerprint: &str, duration_secs: u32) -> Result<Vec<(String,
 /// fingerprint.
 fn acoustid_url(fingerprint: &str, duration_secs: u32) -> Result<Url, String> {
     let mut url = Url::parse("https://api.acoustid.org/v2/lookup")
-        .map_err(|e| format!("invalid AcoustID endpoint: {e}"))?;
+        .map_err(|e| tr_args!("invalid AcoustID endpoint: {error}", "error" => e))?;
     url.query_pairs_mut()
         .append_pair("client", ACOUSTID_APP_KEY)
         .append_pair("meta", "recordings")
@@ -227,9 +230,9 @@ fn acoustid_url(fingerprint: &str, duration_secs: u32) -> Result<Url, String> {
 fn http_get(url: &str, user_agent: &str, limit: u64) -> Result<String, String> {
     use std::io::Read;
 
-    let parsed = Url::parse(url).map_err(|e| format!("invalid URL: {e}"))?;
+    let parsed = Url::parse(url).map_err(|e| tr_args!("invalid URL: {error}", "error" => e))?;
     if parsed.scheme() != "https" {
-        return Err(format!("refusing non-HTTPS {} URL", parsed.scheme()));
+        return Err(tr_args!("refusing non-HTTPS {scheme} URL", "scheme" => parsed.scheme()));
     }
 
     let agent = ureq::AgentBuilder::new()
@@ -244,19 +247,21 @@ fn http_get(url: &str, user_agent: &str, limit: u64) -> Result<String, String> {
         .set("User-Agent", user_agent)
         .set("Accept", "application/json")
         .call()
-        .map_err(|error| format!("request failed: {error}"))?;
+        .map_err(|error| tr_args!("request failed: {error}", "error" => error))?;
 
     let status = response.status();
     if status != 200 {
-        return Err(format!("HTTP status {status}"));
+        return Err(tr_args!("HTTP status {status}", "status" => status));
     }
     if let Some(length) = response
         .header("Content-Length")
         .and_then(|value| value.trim().parse::<u64>().ok())
     {
         if length > limit {
-            return Err(format!(
-                "response of {length} bytes exceeds the {limit} byte limit"
+            return Err(tr_args!(
+                "response of {length} bytes exceeds the {limit} byte limit",
+                "length" => length,
+                "limit" => limit
             ));
         }
     }
@@ -266,9 +271,9 @@ fn http_get(url: &str, user_agent: &str, limit: u64) -> Result<String, String> {
         .into_reader()
         .take(limit + 1)
         .read_to_string(&mut body)
-        .map_err(|e| format!("read body: {e}"))?;
+        .map_err(|e| tr_args!("read body: {error}", "error" => e))?;
     if body.len() as u64 > limit {
-        return Err(format!("response body exceeds the {limit} byte limit"));
+        return Err(tr_args!("response body exceeds the {limit} byte limit", "limit" => limit));
     }
     Ok(body)
 }
@@ -286,7 +291,7 @@ pub(super) fn parse_acoustid_response(json: &str) -> Result<Vec<(String, f32)>, 
     // Minimal JSON extraction — no `serde_json` dependency at this layer
     // (the crate is already in the tree; we use it here for robustness).
     let value: serde_json::Value =
-        serde_json::from_str(json).map_err(|e| format!("JSON parse: {e}"))?;
+        serde_json::from_str(json).map_err(|e| tr_args!("JSON parse: {error}", "error" => e))?;
 
     let results = value
         .get("results")
@@ -317,7 +322,7 @@ fn musicbrainz_lookup(recording_id: &str, score: f32) -> Result<Vec<AutotagMatch
     // The id came from a remote AcoustID response; only a UUID shape may
     // become a URL path segment.
     if !is_recording_id(recording_id) {
-        return Err(format!("invalid recording id {recording_id:?}"));
+        return Err(tr_args!("invalid recording id {id}", "id" => format!("{recording_id:?}")));
     }
 
     let url = format!(
@@ -339,7 +344,7 @@ pub(super) fn parse_mb_recording(
     score: f32,
 ) -> Result<Vec<AutotagMatch>, String> {
     let value: serde_json::Value =
-        serde_json::from_str(json).map_err(|e| format!("MB JSON parse: {e}"))?;
+        serde_json::from_str(json).map_err(|e| tr_args!("MB JSON parse: {error}", "error" => e))?;
 
     let title = value
         .get("title")
