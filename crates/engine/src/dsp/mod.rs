@@ -38,6 +38,7 @@ pub mod safety;
 pub mod sdm;
 pub mod simd;
 pub mod smoother;
+pub mod status;
 pub mod stereo;
 pub mod timeline;
 pub mod timestretch;

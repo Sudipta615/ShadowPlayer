@@ -134,11 +134,12 @@ boundary named here, updates this section in the same commit.
   linear implementation. Removing it would remove the bit-exactness oracle.
 - **New DSP stages go into Graph 2.0 only.** Adding a stage to the pipeline is
   allowed only to keep the oracle honest about a stage the graph already has.
-- `dsp::pipeline::format` also owns the output-status vocabulary the whole
-  crate reports through — `OutputSampleFormat`, `BitPerfectReport`,
-  `BitPerfectResult`, `VolumePath`, `LatencyReport`, `EngineStats`. That is a
-  public API surface; extracting it into its own module is an API-breaking
-  change and is deliberately **not** mixed into structural refactors.
+- `dsp::status` owns the output-status vocabulary the whole crate reports
+  through — `OutputSampleFormat`, `BitPerfectReport`, `BitPerfectResult`,
+  `VolumePath`, `LatencyReport`, `EngineStats`. It was extracted from
+  `dsp::pipeline::format` in its own change; `dsp::pipeline` re-exports it
+  (including as `pipeline::format`) so existing paths keep working. New
+  code should use `crate::dsp::status` directly.
 - `src/dsp/graph2/prod/` names its control modules by role, not by number:
   `control_handle.rs` (the cloneable cross-thread surface) and
   `control_mutators.rs` (the queued `set_*` mutators on `Graph2Engine`).

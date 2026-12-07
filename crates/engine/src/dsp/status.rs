@@ -1,3 +1,11 @@
+//! Output-status vocabulary: the negotiated sample format, bit-perfect
+//! verdicts, volume path, latency, and engine statistics.
+//!
+//! This is the canonical owner of the status types the whole crate (and
+//! the player through `audio-session`) reports. It was extracted from
+//! `dsp::pipeline::format` so the vocabulary no longer lives inside the
+//! reference pipeline; `dsp::pipeline` re-exports it for compatibility.
+
 /// Concrete sample container negotiated with the output device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum OutputSampleFormat {

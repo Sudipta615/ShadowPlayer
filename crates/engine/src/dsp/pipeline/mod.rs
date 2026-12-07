@@ -40,12 +40,15 @@ pub use config::PrecisionMode;
 use config::{EngineConfig, LoudnessMode as ConfigLoudnessMode, PerformanceMode};
 
 mod controls;
-mod format;
 mod process;
 #[cfg(test)]
 mod tests;
 
-pub use format::{
+// The output-status vocabulary lives in `crate::dsp::status`; it is
+// re-exported here (and as `pipeline::format`) so existing paths keep
+// working. New code should use `crate::dsp::status` directly.
+pub use super::status as format;
+pub use super::status::{
     BitPerfectReport, BitPerfectResult, EngineStats, LatencyReport, OutputSampleFormat, VolumePath,
 };
 
