@@ -98,20 +98,22 @@ jobs:
           # to sha256sum or to the release upload as an asset.
           find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
-      # One invocation on purpose. A draft created by a workflow token
-      # is invisible to later runs' tokens (verified empirically: the
-      # REST list, by-tag and GraphQL endpoints all omit it), so any
-      # create-by-tag existence check fails and creation dies on 422.
-      # `gh release create` with assets addresses the new release by
-      # the ID from its own creation response — the only reliable
-      # path. Assets are top-level files only; if notes generation
-      # fails (no previous published release to diff against yet),
-      # fall back to a plain title. Note: this requires that no stale
-      # draft for the tag exists (a maintainer deletes it in the UI);
-      # a pre-existing draft makes creation fail with 422.
+      # One invocation: create the draft and upload every asset in a
+      # single `gh release create` call. (Splitting creation from
+      # upload was tried while chasing a misdiagnosed failure — the
+      # actual cause was the missing GH_REPO below, not drafts.)
+      # Assets are top-level files only; if notes generation fails
+      # (no previous published release to diff against yet), fall
+      # back to a plain title.
       - name: Create the draft release with assets
         env:
           GH_TOKEN: ${{ github.token }}
+          # This job has no checkout step, so gh has no git remote to
+          # infer the repository from and dies instantly with "not a
+          # git repository" before any API call (the reason every
+          # previous publish attempt failed in under a second).
+          # GH_REPO names the target repository explicitly.
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
