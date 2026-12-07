@@ -106,14 +106,20 @@ jobs:
       # the maintainer edits them before publishing), then upload each
       # file separately so one bad asset cannot take the rest with it.
       - name: Create the draft release if needed
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; assets will be clobber-uploaded."
-          else
+          # Address the release by ID, not by tag: `gh release view/upload
+          # <tag>` resolves through the by-tag endpoint, which does not
+          # return drafts — so with a draft already present every run
+          # died trying to create it again (422 already_exists). The
+          # list endpoint does return drafts to this token.
+          release_id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
+            --jq "[.[] | select(.tag_name == \"$TAG\") | .id] | first // empty")
+          if [ -z "$release_id" ]; then
             gh release create "$TAG" \
               --draft \
               --title "ShadowPlayer $TAG" \
@@ -121,12 +127,21 @@ jobs:
             || gh release create "$TAG" \
               --draft \
               --title "ShadowPlayer $TAG"
+            release_id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
+              --jq "[.[] | select(.tag_name == \"$TAG\") | .id] | first // empty")
           fi
+          if [ -z "$release_id" ]; then
+            echo "::error::Could not resolve a release ID for tag $TAG after creation."
+            exit 1
+          fi
+          echo "Release ID for $TAG: $release_id"
+          echo "id=$release_id" >> "$GITHUB_OUTPUT"
 
       - name: Upload the artefacts
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
         run: |
           set -euo pipefail
           {
@@ -138,7 +153,7 @@ jobs:
           for f in target/distrib/*; do
             [ -f "$f" ] || continue
             echo "Uploading $f"
-            gh release upload "$TAG" "$f" --clobber
+            gh release upload "$RELEASE_ID" "$f" --clobber
           done
 
       - name: Report the checksums
