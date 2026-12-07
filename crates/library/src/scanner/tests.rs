@@ -247,3 +247,31 @@ fn files_deleted_from_disk_are_pruned() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn disk_for_path_picks_the_longest_mount_and_strips_partitions() {
+    let mounts = "\
+/dev/sda1 / ext4 rw,relatime 0 0
+tmpfs /run tmpfs rw 0 0
+/dev/nvme0n1p2 /home ext4 rw 0 0
+/dev/sdb1 /mnt/media\\040drive ext4 rw 0 0
+overlay /var/lib/docker overlay rw 0 0
+";
+    // Longest matching mountpoint wins; NVMe partition suffix stripped.
+    assert_eq!(
+        disk_for_path(mounts, Path::new("/home/user/Music")),
+        Some("nvme0n1".to_string())
+    );
+    // Root filesystem device, partition digit stripped.
+    assert_eq!(
+        disk_for_path(mounts, Path::new("/etc")),
+        Some("sda".to_string())
+    );
+    // Escaped-space mountpoint still matches.
+    assert_eq!(
+        disk_for_path(mounts, Path::new("/mnt/media drive/album.flac")),
+        Some("sdb".to_string())
+    );
+    // Non-device mounts (overlay) resolve to no disk.
+    assert_eq!(disk_for_path(mounts, Path::new("/var/lib/docker/x")), None);
+}

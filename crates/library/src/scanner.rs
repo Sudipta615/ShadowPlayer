@@ -98,10 +98,18 @@ impl LibraryScanner {
 
         let existing_map = Arc::new(existing_map);
         let scanned_atomic = Arc::new(AtomicUsize::new(0));
-        let worker_count = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-            .clamp(1, 4);
+        // On a rotational disk, parallel probing is pure seek thrash:
+        // one extraction stream reads sequentially in walk order, which
+        // is both faster and far gentler on the drive. SSDs keep the
+        // core-scaled pool.
+        let worker_count = if rotational_disk(root) {
+            1
+        } else {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1)
+                .clamp(1, 4)
+        };
         let (job_tx, job_rx) =
             crossbeam::channel::bounded::<(PathBuf, Arc<SidecarLyricsIndex>, bool)>(64);
         let (result_tx, result_rx) = crossbeam::channel::bounded::<(
@@ -532,6 +540,74 @@ impl LibraryScanner {
                 skipped: skipped_count,
             });
         }
+    }
+}
+
+/// Whether `root` lives on a rotational disk (Linux sysfs). Unknown or
+/// non-Linux platforms return false, keeping the core-scaled pool.
+fn rotational_disk(root: &Path) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let mounts = match std::fs::read_to_string("/proc/mounts") {
+            Ok(mounts) => mounts,
+            Err(_) => return false,
+        };
+        let Some(disk) = disk_for_path(&mounts, root) else {
+            return false;
+        };
+        std::fs::read_to_string(format!("/sys/block/{disk}/queue/rotational"))
+            .map(|v| v.trim() == "1")
+            .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = root;
+        false
+    }
+}
+
+/// The whole-disk device name (e.g. `sda`, `nvme0n1`) hosting `root`,
+/// from `/proc/mounts` text: longest matching mountpoint wins.
+fn disk_for_path(mounts: &str, root: &Path) -> Option<String> {
+    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let mut best: Option<(usize, &str)> = None;
+    for line in mounts.lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(device), Some(mountpoint)) = (fields.next(), fields.next()) else {
+            continue;
+        };
+        // /proc/mounts escapes spaces and friends as \040 etc.
+        let mountpoint = mountpoint
+            .replace("\\040", " ")
+            .replace("\\011", "\t")
+            .replace("\\012", "\n")
+            .replace("\\134", "\\");
+        if canonical.starts_with(&mountpoint) {
+            let len = mountpoint.len();
+            if best.is_none_or(|(best_len, _)| len > best_len) {
+                best = Some((len, device));
+            }
+        }
+    }
+    let device = best?.1;
+    let name = device.strip_prefix("/dev/")?;
+    // Strip the partition suffix: sda1 -> sda, nvme0n1p2 -> nvme0n1,
+    // mmcblk0p1 -> mmcblk0. Devices that don't look like disks (overlay,
+    // tmpfs, ...) have no /sys/block entry and simply miss at lookup.
+    let disk = if let Some(idx) = name.rfind("p") {
+        let (head, tail) = name.split_at(idx);
+        if !tail[1..].is_empty() && tail[1..].chars().all(|c| c.is_ascii_digit()) {
+            head
+        } else {
+            name
+        }
+    } else {
+        name.trim_end_matches(|c: char| c.is_ascii_digit())
+    };
+    if disk.is_empty() {
+        None
+    } else {
+        Some(disk.to_string())
     }
 }
 
