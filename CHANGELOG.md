@@ -95,6 +95,16 @@ pass over the player (engine untouched). Not yet released.*
   serializing against the writer; the scanner indexes lyric sidecars
   per folder (no more O(tracks²) directory walks) and bounds artwork
   reads by file size before reading.
+- Linux artefacts actually start on older distributions: they are now
+  built against the Ubuntu 22.04 glibc baseline (2.35) instead of
+  `ubuntu-latest`, the `.deb` declares the X11/Wayland/xkbcommon/EGL/
+  DBus libraries the player loads at runtime, and the AppImage bundles
+  them. Each Linux format (`.deb`, AppImage, tarball) ships in its own
+  zip per architecture.
+- Windows packaging no longer depends on `zip` being on PATH in Git
+  Bash (7-Zip location and PowerShell fallbacks), ARM64 Windows builds
+  run natively on an ARM64 runner, and a library test that used a Unix
+  symlink unguarded compiles on Windows again.
 
 ## [0.33.0] - 2026-11-26
 

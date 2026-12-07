@@ -68,6 +68,12 @@ cp "$here/README.md" "$pkg_dir/usr/share/doc/shadowplayer/"
 cp "$here/LICENSE" "$pkg_dir/usr/share/doc/shadowplayer/copyright"
 
 # 5. DEBIAN/control
+# The binary links only ALSA/libc directly (`ldd` shows two libraries);
+# winit/glutin and the desktop portals dlopen the X11/Wayland/xkbcommon/
+# EGL/GL/dbus stacks at runtime. Those must be declared here or the
+# package installs cleanly and then fails to start on a minimal system.
+# libc6 >= 2.35 matches the oldest glibc the CI build (Ubuntu 22.04)
+# targets; libasound2t64 is the Ubuntu 24.04+ name for libasound2.
 cat > "$pkg_dir/DEBIAN/control" << EOF
 Package: shadowplayer
 Version: ${version}
@@ -75,7 +81,7 @@ Section: sound
 Priority: optional
 Architecture: ${arch}
 Maintainer: ShadowPlayer Developers <https://github.com/Sudipta615/ShadowPlayer>
-Depends: libasound2 (>= 1.2.0), libc6 (>= 2.31), libgcc-s1
+Depends: libasound2 (>= 1.2.0) | libasound2t64, libc6 (>= 2.35), libgcc-s1, libxkbcommon0, libwayland-client0, libwayland-cursor0, libx11-6, libxcursor1, libxi6, libxrandr2, libxrender1, libxext6, libegl1, libgl1, libdbus-1-3
 Description: Audiophile playback for the music you already own.
  A local-first desktop music player built in Rust: bit-perfect output,
  studio-grade DSP chain, 100,000-track library that stays fast, and

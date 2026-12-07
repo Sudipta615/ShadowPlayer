@@ -97,6 +97,19 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t "$prefix/share/icons/hicolor" || true
 fi
 
+# The binary links ALSA directly and dlopens the X11/Wayland/xkbcommon
+# stacks at runtime; warn now rather than failing silently at launch.
+if command -v ldd >/dev/null 2>&1; then
+    missing="$(ldd "$prefix/bin/shadowplayer" 2>/dev/null | grep 'not found' || true)"
+    if [[ -n "$missing" ]]; then
+        echo "warning: some libraries are missing on this system:" >&2
+        echo "$missing" >&2
+        echo "Install the runtime packages for your distribution (Debian/Ubuntu:" >&2
+        echo "libasound2 libxkbcommon0 libwayland-client0 libwayland-cursor0 libx11-6" >&2
+        echo "libxcursor1 libxi6 libxrandr2 libxrender1 libxext6 libegl1 libgl1 libdbus-1-3)" >&2
+    fi
+fi
+
 echo "Installation complete! Run 'shadowplayer' to start."
 EOF
 chmod 755 "$stage/install.sh"

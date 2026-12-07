@@ -34,14 +34,33 @@ cp "$here/README.md" "$stage/"
 cp "$here/LICENSE" "$stage/"
 
 # 2. Create portable zip
+# Git Bash on a stock Windows runner has no `zip`, and 7-Zip is installed
+# but not always on PATH. Fall back in order: zip, 7z on PATH, 7z at its
+# default install location, then PowerShell `Compress-Archive`. Failing
+# every one must fail the package step loudly — silently shipping no zip
+# used to surface only as an empty-artifact upload error in CI.
+zip_created=0
 if command -v zip >/dev/null 2>&1; then
     (cd "$out_dir" && zip -r "${base_name}.zip" "$base_name")
-    echo "Created $out_dir/${base_name}.zip"
+    zip_created=1
 elif command -v 7z >/dev/null 2>&1; then
     (cd "$out_dir" && 7z a "${base_name}.zip" "$base_name")
-    echo "Created $out_dir/${base_name}.zip"
+    zip_created=1
+elif [[ -n "${PROGRAMFILES:-}" && -x "${PROGRAMFILES}/7-Zip/7z.exe" ]]; then
+    (cd "$out_dir" && "${PROGRAMFILES}/7-Zip/7z.exe" a "${base_name}.zip" "$base_name")
+    zip_created=1
+elif command -v powershell >/dev/null 2>&1; then
+    stage_win="$(cygpath -w "$out_dir/$base_name" 2>/dev/null || echo "$out_dir/$base_name")"
+    zip_win="$(cygpath -w "$out_dir/${base_name}.zip" 2>/dev/null || echo "$out_dir/${base_name}.zip")"
+    powershell -NoProfile -Command "Compress-Archive -LiteralPath '$stage_win' -DestinationPath '$zip_win' -Force"
+    zip_created=1
 fi
 rm -rf "$stage"
+if [[ "$zip_created" -ne 1 || ! -f "$out_dir/${base_name}.zip" ]]; then
+    echo "error: failed to create portable zip $out_dir/${base_name}.zip" >&2
+    exit 1
+fi
+echo "Created $out_dir/${base_name}.zip"
 
 # 3. Compile Inno Setup installer if iscc is available.
 #

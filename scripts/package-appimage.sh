@@ -56,6 +56,72 @@ cp "$here/crates/app/assets/icon-256.png" "$appdir/shadowplayer.png"
 cp "$here/crates/app/assets/icon-256.png" "$appdir/.DirIcon"
 cp "$here/crates/app/assets/icon.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/shadowplayer.svg"
 
+# 3b. Bundle the runtime libraries the binary needs but does not link
+# directly. ALSA is linked (`ldd` shows it), but winit/glutin dlopen the
+# X11/Wayland/xkbcommon/EGL stacks and the portals dlopen libdbus, so on
+# a minimal system an AppImage with no bundled libraries simply fails
+# to start. Copy those libraries (and their dependencies) into usr/lib,
+# which AppRun already puts first on LD_LIBRARY_PATH.
+#
+# Deliberately NOT bundled: libc/libm/ld-linux (must be the host's) and
+# libGL/libEGL/libGLX/libdrm (the host's Mesa/driver stack must serve
+# its own GPU; a build machine's copies break rendering elsewhere).
+mkdir -p "$appdir/usr/lib"
+
+bundle_excluded() {
+    case "$(basename "$1")" in
+        libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*.so*|\
+        libGL.so.*|libEGL.so.*|libGLX.so.*|libGLdispatch.so.*|libdrm.so.*|libgbm.so.*)
+            return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+bundled_count=0
+copy_lib() {
+    local src="$1" dest="$appdir/usr/lib/$(basename "$1")"
+    [[ -f "$dest" ]] && return 0
+    cp -L "$src" "$dest"
+    bundled_count=$((bundled_count + 1))
+}
+
+# Breadth-first over `ldd` output, seeded with the player binary itself
+# (pulls libasound) plus every dlopen'ed soname.
+queue=("$binary")
+for soname in libxkbcommon.so.0 libxkbcommon-x11.so.0 libwayland-client.so.0 \
+              libwayland-cursor.so.0 libwayland-egl.so.1 libX11.so.6 \
+              libX11-xcb.so.1 libXcursor.so.1 libXi.so.6 libXrandr.so.2 \
+              libXrender.so.1 libXext.so.6 libXfixes.so.3 libdbus-1.so.3 \
+              libfontconfig.so.1 libfreetype.so.6 libexpat.so.1; do
+    resolved="$(ldconfig -p 2>/dev/null | awk -v n="$soname" '$1 == n {print $NF; exit}')"
+    if [[ -n "$resolved" && -f "$resolved" ]]; then
+        queue+=("$resolved")
+    else
+        echo "Notice: $soname not found on this build machine; not bundling it." >&2
+    fi
+done
+
+seen=" "
+qi=0
+while [[ $qi -lt ${#queue[@]} ]]; do
+    current="${queue[$qi]}"
+    qi=$((qi + 1))
+    # Seed libraries (dlopen'ed at runtime) are not dependencies of the
+    # binary, so copy each seed itself before walking its dependencies.
+    if [[ "$current" != "$binary" ]] && ! bundle_excluded "$current"; then
+        copy_lib "$current"
+    fi
+    while IFS= read -r dep; do
+        [[ -n "$dep" && -f "$dep" ]] || continue
+        bundle_excluded "$dep" && continue
+        case "$seen" in *" $(basename "$dep") "*) continue ;; esac
+        seen+=" $(basename "$dep") "
+        copy_lib "$dep"
+        queue+=("$appdir/usr/lib/$(basename "$dep")")
+    done < <(ldd "$current" 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i ~ /^\//) print $i}')
+done
+echo "Bundled $bundled_count runtime libraries into the AppImage."
+
 # 4. AppRun
 cat > "$appdir/AppRun" << 'EOF'
 #!/bin/sh
