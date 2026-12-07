@@ -105,6 +105,13 @@ jobs:
       # moved. Create the empty draft first (notes are a nice-to-have;
       # the maintainer edits them before publishing), then upload each
       # file separately so one bad asset cannot take the rest with it.
+      # Address the release by ID via the REST API, never by tag:
+      # `gh release view/upload <tag>` resolves through the by-tag
+      # endpoint, which does not return drafts, so with a draft already
+      # present every run died trying to create it again (422). Resolve
+      # through the list endpoint, create only when absent, and upload
+      # assets with the assets API (deleting a same-name asset first,
+      # which is what --clobber does).
       - name: Create the draft release if needed
         id: release
         env:
@@ -112,13 +119,21 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          # Address the release by ID, not by tag: `gh release view/upload
-          # <tag>` resolves through the by-tag endpoint, which does not
-          # return drafts — so with a draft already present every run
-          # died trying to create it again (422 already_exists). The
-          # list endpoint does return drafts to this token.
-          release_id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
-            --jq "[.[] | select(.tag_name == \"$TAG\") | .id] | first // empty")
+          repo="${{ github.repository }}"
+          resolve_id() {
+            gh api "repos/$repo/releases?per_page=100" > /tmp/releases.json
+            python3 - "$TAG" <<'PYEOF' 2>>"$GITHUB_STEP_SUMMARY"
+          import json, sys
+          tag = sys.argv[1]
+          with open("/tmp/releases.json") as fh:
+              releases = json.load(fh)
+          print("### Releases visible to this token", file=sys.stderr)
+          for r in releases:
+              print(f"- {r['tag_name']} id={r['id']} draft={r['draft']}", file=sys.stderr)
+          print(next((str(r["id"]) for r in releases if r["tag_name"] == tag), ""))
+          PYEOF
+          }
+          release_id=$(resolve_id)
           if [ -z "$release_id" ]; then
             gh release create "$TAG" \
               --draft \
@@ -127,8 +142,7 @@ jobs:
             || gh release create "$TAG" \
               --draft \
               --title "ShadowPlayer $TAG"
-            release_id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
-              --jq "[.[] | select(.tag_name == \"$TAG\") | .id] | first // empty")
+            release_id=$(resolve_id)
           fi
           if [ -z "$release_id" ]; then
             echo "::error::Could not resolve a release ID for tag $TAG after creation."
@@ -144,16 +158,32 @@ jobs:
           RELEASE_ID: ${{ steps.release.outputs.id }}
         run: |
           set -euo pipefail
+          repo="${{ github.repository }}"
           {
             echo "### Files to upload"
             echo '```'
             find target/distrib -maxdepth 1 -type f -printf '%f (%s bytes)\n' | sort
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$repo/releases/$RELEASE_ID/assets?per_page=100" > /tmp/assets.json
           for f in target/distrib/*; do
             [ -f "$f" ] || continue
-            echo "Uploading $f"
-            gh release upload "$RELEASE_ID" "$f" --clobber
+            name="$(basename "$f")"
+            existing="$(python3 -c '
+          import json, sys
+          with open("/tmp/assets.json") as fh:
+              assets = json.load(fh)
+          print(next((str(a["id"]) for a in assets if a["name"] == sys.argv[1]), ""))
+          ' "$name")"
+            if [ -n "$existing" ]; then
+              echo "Replacing existing asset $name (id $existing)"
+              gh api -X DELETE "repos/$repo/releases/assets/$existing" >/dev/null
+            fi
+            echo "Uploading $name"
+            gh api --method POST \
+              -H "Content-Type: application/octet-stream" \
+              "repos/$repo/releases/$RELEASE_ID/assets?name=$name" \
+              --input "$f" >/dev/null
           done
 
       - name: Report the checksums
