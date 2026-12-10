@@ -1298,14 +1298,16 @@ impl LookaheadLimiter {
     ///
     /// # What the two bands do
     ///
-    /// * **High band (`> 150 Hz`) is never touched.** Not ducked, not
-    ///   compressed, not shaped. A bass boost must not move the vocals, and
-    ///   the only way to guarantee that is to not process them.
+    /// * **High band (`> 150 Hz`) is not level-shaped.** Not ducked, not
+    ///   compressed, not saturated. A bass boost must not move the vocals;
+    ///   LR4 recombination still applies its allpass phase. The only way to
+    ///   keep vocal *level* unchanged is to not alter the high band.
     /// * **Low band (`<= 150 Hz`) is limited by its envelope**, against a
-    ///   budget of `clamp(ceiling - high_env, 0.80c, c)`. The gain is a smooth
-    ///   function of a 4 ms peak envelope, so it is piecewise constant across
-    ///   a bass cycle and adds no harmonics: the bass gets quieter, never
-    ///   distorted.
+    ///   budget of `0.90 · clamp(ceiling - high_env, 0.80c, c)`. The reserved
+    ///   10 % keeps normal corrections out of the last-resort output knee,
+    ///   which otherwise would add harmonics. The gain is a smooth function
+    ///   of a 4 ms peak envelope, so it is piecewise constant across a bass
+    ///   cycle and adds no harmonics: the bass gets quieter, never distorted.
     ///
     /// The budget is the ceiling minus the level the high band is using —
     /// whatever the mids need is not available to the bass, and whatever the
@@ -1362,13 +1364,15 @@ impl LookaheadLimiter {
         );
 
         // The mids own whatever they are using; the bass may use the rest,
-        // but never less than 80 % of the ceiling. The floor is what keeps the
-        // control monotone: a budget of exactly `c - high_env` would make a
-        // preamp increase *lower* the bass, because the louder mids would eat
-        // the room the bass was using. With the floor, turning the preamp up
-        // raises the mids and leaves the bass where it was, and a quiet mix
-        // lets the bass use more of the ceiling than a dense one does.
-        let low_budget = (c - self.bass_high_env).clamp(c * 0.80, c);
+        // but never less than 80 % of the ceiling before the clean-headroom
+        // reserve. The raw floor is what keeps the control monotone: a budget
+        // of exactly `c - high_env` would make a preamp increase *lower* the
+        // bass, because the louder mids would eat its room. Turning preamp up
+        // raises the mids and leaves the bass where it was; a quieter mix lets
+        // the bass use more of the ceiling. The final 10 % is reserved so
+        // ordinary bass correction does not invoke nonlinear output shaping.
+        const CLEAN_BUDGET_SCALE: f64 = 0.90;
+        let low_budget = ((c - self.bass_high_env).clamp(c * 0.80, c)) * CLEAN_BUDGET_SCALE;
 
         let knee = low_budget * 0.70;
         let span = (low_budget - knee).max(1e-9);
@@ -2389,6 +2393,46 @@ mod tests {
         assert!(
             air_delta_db > 2.0,
             "BassSafe must preserve treble boost without attenuation (> +2 dB), got {air_delta_db:.2} dB"
+        );
+    }
+
+    #[test]
+    fn bass_safe_hot_bass_does_not_use_output_distortion_to_make_room() {
+        let sr = 48_000.0f32;
+        let sr_f64 = sr as f64;
+        let n = 96_000usize;
+        let start = 48_000usize;
+        let freq = 50.0f64;
+        let input_amp = 0.92 * 10.0f64.powf(12.0 / 20.0);
+
+        let mut limiter =
+            LookaheadLimiter::new_with_mode(sr, 5.0, 0.5, 100.0, -0.1, LimiterMode::BassSafe);
+        let mut output = Vec::with_capacity(n);
+        for i in 0..n {
+            let t = i as f64 / sr_f64;
+            let sample = (input_amp * (std::f64::consts::TAU * freq * t).sin()) as f32;
+            let (left, _) = limiter.process(sample, sample);
+            output.push(left);
+        }
+
+        let dft_mag = |harmonic: usize| -> f64 {
+            let len = (n - start) as f64;
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (idx, &x) in output[start..].iter().enumerate() {
+                let t = (start + idx) as f64 / sr_f64;
+                let ph = std::f64::consts::TAU * freq * harmonic as f64 * t;
+                re += x as f64 * ph.cos();
+                im += x as f64 * ph.sin();
+            }
+            (re * re + im * im).sqrt() * 2.0 / len
+        };
+
+        let fundamental = dft_mag(1).max(1e-12);
+        let harmonic_power = (2..=8).map(|h| dft_mag(h).powi(2)).sum::<f64>();
+        let thd_db = 20.0 * (harmonic_power.sqrt() / fundamental).log10();
+        assert!(
+            thd_db < -50.0,
+            "hot bass must not be cleaned up by waveform shaping; THD is {thd_db:.2} dB"
         );
     }
 

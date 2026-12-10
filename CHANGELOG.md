@@ -46,6 +46,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   DSP stage in step, since the player pushes the config at startup.
 
 ### Fixed
+- **BassSafe reserves clean headroom before its last-resort output knee.**
+  The split-band low-frequency budget is reduced 10 % so ordinary hot bass
+  corrections are handled by smooth envelope gain reduction rather than
+  nonlinear output shaping. On the measured hot 50 Hz / +12 dB bass-shelf
+  case, BassSafe THD improves **−38.3 dB → −74.1 dB**; peak protection,
+  mid/high preservation, boost delivery and monotonic preamp behaviour are
+  unchanged. Guarded by
+  `bass_safe_hot_bass_does_not_use_output_distortion_to_make_room`.
 - **Bass boost arrives clean instead of distorted and muddier.** The default
   "Dynamic Bass" limiter mode shaped its low band with a `tanh` waveshaper:
   on a +12 dB bass boost over a hot master it measured **THD −25 dB at 45 Hz**
