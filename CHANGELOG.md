@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-10
+
+*Released with audio-engine 1.16.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
 ### Added
 - **Match Output Level for Auto Headroom.** An opt-in EQ Advanced control
   reapplies the boost reserved by Static Auto Headroom as smooth output gain,

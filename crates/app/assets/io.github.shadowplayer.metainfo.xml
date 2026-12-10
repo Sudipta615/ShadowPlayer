@@ -40,6 +40,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.35.0" date="2026-12-10">
+      <description>
+        <p>Bass Punch, Bass Enhancer, improved EQ and BassSafe processing, optional output-level matching for auto headroom, cleaner bass, and stronger output protection.</p>
+      </description>
+    </release>
     <release version="0.34.0" date="2026-12-07">
       <description>
         <p>Library backup &amp; restore, internet radio streams, a parallel scanner, full localization in seven locales, keyboard navigation and a queue with real powers, honest audio reporting, and Linux builds that run on older distributions.</p>
