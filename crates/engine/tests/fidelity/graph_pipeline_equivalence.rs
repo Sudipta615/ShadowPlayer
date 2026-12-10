@@ -61,6 +61,10 @@ fn full_chain_config() -> EngineConfig {
     c.crossfeed.enabled = true;
     c.stereo_enhancer.enabled = true;
     c.stereo_enhancer.width = 1.3;
+    c.bass_enhancer.enabled = true;
+    c.bass_enhancer.drive = 1.8;
+    c.bass_enhancer.harmonics_mix = 0.45;
+    c.bass_enhancer.direct_sub_mix = 0.9;
     c.loudness.mode = config::LoudnessMode::EbuR128;
     c.dither_enabled = true;
     c

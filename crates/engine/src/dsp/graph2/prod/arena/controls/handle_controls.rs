@@ -95,6 +95,10 @@ impl GraphControlHandle {
         self.enqueue(node_id::EQ, NodeCmd::SetEqTrebleShelf(gain_db));
     }
 
+    pub fn set_tone_config(&self, tone: config::ToneConfig) {
+        self.enqueue(node_id::EQ, NodeCmd::SetEqToneConfig(tone));
+    }
+
     pub fn set_eq_enabled(&self, enabled: bool) {
         self.enqueue(node_id::EQ, NodeCmd::SetEqEnabled(enabled));
     }
@@ -135,6 +139,10 @@ impl GraphControlHandle {
 
     pub fn set_stereo_enhancer_enabled(&self, enabled: bool) {
         self.enqueue(node_id::STEREO, NodeCmd::SetStereoEnhancerEnabled(enabled));
+    }
+
+    pub fn set_bass_enhancer(&self, params: crate::dsp::bass_enhancer::BassEnhancerParams) {
+        self.enqueue(node_id::BASS_ENHANCE, NodeCmd::SetBassEnhancer(params));
     }
 
     pub fn set_crossfeed_enabled(&self, enabled: bool) {

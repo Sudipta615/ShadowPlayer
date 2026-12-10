@@ -12,8 +12,26 @@ use serde::{Deserialize, Serialize};
 /// Bumped when a stored field's semantics change, so [`PersistentEqState::apply_to`]
 /// can migrate the blobs written by an older build. Version 1 reverses the
 /// default of `auto_headroom`; version 2 re-arms the output limiter that
-/// older builds defaulted off. See the migrations there.
-const SCHEMA_VERSION: u32 = 2;
+/// older builds defaulted off; version 3 adds the psychoacoustic bass
+/// enhancer; version 4 adds tunable independent Tone settings and upgrades
+/// untouched `Transparent / -1.0 dBFS` factory limiter settings to `BassSafe / -0.1 dBFS`.
+const SCHEMA_VERSION: u32 = 5;
+
+fn default_tone_enabled() -> bool {
+    true
+}
+fn default_bass_freq_hz() -> f32 {
+    100.0
+}
+fn default_bass_q() -> f32 {
+    1.1
+}
+fn default_treble_freq_hz() -> f32 {
+    10_000.0
+}
+fn default_treble_q() -> f32 {
+    std::f32::consts::FRAC_1_SQRT_2
+}
 
 /// Serde-serializable snapshot of EQ panel settings for persistent storage across sessions
 ///
@@ -59,11 +77,29 @@ pub struct PersistentEqState {
     /// Parametric bands — AutoEQ targets can write up to 64, so the complete
     /// bank must survive a restart and a chain-preset round trip.
     pub bands: Vec<ParametricBand>,
+    #[serde(default = "default_tone_enabled")]
+    pub tone_enabled: bool,
     pub bass_shelf_db: f32,
+    #[serde(default = "default_bass_freq_hz")]
+    pub bass_freq_hz: f32,
+    #[serde(default = "default_bass_q")]
+    pub bass_q: f32,
     pub treble_shelf_db: f32,
+    #[serde(default = "default_treble_freq_hz")]
+    pub treble_freq_hz: f32,
+    #[serde(default = "default_treble_q")]
+    pub treble_q: f32,
     pub midside_eq: bool,
     pub stereo_width: f32,
     pub balance: f32,
+    /// Psychoacoustic bass enhancer. Added in v3; a v2 blob reads back as
+    /// disabled with factory parameters.
+    pub bass_enhancer_enabled: bool,
+    pub bass_enhancer_crossover_hz: f32,
+    pub bass_enhancer_subsonic_cut_hz: f32,
+    pub bass_enhancer_drive: f32,
+    pub bass_enhancer_harmonics_mix: f32,
+    pub bass_enhancer_direct_sub_mix: f32,
     pub dither_enabled: bool,
     pub limiter_enabled: bool,
     pub limiter_mode: LimiterMode,
@@ -118,11 +154,22 @@ impl From<&EqPanelState> for PersistentEqState {
             preamp_db: s.preamp_db,
             auto_headroom: s.auto_headroom,
             bands: s.bands.clone(),
+            tone_enabled: s.tone_enabled,
             bass_shelf_db: s.bass_shelf_db,
+            bass_freq_hz: s.bass_freq_hz,
+            bass_q: s.bass_q,
             treble_shelf_db: s.treble_shelf_db,
+            treble_freq_hz: s.treble_freq_hz,
+            treble_q: s.treble_q,
             midside_eq: s.midside_eq,
             stereo_width: s.stereo_width,
             balance: s.balance,
+            bass_enhancer_enabled: s.bass_enhancer_enabled,
+            bass_enhancer_crossover_hz: s.bass_enhancer_crossover_hz,
+            bass_enhancer_subsonic_cut_hz: s.bass_enhancer_subsonic_cut_hz,
+            bass_enhancer_drive: s.bass_enhancer_drive,
+            bass_enhancer_harmonics_mix: s.bass_enhancer_harmonics_mix,
+            bass_enhancer_direct_sub_mix: s.bass_enhancer_direct_sub_mix,
             dither_enabled: s.dither_enabled,
             limiter_enabled: s.limiter_enabled,
             limiter_mode: s.limiter_mode,
@@ -219,8 +266,13 @@ impl PersistentEqState {
         // sounding like it does nothing. Reset it once, on the migration.
         state.auto_headroom = self.schema_version >= 1 && self.auto_headroom;
         state.bands = self.bands.clone();
+        state.tone_enabled = self.tone_enabled;
         state.bass_shelf_db = self.bass_shelf_db;
+        state.bass_freq_hz = self.bass_freq_hz;
+        state.bass_q = self.bass_q;
         state.treble_shelf_db = self.treble_shelf_db;
+        state.treble_freq_hz = self.treble_freq_hz;
+        state.treble_q = self.treble_q;
         // Mid/Side is not available: the engine feeds one shared curve to
         // mid and side, which is identical to L/R filtering. A snapshot that
         // stored the old toggle must not resurrect it — the engine would then
@@ -230,6 +282,12 @@ impl PersistentEqState {
         state.midside_eq = false;
         state.stereo_width = self.stereo_width;
         state.balance = self.balance;
+        state.bass_enhancer_enabled = self.bass_enhancer_enabled;
+        state.bass_enhancer_crossover_hz = self.bass_enhancer_crossover_hz;
+        state.bass_enhancer_subsonic_cut_hz = self.bass_enhancer_subsonic_cut_hz;
+        state.bass_enhancer_drive = self.bass_enhancer_drive;
+        state.bass_enhancer_harmonics_mix = self.bass_enhancer_harmonics_mix;
+        state.bass_enhancer_direct_sub_mix = self.bass_enhancer_direct_sub_mix;
         state.dither_enabled = self.dither_enabled;
         state.limiter_enabled = self.limiter_enabled;
         state.limiter_mode = self.limiter_mode;
@@ -249,6 +307,16 @@ impl PersistentEqState {
         if self.schema_version < 2 {
             state.limiter_enabled = true;
             state.limiter_true_peak = true;
+        }
+        // Version 4/5: upgrade pre-v5 `Transparent` limiter defaults to `BassSafe`
+        // (Dynamic Bass) once so existing profiles with custom ceilings like
+        // `-0.1 dBFS` also get split-band bass protection; explicit post-v5
+        // choices survive untouched.
+        if self.schema_version < 5 && state.limiter_mode == LimiterMode::Transparent {
+            state.limiter_mode = LimiterMode::BassSafe;
+            if (state.limiter_ceiling_db - (-1.0)).abs() < 0.01 {
+                state.limiter_ceiling_db = -0.1;
+            }
         }
         state.compressor_enabled = self.compressor_enabled;
         state.comp_threshold = self.comp_threshold;

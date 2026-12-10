@@ -407,8 +407,13 @@ pub enum EngineCommand {
     ClearOutputProfile,
     SetBassShelf(f32),
     SetTrebleShelf(f32),
+    SetToneConfig(config::ToneConfig),
     SetPreamp(f32),
     SetStereoWidth(f32),
+    /// The psychoacoustic bass enhancer's complete parameter block. One
+    /// command rather than six fields so a live edit applies atomically and a
+    /// generation rebuild inherits the same values.
+    SetBassEnhancer(config::BassEnhancerConfig),
     SetBalance(f32),
     SetDitherEnabled(bool),
     SetMidsideEq(bool),

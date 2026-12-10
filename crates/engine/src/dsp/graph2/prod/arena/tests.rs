@@ -20,6 +20,10 @@ fn full_config() -> EngineConfig {
     c.crossfeed.enabled = true;
     c.stereo_enhancer.enabled = true;
     c.stereo_enhancer.width = 1.3;
+    c.bass_enhancer.enabled = true;
+    c.bass_enhancer.drive = 1.8;
+    c.bass_enhancer.harmonics_mix = 0.45;
+    c.bass_enhancer.direct_sub_mix = 0.9;
     c.loudness.mode = config::LoudnessMode::EbuR128;
     c.dither_enabled = true;
     c
@@ -39,6 +43,7 @@ fn graph_nodes_descriptor_contracts_fulfilled() {
     assert!(map["multiband_compressor"].active);
     assert!(map["crossfeed"].active);
     assert!(map["stereo_enhancer"].active);
+    assert!(map["bass_enhancer"].active);
     assert!(map["limiter"].active);
     assert!(!map["volume"].active); // unity gain reports inactive
 }
@@ -2210,4 +2215,165 @@ fn the_ultrasonic_stage_covers_every_multichannel_plane() {
             );
         }
     }
+}
+
+#[test]
+fn set_bass_enhancer_replaces_the_whole_parameter_block_atomically() {
+    let mut graph = DspGraph::from_config(&full_config(), 48_000.0);
+    let current = *graph.bass_enhance().enhancer.params();
+    let updated = crate::dsp::bass_enhancer::BassEnhancerParams {
+        crossover_hz: 110.0,
+        subsonic_cut_hz: 35.0,
+        drive: 2.5,
+        harmonics_mix: 0.55,
+        direct_sub_mix: 0.8,
+        enabled: !current.enabled,
+    };
+    graph.set_bass_enhancer(updated);
+
+    // Queued, not applied to the node until the next block boundary.
+    assert_eq!(graph.bass_enhance().enhancer.params().drive, current.drive);
+
+    let mut left = vec![0.0f32; 64];
+    let mut right = vec![0.0f32; 64];
+    graph.process_block(&mut left, &mut right);
+
+    let live = *graph.bass_enhance().enhancer.params();
+    assert_eq!(live, updated);
+}
+
+#[test]
+fn bass_enhancer_off_is_bit_exact() {
+    let mut cfg = EngineConfig::default();
+    cfg.eq.enabled = false;
+    cfg.limiter.enabled = false;
+    cfg.dither_enabled = false;
+    cfg.bass_enhancer.enabled = false;
+    let mut graph = DspGraph::from_config(&cfg, 48_000.0);
+
+    let n = 256;
+    let mut input_l = vec![0.0f32; n];
+    let mut input_r = vec![0.0f32; n];
+    for i in 0..n {
+        input_l[i] = (i as f32 * 0.01).sin() * 0.3;
+        input_r[i] = (i as f32 * 0.013).cos() * 0.3;
+    }
+    let mut l = input_l.clone();
+    let mut r = input_r.clone();
+
+    // Unity volume keeps every other stage transparent; only this test's
+    // scope is the bass stage.
+    graph.volume_mut().processor.set_gain(1.0);
+    graph.process_block(&mut l, &mut r);
+
+    assert_eq!(l, input_l);
+    assert_eq!(r, input_r);
+    assert!(!graph.bass_enhance().is_active());
+}
+
+/// Dragging any limiter slider must not silently replace the selected mode.
+///
+/// The player sends the whole limiter bundle (lookahead, attack, release,
+/// ceiling, and the legacy `soft_clip` flag) on every slider move. That bundle
+/// used to be forwarded straight to `set_soft_clip`, whose `false` arm forces
+/// `Transparent` — so a listener on "Dynamic Bass" lost the split-band
+/// protection the moment they touched the ceiling, and the UI went on showing
+/// Dynamic Bass selected. The `true` direction still means Saturate; the
+/// absence of it must leave the choice alone.
+#[test]
+fn limiter_slider_updates_leave_the_selected_mode_alone() {
+    let sr = 48_000.0f32;
+    let mut cfg = EngineConfig::default();
+    cfg.limiter.mode = config::LimiterMode::BassSafe;
+    let mut graph = DspGraph::from_config(&cfg, sr);
+
+    let mut l = vec![0.0f32; 128];
+    let mut r = vec![0.0f32; 128];
+
+    graph.set_limiter_params(6.0, 0.4, 120.0, -0.5, false);
+    graph.process_block(&mut l, &mut r);
+    graph.process_final_limiter_block(&mut l, &mut r);
+    assert_eq!(
+        graph.limiter().limiter.mode(),
+        config::LimiterMode::BassSafe,
+        "a slider bundle with soft_clip = false must not reset the mode"
+    );
+
+    graph.set_limiter_params(6.0, 0.4, 120.0, -0.5, true);
+    graph.process_block(&mut l, &mut r);
+    graph.process_final_limiter_block(&mut l, &mut r);
+    assert_eq!(
+        graph.limiter().limiter.mode(),
+        config::LimiterMode::Saturate,
+        "soft_clip = true is the legacy alias for Saturate and must still upgrade"
+    );
+}
+
+#[test]
+fn full_chain_bass_boost_keeps_vocals_clear_and_unclipped() {
+    let sr = 48_000.0f32;
+    let sr_f64 = sr as f64;
+    let mut cfg = EngineConfig::default();
+    cfg.eq.enabled = false; // Decoupled Tone active while 10-band EQ is bypassed
+    cfg.eq.tone.enabled = true;
+    cfg.eq.tone.bass_gain_db = 12.0;
+    cfg.eq.tone.bass_freq_hz = 80.0;
+    cfg.eq.tone.bass_q = 0.85;
+    cfg.eq.tone.treble_gain_db = 4.0;
+    cfg.eq.tone.treble_freq_hz = 10_000.0;
+    cfg.stereo_enhancer.enabled = true;
+    cfg.stereo_enhancer.width = 1.5;
+    cfg.bass_enhancer.enabled = true;
+    cfg.limiter.enabled = true;
+    cfg.limiter.mode = config::LimiterMode::BassSafe;
+    cfg.limiter.ceiling_db = -0.1;
+    cfg.limiter.true_peak = true;
+
+    let mut graph = DspGraph::from_config(&cfg, sr);
+    graph.volume_mut().processor.set_gain(1.0);
+
+    // Build a 1.5s stereo remix signal (55 Hz bass + 1000 Hz vocals + 10 kHz stereo sparkle).
+    let n = 72_000usize;
+    let start = 24_000usize;
+    let mut left = vec![0.0f32; n];
+    let mut right = vec![0.0f32; n];
+    for i in 0..n {
+        let t = i as f64 / sr_f64;
+        let bass = 0.40 * (std::f64::consts::TAU * 55.0 * t).sin();
+        let vocal = 0.25 * (std::f64::consts::TAU * 1000.0 * t).sin();
+        let air_l = 0.08 * (std::f64::consts::TAU * 10_000.0 * t).sin();
+        let air_r = 0.08 * (std::f64::consts::TAU * 10_000.0 * t + 0.6).sin();
+        left[i] = (bass + vocal + air_l) as f32;
+        right[i] = (bass + vocal + air_r) as f32;
+    }
+
+    for chunk in (0..n).step_by(512) {
+        let end = (chunk + 512).min(n);
+        graph.process_block(&mut left[chunk..end], &mut right[chunk..end]);
+        graph.process_final_limiter_block(&mut left[chunk..end], &mut right[chunk..end]);
+    }
+
+    let ceiling = 10.0_f32.powf(-0.1 / 20.0);
+    let mut max_out = 0.0f32;
+    let mut re_v = 0.0f64;
+    let mut im_v = 0.0f64;
+    let len = (n - start) as f64;
+    for i in start..n {
+        max_out = max_out.max(left[i].abs()).max(right[i].abs());
+        let t = i as f64 / sr_f64;
+        let ph = std::f64::consts::TAU * 1000.0 * t;
+        re_v += left[i] as f64 * ph.cos();
+        im_v += left[i] as f64 * ph.sin();
+    }
+    let vocal_mag = (re_v * re_v + im_v * im_v).sqrt() * 2.0 / len;
+    let vocal_delta_db = 20.0 * (vocal_mag / 0.25).log10();
+
+    assert!(
+        max_out <= ceiling + 1e-4,
+        "output peak {max_out:.5} exceeded ceiling {ceiling:.5}"
+    );
+    assert!(
+        vocal_delta_db > -1.5,
+        "1 kHz vocal must not be crushed under +12 dB bass boost + stereo + bass enhancer (delta={vocal_delta_db:.2} dB)"
+    );
 }

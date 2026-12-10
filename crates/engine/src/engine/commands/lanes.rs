@@ -66,6 +66,7 @@ impl super::AudioEngine {
         if self.config.mix_slots <= slot {
             self.config.mix_slots = slot + 1;
             self.graph.reconfigure(&self.config);
+            self.sync_graphic_eq();
         }
         #[cfg(feature = "resample")]
         let lane = LaneTrack::open(

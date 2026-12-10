@@ -96,27 +96,27 @@ pub fn show_eq_panel(
             render_header(ui, state, &mut actions, theme);
 
             let eq_active = state.eq_enabled;
+            // Independent Tone, Limiter, Stereo Width, Compressor, Filters and FX
+            // remain interactive even when the Graphic/Parametric curve itself is
+            // bypassed. Only the Graphic & Parametric curve tabs grey out when off.
+            let tab_is_eq_curve = state.view_mode != EqViewMode::QuickTune
+                && matches!(state.active_tab, EqTab::Graphic | EqTab::Parametric);
+            let content_enabled = eq_active || !tab_is_eq_curve;
             let content_start_y = ui.cursor().top();
 
             if state.view_mode == EqViewMode::QuickTune {
-                ui.add_enabled_ui(eq_active, |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("eq_quick_tune_scroll_area")
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            render_quick_tune_view(ui, state, &mut actions, theme);
-                        });
-                });
+                egui::ScrollArea::vertical()
+                    .id_salt("eq_quick_tune_scroll_area")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        render_quick_tune_view(ui, state, &mut actions, theme);
+                    });
             } else {
                 // ── 2. Tab Switcher (Signal Flow Pipeline) ───────────────────────
                 super::controls::render_tab_navigation(ui, state, &mut actions, theme);
 
-                // ── 3. Enabled UI Wrapper with Visual Greying-Out ─────────────────
-                // The master switch is the one enable state for the entire studio.
-                // Every tab describes a stage that runs through the EQ graph, so a
-                // bypassed EQ greys all of them out together instead of leaving
-                // Dynamics, Filters and Effects looking editable.
-                ui.add_enabled_ui(eq_active, |ui| {
+                // ── 3. Enabled UI Wrapper (only EQ curve tabs grey on EQ bypass) ─
+                ui.add_enabled_ui(content_enabled, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
 
                     egui::ScrollArea::vertical()
@@ -161,9 +161,9 @@ pub fn show_eq_panel(
                 });
             }
 
-            // The whole studio is bypassed, so cover the content and provide an
-            // interactive affordance to re-enable it.
-            if !eq_active {
+            // Cover only Graphic/Parametric curve tabs when the EQ bank itself is
+            // bypassed; independent Tone, Limiter and Effects remain accessible.
+            if !content_enabled {
                 let rect = ui.min_rect();
                 let overlay_rect = Rect::from_min_max(
                     Pos2::new(rect.left(), content_start_y),

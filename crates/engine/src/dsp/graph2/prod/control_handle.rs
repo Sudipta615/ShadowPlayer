@@ -125,6 +125,9 @@ impl Graph2ControlHandle {
     pub fn set_treble_shelf(&self, gain_db: f32) {
         self.inner.set_treble_shelf(gain_db);
     }
+    pub fn set_tone_config(&self, tone: config::ToneConfig) {
+        self.inner.set_tone_config(tone);
+    }
     pub fn set_eq_enabled(&self, enabled: bool) {
         self.inner.set_eq_enabled(enabled);
     }

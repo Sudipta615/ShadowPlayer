@@ -284,6 +284,10 @@ impl AudioEngine {
         if self.config.eq.mode != config::EqMode::Graphic {
             return;
         }
+        // Drain any queued EQ NodeCmds (and swap in any pending generation)
+        // before syncing GraphicEq directly so a previously queued SetEqEnabled
+        // or SetEqAutoHeadroom cannot overwrite the graphic curve on next tick.
+        self.graph.drain_queued_control();
         self.graph
             .with_graph(|g| self.graphic_eq.sync_into(&mut g.eq_mut().eq));
     }
@@ -480,11 +484,13 @@ impl AudioEngine {
             }
             EngineCommand::SetBassShelf(db) => self.handle_set_bass_shelf(db),
             EngineCommand::SetTrebleShelf(db) => self.handle_set_treble_shelf(db),
+            EngineCommand::SetToneConfig(tone) => self.handle_set_tone_config(tone),
             EngineCommand::SetPreamp(db) => self.handle_set_preamp(db),
             EngineCommand::SetMidsideEq(enabled) => self.handle_set_midside_eq(enabled),
 
             // ── DSP ──
             EngineCommand::SetStereoWidth(width) => self.handle_set_stereo_width(width),
+            EngineCommand::SetBassEnhancer(config) => self.handle_set_bass_enhancer(config),
             EngineCommand::SetBalance(balance) => self.handle_set_balance(balance),
             EngineCommand::SetDitherEnabled(enabled) => self.handle_set_dither_enabled(enabled),
             EngineCommand::SetCrossfeedEnabled(enabled) => {
@@ -1134,6 +1140,7 @@ impl AudioEngine {
                 // is glitch-free by construction and this is a rare, deliberate
                 // policy change, not a per-block control.
                 self.graph.reconfigure(&self.config);
+                self.sync_graphic_eq();
                 log::info!("Mix-bus summation headroom: {}", law.as_str());
             }
             EngineCommand::SetSlotAutomation {

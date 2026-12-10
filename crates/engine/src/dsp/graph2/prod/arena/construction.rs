@@ -10,6 +10,7 @@
 use super::nodes::aux_node::AuxSendBus;
 use super::nodes::mix::SlotAutomation;
 use super::*;
+use crate::dsp::bass_enhancer::BassEnhancerParams;
 use std::sync::Arc;
 
 /// Access a typed node inside a generation being configured.
@@ -343,6 +344,7 @@ impl GraphGeneration {
             GraphNode::PluginHost(PluginHostNode::new(sample_rate)),
             GraphNode::Fx(FxNode::new(sample_rate)),
             GraphNode::Ultrasonic(UltrasonicNode::new(sample_rate)),
+            GraphNode::BassEnhance(BassEnhancerNode::new(sample_rate)),
         ];
         debug_assert!(matches!(nodes[node_id::MIX], GraphNode::Mix(_)));
         debug_assert!(matches!(nodes[node_id::EQ], GraphNode::Eq(_)));
@@ -375,6 +377,10 @@ impl GraphGeneration {
         debug_assert!(matches!(
             nodes[node_id::ULTRASONIC],
             GraphNode::Ultrasonic(_)
+        ));
+        debug_assert!(matches!(
+            nodes[node_id::BASS_ENHANCE],
+            GraphNode::BassEnhance(_)
         ));
 
         let mut gen = GraphGeneration {
@@ -421,6 +427,17 @@ impl GraphGeneration {
         {
             let eq = gen_node!(self, node_id::EQ, Eq);
             eq.eq.set_enabled(config.eq.enabled);
+            eq.eq.set_tone_enabled(config.eq.tone.enabled);
+            eq.eq.set_bass_tone(
+                config.eq.tone.bass_gain_db,
+                config.eq.tone.bass_freq_hz,
+                config.eq.tone.bass_q,
+            );
+            eq.eq.set_treble_tone(
+                config.eq.tone.treble_gain_db,
+                config.eq.tone.treble_freq_hz,
+                config.eq.tone.treble_q,
+            );
             eq.eq.set_preamp_db(config.eq.preamp_db);
             eq.eq.set_post_gain_db(config.eq.post_gain_db);
             eq.eq.set_headroom_db(config.eq.headroom_db);
@@ -516,6 +533,12 @@ impl GraphGeneration {
             let stereo = gen_node!(self, node_id::STEREO, Stereo);
             stereo.enhancer.set_enabled(config.stereo_enhancer.enabled);
             stereo.enhancer.set_width(config.stereo_enhancer.width);
+        }
+
+        {
+            let bass = gen_node!(self, node_id::BASS_ENHANCE, BassEnhance);
+            bass.enhancer
+                .set_params(BassEnhancerParams::from(&config.bass_enhancer));
         }
 
         {
@@ -673,6 +696,8 @@ impl GraphGeneration {
         if config.performance_mode.is_low_power() {
             let stereo = gen_node!(self, node_id::STEREO, Stereo);
             stereo.enhancer.set_enabled(false);
+            let bass = gen_node!(self, node_id::BASS_ENHANCE, BassEnhance);
+            bass.enhancer.set_enabled(false);
             let crossfeed = gen_node!(self, node_id::CROSSFEED, Crossfeed);
             crossfeed.crossfeed.set_enabled(false);
             let conv = gen_node!(self, node_id::CONVOLUTION, Convolution);
@@ -882,16 +907,24 @@ impl DspGraph {
         // generation being replaced, the same way user state is carried.
         let carried_eq = match &self.active.nodes[node_id::EQ] {
             GraphNode::Eq(node) => Some((
-                node.eq.bass_shelf_gain_db(),
-                node.eq.treble_shelf_gain_db(),
+                node.eq.is_tone_enabled(),
+                node.eq.bass_tone_params(),
+                node.eq.treble_tone_params(),
                 node.midside_enabled,
             )),
             _ => None,
         };
-        if let Some((bass_db, treble_db, midside)) = carried_eq {
+        if let Some((
+            tone_enabled,
+            (bass_db, bass_freq, bass_q),
+            (treble_db, treble_freq, treble_q),
+            midside,
+        )) = carried_eq
+        {
             if let GraphNode::Eq(node) = &mut generation.nodes[node_id::EQ] {
-                node.eq.set_bass_shelf(bass_db);
-                node.eq.set_treble_shelf(treble_db);
+                node.eq.set_tone_enabled(tone_enabled);
+                node.eq.set_bass_tone(bass_db, bass_freq, bass_q);
+                node.eq.set_treble_tone(treble_db, treble_freq, treble_q);
                 node.midside_enabled = midside;
             }
         }

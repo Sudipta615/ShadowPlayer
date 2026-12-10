@@ -84,6 +84,7 @@ fn render_limiter_card(
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(theme.space_xs, theme.space_xxs);
             for (mode, label) in [
+                (LimiterMode::BassSafe, tr!("Dynamic Bass")),
                 (LimiterMode::Transparent, tr!("Transparent")),
                 (LimiterMode::Saturate, tr!("Saturate")),
                 (LimiterMode::Safety, tr!("Safety")),
@@ -113,7 +114,7 @@ fn render_limiter_card(
             &tr!("Ceiling"),
             &mut state.limiter_ceiling_db,
             -6.0..=0.0,
-            -1.0,
+            -0.1,
             |v| format!("{v:+.1} dBFS"),
             theme,
             || actions.limiter_params_changed = true,

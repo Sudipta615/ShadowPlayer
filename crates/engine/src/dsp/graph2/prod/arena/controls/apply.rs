@@ -134,7 +134,18 @@ pub(super) fn apply_node_cmd(node: &mut GraphNode, cmd: &NodeCmd) {
             n.limiter.set_attack(*attack_ms);
             n.limiter.set_release(*release_ms);
             n.limiter.set_ceiling_db(*ceiling_db);
-            n.limiter.set_soft_clip(*soft_clip);
+            // `soft_clip` is the legacy alias for `Saturate`, not a mode of its
+            // own. Forwarding it to `set_soft_clip` was actively harmful: the
+            // `false` arm of that API *forces* `Transparent`, so dragging the
+            // ceiling, lookahead, attack or release slider silently replaced
+            // the selected mode. A listener on "Dynamic Bass" got a broadband
+            // limiter — mids ducking on every bass hit — while the UI still
+            // showed Dynamic Bass selected. Only the `true` direction carries
+            // information here; absence of it must leave the mode alone.
+            if *soft_clip {
+                n.limiter
+                    .set_mode(crate::dsp::limiter::LimiterMode::Saturate);
+            }
         }
         (GraphNode::Limiter(n), NodeCmd::SetLimiterTruePeak(e)) => n.limiter.enable_true_peak(*e),
         (GraphNode::Eq(n), NodeCmd::SetEqEnabled(e)) => n.eq.set_enabled(*e),
@@ -142,6 +153,11 @@ pub(super) fn apply_node_cmd(node: &mut GraphNode, cmd: &NodeCmd) {
         (GraphNode::Eq(n), NodeCmd::SetEqPreampDb(db)) => n.eq.set_preamp_db(*db),
         (GraphNode::Eq(n), NodeCmd::SetEqBassShelf(db)) => n.eq.set_bass_shelf(*db),
         (GraphNode::Eq(n), NodeCmd::SetEqTrebleShelf(db)) => n.eq.set_treble_shelf(*db),
+        (GraphNode::Eq(n), NodeCmd::SetEqToneConfig(tone)) => {
+            n.eq.set_tone_enabled(tone.enabled);
+            n.eq.set_bass_tone(tone.bass_gain_db, tone.bass_freq_hz, tone.bass_q);
+            n.eq.set_treble_tone(tone.treble_gain_db, tone.treble_freq_hz, tone.treble_q);
+        }
         (GraphNode::Eq(n), NodeCmd::SetEqBand { index, params }) => n.eq.set_band(*index, *params),
         (GraphNode::Eq(n), NodeCmd::SetMidsideEq(e)) => n.midside_enabled = *e,
         (GraphNode::Eq(n), NodeCmd::SetDynamicEqEnabled(e)) => n.set_dynamic_enabled(*e),
@@ -157,6 +173,9 @@ pub(super) fn apply_node_cmd(node: &mut GraphNode, cmd: &NodeCmd) {
             n.enhancer.set_enabled((normalized - 1.0).abs() > 0.001);
         }
         (GraphNode::Stereo(n), NodeCmd::SetStereoEnhancerEnabled(e)) => n.enhancer.set_enabled(*e),
+        (GraphNode::BassEnhance(n), NodeCmd::SetBassEnhancer(params)) => {
+            n.enhancer.set_params(*params)
+        }
         (GraphNode::Crossfeed(n), NodeCmd::SetCrossfeedEnabled(e)) => n.crossfeed.set_enabled(*e),
         (GraphNode::Crossfeed(n), NodeCmd::SetCrossfeedProfile(p)) => n.crossfeed.set_profile(*p),
         (GraphNode::Crossfeed(n), NodeCmd::SetCrossfeedCustom(f, q, d)) => {

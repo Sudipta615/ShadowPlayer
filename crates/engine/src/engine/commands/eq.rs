@@ -9,6 +9,9 @@ use config::EqMode;
 
 impl AudioEngine {
     pub(super) fn handle_set_eq_enabled(&mut self, enabled: bool) {
+        if self.config.eq.enabled != enabled {
+            info!("EQ enabled: {} (mode={:?})", enabled, self.config.eq.mode);
+        }
         self.config.eq.enabled = enabled;
         // The model's own flag records whether the graphic *layer* is active.
         // In parametric mode it stays off even while the master EQ is on, so a
@@ -371,11 +374,62 @@ impl AudioEngine {
     }
 
     pub(super) fn handle_set_bass_shelf(&mut self, gain_db: f32) {
+        if gain_db.is_finite() {
+            self.config.eq.tone.bass_gain_db = gain_db.clamp(-30.0, 30.0);
+        }
         self.graph.set_bass_shelf(gain_db);
     }
 
     pub(super) fn handle_set_treble_shelf(&mut self, gain_db: f32) {
+        if gain_db.is_finite() {
+            self.config.eq.tone.treble_gain_db = gain_db.clamp(-30.0, 30.0);
+        }
         self.graph.set_treble_shelf(gain_db);
+    }
+
+    pub(super) fn handle_set_tone_config(&mut self, mut tone: config::ToneConfig) {
+        tone.bass_gain_db = if tone.bass_gain_db.is_finite() {
+            tone.bass_gain_db.clamp(-30.0, 30.0)
+        } else {
+            self.config.eq.tone.bass_gain_db
+        };
+        tone.bass_freq_hz = if tone.bass_freq_hz.is_finite() {
+            tone.bass_freq_hz.clamp(20.0, 250.0)
+        } else {
+            self.config.eq.tone.bass_freq_hz
+        };
+        tone.bass_q = if tone.bass_q.is_finite() {
+            tone.bass_q.clamp(0.3, 2.0)
+        } else {
+            self.config.eq.tone.bass_q
+        };
+        tone.treble_gain_db = if tone.treble_gain_db.is_finite() {
+            tone.treble_gain_db.clamp(-30.0, 30.0)
+        } else {
+            self.config.eq.tone.treble_gain_db
+        };
+        tone.treble_freq_hz = if tone.treble_freq_hz.is_finite() {
+            tone.treble_freq_hz.clamp(4000.0, 16000.0)
+        } else {
+            self.config.eq.tone.treble_freq_hz
+        };
+        tone.treble_q = if tone.treble_q.is_finite() {
+            tone.treble_q.clamp(0.3, 2.0)
+        } else {
+            self.config.eq.tone.treble_q
+        };
+        if self.config.eq.tone.enabled != tone.enabled {
+            info!(
+                "Tone enabled: {} (bass={:+.1} dB @ {:.0} Hz, treble={:+.1} dB @ {:.0} Hz)",
+                tone.enabled,
+                tone.bass_gain_db,
+                tone.bass_freq_hz,
+                tone.treble_gain_db,
+                tone.treble_freq_hz
+            );
+        }
+        self.config.eq.tone = tone;
+        self.graph.set_tone_config(tone);
     }
 
     pub(super) fn handle_set_preamp(&mut self, db: f32) {

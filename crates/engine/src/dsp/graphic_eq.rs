@@ -28,6 +28,7 @@
 //! compiles to a disabled band so it costs nothing in the hot path.
 
 use crate::dsp::equalizer::{EqBandParams, EqFilterType, ParametricEq, SHELF_Q};
+use crate::dsp::filter_design::BandwidthMode;
 use config::GraphicEqLayout;
 
 /// Maximum slider excursion in dB. Keeps a careless drag from asking the
@@ -249,6 +250,9 @@ impl GraphicEq {
         // One atomic install: the headroom sweep runs once for the whole curve,
         // not once per slider. This is also what makes a preset change apply
         // every band instead of only the last command that survived a queue.
+        // Use Nyquist-decramped octave width so high-frequency graphic bands
+        // (8 kHz, 12.5 kHz, 16 kHz) hold their full octave shape up to Nyquist.
+        eq.set_bandwidth_mode(BandwidthMode::NyquistOctaves);
         eq.set_band_layout(&params);
         eq.set_enabled(self.enabled);
     }

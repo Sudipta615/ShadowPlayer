@@ -160,7 +160,7 @@ impl DspNode for EqNode {
     }
 
     fn is_active(&self) -> bool {
-        self.eq.is_enabled() || self.dynamic.is_enabled()
+        self.eq.is_eq_or_tone_active() || self.dynamic.is_enabled()
     }
 
     fn reset(&mut self) {

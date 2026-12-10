@@ -161,6 +161,13 @@ pub enum ProdStage {
     Crossfeed,
     /// Stereo enhancer (front pair).
     Stereo,
+    /// Psychoacoustic bass enhancer (front pair): extracts the sub-bass,
+    /// generates an aligned harmonic series and bandpasses it into the
+    /// 80–140 Hz region, so a small transducer reproduces the fundamental
+    /// without the excursion. Sits after [`ProdStage::Stereo`] and before
+    /// [`ProdStage::CreativeFx`], matching the reference pipeline's
+    /// `stereo_enhancer → bass_enhancer → timestretch` order.
+    BassEnhance,
     /// Timestretch (front pair).
     Timestretch,
     /// Software volume (all channels).
@@ -212,11 +219,12 @@ impl ProdStage {
             ProdStage::PluginHost => 17,
             ProdStage::CreativeFx => 18,
             ProdStage::Ultrasonic => 19,
+            ProdStage::BassEnhance => 20,
         }
     }
 
     /// Every production stage, in arena-slot order.
-    pub const ALL: [ProdStage; 20] = [
+    pub const ALL: [ProdStage; 21] = [
         ProdStage::MixBus,
         ProdStage::Eq,
         ProdStage::Dynamics,
@@ -237,6 +245,7 @@ impl ProdStage {
         ProdStage::PluginHost,
         ProdStage::CreativeFx,
         ProdStage::Ultrasonic,
+        ProdStage::BassEnhance,
     ];
 
     /// The stage that occupies `slot`, or `None` when the slot is not a
@@ -272,6 +281,7 @@ impl ProdStage {
             ProdStage::PluginHost => "plugin_host",
             ProdStage::CreativeFx => "creative_fx",
             ProdStage::Ultrasonic => "ultrasonic",
+            ProdStage::BassEnhance => "bass_enhancer",
         }
     }
 

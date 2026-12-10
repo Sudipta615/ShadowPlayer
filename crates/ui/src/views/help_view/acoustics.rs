@@ -55,7 +55,7 @@ pub(super) fn render_equalizer_tab(ui: &mut egui::Ui, state: &mut HelpState, the
                     );
 
                     ui.horizontal(|ui| {
-                        ui.label(tr!(Msg::S117ABC28FA94C587));
+                        ui.label(tr!(Msg::SF7D02551C2F6CCAA));
                         let resp = ui.add(
                             egui::Slider::new(&mut state.demo_shelf_gain, -12.0..=12.0)
                                 .suffix(" dB"),
@@ -64,7 +64,7 @@ pub(super) fn render_equalizer_tab(ui: &mut egui::Ui, state: &mut HelpState, the
                             egui::WidgetInfo::labeled(
                                 egui::Role::Slider,
                                 true,
-                                "Bass Shelf (80 Hz)",
+                                "Bass Shelf (100 Hz)",
                             )
                         });
                     });
@@ -246,7 +246,7 @@ pub(super) fn render_frequency_response_curve_painter(
         let freq = 20.0 * (1000.0_f32).powf(t); // log range 20 to 20,000
 
         // Simulated filter evaluation
-        let shelf_factor = (80.0 / freq).min(1.0).powf(1.5);
+        let shelf_factor = (100.0 / freq).min(1.0).powf(1.5);
         let shelf_gain = state.demo_shelf_gain * shelf_factor;
 
         let treble_factor = (freq / 10000.0).min(1.0).powf(1.5);

@@ -257,10 +257,17 @@ fn apply_reset(state: &mut EqPanelState, actions: &mut EqPanelActions, tab: EqTa
         EqTab::Tone => {
             // Reset Tone shelves, stereo width, balance, and master preamp
             state.bass_shelf_db = 0.0;
+            state.tone_enabled = true;
+            state.bass_shelf_db = 0.0;
+            state.bass_freq_hz = 100.0;
+            state.bass_q = 1.1;
             actions.bass_shelf_changed = Some(0.0);
 
             state.treble_shelf_db = 0.0;
+            state.treble_freq_hz = 10_000.0;
+            state.treble_q = std::f32::consts::FRAC_1_SQRT_2;
             actions.treble_shelf_changed = Some(0.0);
+            actions.tone_config_changed = true;
 
             state.stereo_width = 1.0;
             actions.stereo_width_changed = Some(1.0);
@@ -297,14 +304,14 @@ fn apply_reset(state: &mut EqPanelState, actions: &mut EqPanelActions, tab: EqTa
         EqTab::Dynamics => {
             state.limiter_enabled = true;
             actions.limiter_enabled_changed = Some(true);
-            state.limiter_mode = LimiterMode::Transparent;
-            actions.limiter_mode_changed = Some(LimiterMode::Transparent);
+            state.limiter_mode = LimiterMode::BassSafe;
+            actions.limiter_mode_changed = Some(LimiterMode::BassSafe);
             state.limiter_true_peak = true;
             actions.limiter_true_peak_changed = Some(true);
             state.limiter_lookahead_ms = 5.0;
             state.limiter_attack_ms = 0.3;
             state.limiter_release_ms = 100.0;
-            state.limiter_ceiling_db = -1.0;
+            state.limiter_ceiling_db = -0.1;
             state.limiter_soft_clip = false;
             actions.limiter_params_changed = true;
             state.compressor_enabled = false;

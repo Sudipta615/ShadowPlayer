@@ -8,7 +8,7 @@ pub mod svf;
 mod tests;
 mod types;
 
-pub use core::ParametricEq;
+pub use core::{ParametricEq, DEFAULT_BASS_TONE_HZ, DEFAULT_BASS_TONE_Q};
 pub use dynamic::{DynamicEq, DynamicEqBand, DynamicEqBandParams, MAX_DYNAMIC_EQ_BANDS};
 pub use headroom::max_curve_gain_db;
 pub use svf::{SvfFilter, SvfMode};

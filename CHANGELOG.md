@@ -6,7 +6,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **One-click Bass Punch.** The Tone tab header carries a *Bass Punch*
+  button that applies the tuned 100 Hz / Q 1.10 shelf at +6 dB **and**
+  enables the limiter in Dynamic Bass (`BassSafe`) mode in a single action —
+  the shelf supplies the punch, the split-band limiter keeps the boost off
+  the mids. It deliberately leaves the Graphic/Parametric curve and its mode
+  untouched, so punch can sit on top of an existing AutoEQ curve, and the
+  button only renders selected while that exact shelf + limiter state holds.
+- **Bass Enhancer.** The engine's psychoacoustic *missing fundamental*
+  stage is now wired into the live chain. Sub-bass is split with a
+  Linkwitz-Riley 4th-order crossover, rumble below the subsonic cut is
+  removed, aligned 2nd/3rd harmonics are generated and bandpassed into
+  80–140 Hz, and original sub passthrough, harmonic level, drive,
+  crossover and subsonic cut are adjustable. It sits after Stereo and
+  before Creative FX / timestretch, matching the reference pipeline
+  (bit-exact Graph 2.0 ↔ pipeline), reports an active stage, releases
+  bit-perfect while on, and is **off by default**. EQ panel (Tone tab)
+  exposes a toggle plus five sliders; settings persist
+  (`eq_settings` schema v3, v0/v1/v2 migrate with the enhancer disabled
+  and factory values); the complete configuration is restored at startup
+  and re-pushed with chain restores. Engine command `SetBassEnhancer`,
+  `AudioSession::set_bass_enhancer`, Graph 2.0 `set_bass_enhancer`.
+  Non-finite inputs are rejected; values are clamped to the ranges the
+  DSP enforces. In low-power mode the stage starts disabled.
+
+### Changed
+- **The bass tone shelf boosts punch instead of mud.** Its factory corner
+  moved **80 → 100 Hz** and its slope **0.85 → 1.10** (Q), in the engine
+  defaults, `ToneConfig`, the panel state, chain presets, the reset action and
+  the slider labels. At a +12 dB setting the shelf now delivers **+10 dB at
+  80 Hz and +6 dB at 100 Hz** (previously +6.0 and +3.1), returns to **0 dB by
+  150 Hz** instead of still carrying +1.3 dB at 120 Hz and trailing to 250 Hz,
+  and dips ≈1 dB around 200 Hz — the low shelf's controlled overshoot, which
+  is the part that reads as thump rather than thickness. Gain stays 0 dB by
+  default: the stage ships flat, so no track is coloured and the chain is not
+  forced out of bit-perfect until the user moves the control. A drift test
+  (`config_default_matches_the_bass_tone_stage`) keeps `ToneConfig` and the
+  DSP stage in step, since the player pushes the config at startup.
+
 ### Fixed
+- **Bass boost arrives clean instead of distorted and muddier.** The default
+  "Dynamic Bass" limiter mode shaped its low band with a `tanh` waveshaper:
+  on a +12 dB bass boost over a hot master it measured **THD −25 dB at 45 Hz**
+  (5 %), with the dominant product a −33 dBFS third harmonic at 135 Hz —
+  squarely in the low-mid the ear reads as boxy/muddy, and the loudest thing
+  in the output other than the fundamental itself. The low band is now limited
+  by a 4 ms **peak envelope** against a budget the high band never pays for,
+  so the applied gain is piecewise constant across a bass cycle and creates no
+  harmonics at all. Same signal, same settings: **THD −25 dB → −62 dB**, the
+  160 Hz region **−2.3 dB → −1.3 dB**, and at any level with headroom the boost
+  arrives whole and measurably clean (+11.4 dB at 45 Hz with THD −92 dB).
+  Above the ceiling the bass is turned *down* rather than distorted, and the
+  budget has a floor, so raising the preamp can no longer take bass away.
+- **A limiter slider no longer silently replaces the selected mode.** The
+  player sends the whole limiter bundle (lookahead, attack, release, ceiling,
+  and the legacy `soft_clip` flag) on every slider move, and the engine
+  forwarded `soft_clip` straight to `set_soft_clip`, whose `false` arm forces
+  `Transparent`. Dragging the ceiling therefore dropped the split-band
+  protection while the UI still showed "Dynamic Bass" selected. Both the
+  Graph 2.0 apply path and the reference pipeline now treat the flag as the
+  legacy alias it is: `true` still upgrades to Saturate, its absence leaves
+  the selected mode alone. Guarded by
+  `limiter_slider_updates_leave_the_selected_mode_alone`.
+- **The reference pipeline honours the configured limiter mode and peak
+  detector.** `DspPipeline::apply_config` read `soft_clip` *instead of*
+  `config.limiter.mode`, so the mode selector was a dead control on the oracle
+  path, and it never replayed `config.limiter.true_peak`, so the oracle always
+  ran the 4× FIR detector while the graph ran whatever was configured. The two
+  paths now agree.
 - **EQ response and output protection.** Preamp, headroom and post-gain
   moves now use a 10 ms time constant at every sample rate instead of a
   fixed per-sample coefficient — a 1000-sample constant, ~23 ms at

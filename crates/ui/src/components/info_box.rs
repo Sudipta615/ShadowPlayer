@@ -383,18 +383,18 @@ pub const INFO_EQ_PRESETS: InfoBoxContent = InfoBoxContent {
 
 pub const INFO_BASS_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Bass Shelf Filter",
-    subtitle: "Low-Frequency Acoustic Warmth",
-    description: "Smooth shelving filter boosting or attenuating low-end frequencies below the 120 Hz transition frequency.",
-    technical_note: "Applies uniform boost/cut across sub-bass (20–60 Hz) and mid-bass (60–120 Hz) without resonant center peaking, avoiding boomy mud.",
-    recommendation: "+1.5 to +3.0 dB for headphones needing low-end punch; -2.0 dB to tame boomy room resonances.",
+    subtitle: "Independent Low-Frequency Punch",
+    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. The 100 Hz corner and 1.10 slope put a heavy boost on the kick, then leave the 150–250 Hz low-mid alone instead of thickening it.",
+    technical_note: "A +12 dB setting reaches +10 dB at 80 Hz and +6 dB at 100 Hz, is back to 0 dB at 150 Hz, and dips ≈1 dB around 200 Hz — the shelf's controlled overshoot, which is what reads as punch. Includes an automatic 22 Hz subsonic rumble cut during heavy boosts so sub-audible energy does not steal limiter headroom.",
+    recommendation: "Dial in +3 to +12 dB with Dynamic Bass limiting ON for clean, thumpy woofer punch without vocal suppression.",
 };
 
 pub const INFO_TREBLE_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Treble Shelf Filter",
-    subtitle: "High-Frequency Air & Detail",
-    description: "Smooth shelving filter adjusting brightness, acoustic presence, and air above 7.5 kHz.",
-    technical_note: "Operates above the sensitive ear canal resonance region (2–5 kHz), avoiding sibilance while shaping acoustic brilliance and cymbal shimmer.",
-    recommendation: "+1.0 to +2.0 dB adds crisp modern detail; -1.5 dB smooths fatiguing or overly bright recordings.",
+    subtitle: "Independent High-Frequency Air & Detail",
+    description: "Independent shelving filter adjusting brilliance and air above the cutoff (default 10 kHz, Q 0.71; tunable 4–16 kHz), decoupled from Graphic/Parametric EQ bypass.",
+    technical_note: "Targets upper-treble harmonics well above the 2–7 kHz vocal sibilance band so vocals stay smooth while instruments and hi-hats sparkle.",
+    recommendation: "+1.5 to +6.0 dB adds crisp detail; lower frequency toward 6 kHz only if more mid-treble presence is needed.",
 };
 
 pub const INFO_STEREO_WIDTH: InfoBoxContent = InfoBoxContent {
@@ -455,10 +455,10 @@ pub const INFO_AUTOEQ: InfoBoxContent = InfoBoxContent {
 
 pub const INFO_LIMITER: InfoBoxContent = InfoBoxContent {
     title: "Output Limiter",
-    subtitle: "True-Peak Clip Guard",
-    description: "Catches peaks that would exceed the digital ceiling after EQ, preamp and compressor gain.",
-    technical_note: "A look-ahead brickwall limiter delays the signal by the lookahead time, computes the required gain from future peaks, and applies it before the transient reaches the output. True-peak mode oversamples to catch inter-sample peaks. It protects the output; it is not a substitute for preamp headroom when the boost is large. With the limiter off, a final soft guard eases samples above -0.18 dBFS toward, but never past, full scale, so the output converter never has to hard-clip. An enabled limiter's ceiling is delivered unchanged, and bit-perfect output bypasses both stages.",
-    recommendation: "Keep ON with a -1.0 dB ceiling for a transparent safety net. Raise the ceiling to -0.1 dB only when the DAC is known to tolerate inter-sample peaks.",
+    subtitle: "Split-Band Dynamic Bass & True-Peak Guard",
+    description: "Protects against digital clipping while preserving punch and vocal clarity after heavy EQ, Tone, or preamp boosts.",
+    technical_note: "Dynamic Bass splits the signal at 150 Hz with an LR4 crossover. The low band is limited by a 4 ms envelope against a budget the mids never pay for, so a bass boost gets quieter rather than distorted and the vocal band is not ducked. The high band is never processed. A 4× true-peak lookahead brickwall runs afterwards as the final ceiling. Transparent, Saturate, Safety, Mastering, and Clipper + Limiter modes remain selectable but limit the whole programme together, which turns the mix down on heavy bass boosts.",
+    recommendation: "Keep ON in Dynamic Bass mode with a -0.1 dBFS ceiling for maximum punch and clear vocals under heavy bass boost.",
 };
 
 pub const INFO_COMPRESSOR: InfoBoxContent = InfoBoxContent {
@@ -587,4 +587,12 @@ pub const INFO_STREAM_CAPTURE: InfoBoxContent = InfoBoxContent {
     description: "Captures and writes the live post-engine audio stream directly to an uncompressed 32-bit float WAV file on disk.",
     technical_note: "Streams PCM frames through a ringbuffer directly to a non-blocking background disk writer with zero audio thread latency.",
     recommendation: "Ideal for recording processed audio, EQ sessions, or live spatial mixes.",
+};
+
+pub const INFO_BASS_ENHANCER: InfoBoxContent = InfoBoxContent {
+    title: "Psychoacoustic Bass Enhancer",
+    subtitle: "Missing Fundamental Bass Synthesis",
+    description: "Makes sub-bass feel deeper on small speakers and headphones. The stage extracts frequencies below the crossover, generates aligned 2nd and 3rd harmonics, and mixes them into the 80–140 Hz region, letting the listener reconstruct the low pitch without cone excursion.",
+    technical_note: "Linkwitz-Riley 4th-order crossover splits sub and dry paths; a subsonic high-pass removes rumble; an asymmetrical polynomial shaper (Drive) synthesizes harmonics, DC-blocked and bandpassed; output sums dry highs + scaled original sub (Direct Sub Mix) + generated harmonics (Harmonic Mix). Bit-perfect output cannot hold while it is active.",
+    recommendation: "Off by default. Enable for a small-transducer system or a track whose bass lacks punch; start with crossover ~80 Hz, subsonic ~30 Hz, drive ~1.5, harmonic mix ~0.35, direct sub ~1.0, then pull Direct Sub back if low end sounds muddy.",
 };

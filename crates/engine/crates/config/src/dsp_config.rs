@@ -198,6 +198,39 @@ impl EqPreset {
     }
 }
 
+/// Independent Poweramp-style Tone stage (Bass & Treble shelves), decoupled
+/// from the multi-band Graphic/Parametric EQ curve enable toggle.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ToneConfig {
+    pub enabled: bool,
+    pub bass_gain_db: f32,
+    pub bass_freq_hz: f32,
+    pub bass_q: f32,
+    pub treble_gain_db: f32,
+    pub treble_freq_hz: f32,
+    pub treble_q: f32,
+}
+
+impl Default for ToneConfig {
+    fn default() -> Self {
+        Self {
+            // Flat by factory: a shipped bass boost would colour every track
+            // and keep the chain out of bit-perfect for users who never opened
+            // the panel. The corner/Q are the thump-oriented shape (100 Hz,
+            // Q 1.1) the boost is designed around, mirrored by the engine's
+            // `DEFAULT_BASS_TONE_HZ` / `DEFAULT_BASS_TONE_Q`.
+            enabled: true,
+            bass_gain_db: 0.0,
+            bass_freq_hz: 100.0,
+            bass_q: 1.1,
+            treble_gain_db: 0.0,
+            treble_freq_hz: 10_000.0,
+            treble_q: std::f32::consts::FRAC_1_SQRT_2,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EqConfig {
@@ -224,6 +257,9 @@ pub struct EqConfig {
     /// bit-exact for every pre-existing configuration.
     #[serde(default)]
     pub dynamic_eq: DynamicEqConfig,
+    /// Independent Bass & Treble tone shelves, persisted with EQ config.
+    #[serde(default)]
+    pub tone: ToneConfig,
 }
 
 impl EqConfig {
@@ -264,6 +300,7 @@ impl EqConfig {
             bands,
             presets: Vec::new(),
             dynamic_eq: DynamicEqConfig::default(),
+            tone: ToneConfig::default(),
         }
     }
 }
@@ -438,6 +475,7 @@ impl Default for EqConfig {
             ],
             presets: Vec::new(),
             dynamic_eq: DynamicEqConfig::default(),
+            tone: ToneConfig::default(),
         }
     }
 }
@@ -607,6 +645,17 @@ pub enum LimiterMode {
     /// Shaves transient crest factor before limiting for maximal perceived
     /// loudness.
     ClipperLimiter,
+
+    /// Split-band dynamic bass limiter: separates the bass band (< 150 Hz)
+    /// from the mids/highs via an LR4 crossover. The bass is limited by its own
+    /// **envelope** against a budget that leaves the high band untouched, so a
+    /// heavy bass boost arrives without ducking vocals and without adding
+    /// harmonics — the gain is piecewise constant across a bass cycle.
+    ///
+    /// This is the mode to choose when an EQ curve boosts the low end: the
+    /// broadband modes have to absorb that boost by turning the whole mix
+    /// down, which is what makes a heavy bass boost sound suppressed.
+    BassSafe,
 }
 
 impl Default for LimiterConfig {

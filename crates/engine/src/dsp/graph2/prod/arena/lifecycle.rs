@@ -85,6 +85,7 @@ impl DspGraph {
         self.convolution_mut().prepare(sample_rate, 2);
         self.crossfeed_mut().prepare(sample_rate, 2);
         self.stereo_mut().prepare(sample_rate, 2);
+        self.bass_enhance_mut().prepare(sample_rate, 2);
         self.timestretch_mut().prepare(sample_rate, 2);
         self.volume_mut().prepare(sample_rate, MAX_CHANNELS);
         self.seek_fade_mut().prepare(sample_rate, MAX_CHANNELS);
@@ -120,6 +121,7 @@ impl DspGraph {
         self.balance_mut().reset();
         self.crossfeed_mut().reset();
         self.stereo_mut().reset();
+        self.bass_enhance_mut().reset();
         self.timestretch_mut().reset();
         self.seek_fade_mut().reset();
         self.routing_mut().reset();
@@ -136,6 +138,7 @@ impl DspGraph {
         self.convolution_mut().reset();
         self.crossfeed_mut().reset();
         self.stereo_mut().reset();
+        self.bass_enhance_mut().reset();
         self.timestretch_mut().reset();
         self.routing_mut().reset();
         self.limiter_mut().reset();

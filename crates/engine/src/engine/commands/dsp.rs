@@ -17,6 +17,36 @@ impl AudioEngine {
         self.graph.set_stereo_enhancer_enabled(enabled);
     }
 
+    /// Apply the psychoacoustic bass enhancer's complete parameter block.
+    ///
+    /// The engine's config is updated too, so a later generation rebuild
+    /// (track change, sample-rate change) inherits the live values instead of
+    /// snapping back to whatever the config file held. Non-finite values are
+    /// refused rather than clamped silently: a NaN here would poison every
+    /// filter state downstream.
+    pub(super) fn handle_set_bass_enhancer(&mut self, mut config: config::BassEnhancerConfig) {
+        let finite = config.crossover_hz.is_finite()
+            && config.subsonic_cut_hz.is_finite()
+            && config.drive.is_finite()
+            && config.harmonics_mix.is_finite()
+            && config.direct_sub_mix.is_finite();
+        if !finite {
+            log::warn!("Bass enhancer parameters ignored: non-finite value");
+            return;
+        }
+        // Mirror the ranges `BassEnhancer::recompute_filters` / `process_sample`
+        // enforce, so the persisted config and the audible filter agree. The
+        // DSP keeps its own clamps for callers that bypass this path.
+        config.crossover_hz = config.crossover_hz.clamp(40.0, 200.0);
+        config.subsonic_cut_hz = config.subsonic_cut_hz.clamp(15.0, 50.0);
+        config.drive = config.drive.clamp(0.1, 8.0);
+        config.harmonics_mix = config.harmonics_mix.clamp(0.0, 2.0);
+        config.direct_sub_mix = config.direct_sub_mix.clamp(0.0, 1.0);
+        self.config.bass_enhancer = config.clone();
+        self.graph
+            .set_bass_enhancer(crate::dsp::bass_enhancer::BassEnhancerParams::from(&config));
+    }
+
     /// Wet/dry mix for the canonical chain's convolution insert.
     ///
     /// The engine's own `config.convolution.wet_mix` is updated too, so a

@@ -173,6 +173,7 @@ pub(crate) enum NodeCmd {
     SetEqPreampDb(f32),
     SetEqBassShelf(f32),
     SetEqTrebleShelf(f32),
+    SetEqToneConfig(config::ToneConfig),
     SetEqBand {
         index: usize,
         params: EqBandParams,
@@ -190,6 +191,9 @@ pub(crate) enum NodeCmd {
     // ── Stereo image ──────────────────────────────────────────────────────
     SetStereoWidth(f32),
     SetStereoEnhancerEnabled(bool),
+    /// The whole psychoacoustic bass-enhancer parameter block, in one
+    /// command so the node can never hold a half-applied configuration.
+    SetBassEnhancer(crate::dsp::bass_enhancer::BassEnhancerParams),
 
     // ── Crossfeed ─────────────────────────────────────────────────────────
     SetCrossfeedEnabled(bool),

@@ -2,9 +2,15 @@
 //!
 //! Uses mid/side (M/S) processing to adjust stereo width without
 //! introducing phase problems. Mono signals remain mono regardless
-//! of width setting (phase-safe guarantee).
+//! of width setting (phase-safe guarantee). When widening (`width > 1.0`),
+//! the extra side expansion is high-passed above ~120 Hz so sub-bass stays
+//! focused and solid without widening low-frequency mud.
 //!
 //! Disabled by default — the user must opt in.
+
+use crate::dsp::equalizer::svf::{SvfFilter, SvfMode};
+
+const BASS_MONO_CROSSOVER_HZ: f64 = 120.0;
 
 /// Stereo width enhancer
 ///
@@ -12,13 +18,13 @@
 /// ```text
 /// mid  = (L + R) / 2    (mono component)
 /// side = (L - R) / 2    (stereo component)
-/// L' = mid + side * width
-/// R' = mid - side * width
+/// L' = mid + adjusted_side
+/// R' = mid - adjusted_side
 /// ```
 ///
 /// - `width = 0.0`: mono (side eliminated)
 /// - `width = 1.0`: passthrough (no change)
-/// - `width > 1.0`: enhanced stereo (side boosted)
+/// - `width > 1.0`: enhanced stereo (side > 120 Hz boosted, sub-bass preserved)
 /// - `width = 2.0`: maximum safe widening
 #[derive(Debug, Clone)]
 pub struct StereoEnhancer {
@@ -26,16 +32,20 @@ pub struct StereoEnhancer {
     current_width: f32,
     slew_rate: f32,
     enabled: bool,
+    side_hpf: SvfFilter<f64>,
 }
 
 impl StereoEnhancer {
     /// Create a new stereo enhancer (disabled, width = 1.0)
     pub fn new() -> Self {
+        let mut side_hpf = SvfFilter::new(44100.0);
+        side_hpf.set_params(BASS_MONO_CROSSOVER_HZ, std::f64::consts::FRAC_1_SQRT_2);
         Self {
             width: 1.0,
             current_width: 1.0,
             slew_rate: 0.001,
             enabled: false,
+            side_hpf,
         }
     }
 
@@ -81,19 +91,8 @@ impl StereoEnhancer {
         if !self.enabled {
             return (left, right);
         }
-
-        // Dezippering: smoothly approach target width
-        self.current_width += (self.width - self.current_width) * self.slew_rate;
-
-        // Mid/side decomposition
-        let mid = (left + right) * 0.5;
-        let side = (left - right) * 0.5;
-
-        // Apply width to side channel only (phase-safe)
-        let adjusted_side = side * self.current_width;
-
-        // Reconstruct stereo
-        (mid + adjusted_side, mid - adjusted_side)
+        let (l, r) = self.process_f64(left as f64, right as f64);
+        (l as f32, r as f32)
     }
 
     /// Process a stereo sample pair in native f64 precision.
@@ -105,20 +104,26 @@ impl StereoEnhancer {
 
         // Dezippering: smoothly approach target width
         self.current_width += (self.width - self.current_width) * self.slew_rate;
+        let w = self.current_width as f64;
 
         // Mid/side decomposition
         let mid = (left + right) * 0.5;
         let side = (left - right) * 0.5;
 
-        // Apply width to side channel only (phase-safe)
-        let adjusted_side = side * (self.current_width as f64);
+        // When widening (w > 1.0), focus side expansion above 120 Hz so sub-bass stays tight.
+        let adjusted_side = if w > 1.0 {
+            let wide_side = self.side_hpf.process(side, SvfMode::HighPass);
+            side + wide_side * (w - 1.0)
+        } else {
+            side * w
+        };
 
         // Reconstruct stereo
         (mid + adjusted_side, mid - adjusted_side)
     }
 
     /// Process a block of stereo frames in place. Hoists the enabled check
-    /// out of the per-frame loop, and switches to a 2x2 matrix once settled.
+    /// out of the per-frame loop, and switches to a 2x2 matrix once settled for narrowing.
     #[inline]
     pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
         if !self.enabled {
@@ -129,11 +134,10 @@ impl StereoEnhancer {
             return;
         }
 
-        // Check if settled
-        if (self.width - self.current_width).abs() < 1e-5 {
+        // Fast settled path only for width <= 1.0 (where no bass-mono HPF split is needed).
+        if (self.width - self.current_width).abs() < 1e-5 && self.width <= 1.0 {
             self.current_width = self.width;
             let w = self.current_width;
-            // Passthrough check: if settled at width 1.0, mid + side = L, mid - side = R
             if (w - 1.0).abs() < 1e-5 {
                 return;
             }
@@ -149,36 +153,14 @@ impl StereoEnhancer {
         }
 
         for i in 0..n {
-            self.current_width += (self.width - self.current_width) * self.slew_rate;
-            if (self.width - self.current_width).abs() < 1e-5 {
-                self.current_width = self.width;
-                let w = self.current_width;
-                let a = 0.5 * (1.0 + w);
-                let b = 0.5 * (1.0 - w);
-                let l = left[i];
-                let r = right[i];
-                left[i] = a * l + b * r;
-                right[i] = b * l + a * r;
-                if i + 1 < n && (w - 1.0).abs() >= 1e-5 {
-                    for j in (i + 1)..n {
-                        let lj = left[j];
-                        let rj = right[j];
-                        left[j] = a * lj + b * rj;
-                        right[j] = b * lj + a * rj;
-                    }
-                }
-                return;
-            }
-            let mid = (left[i] + right[i]) * 0.5;
-            let side = (left[i] - right[i]) * 0.5;
-            let adjusted_side = side * self.current_width;
-            left[i] = mid + adjusted_side;
-            right[i] = mid - adjusted_side;
+            let (l, r) = self.process(left[i], right[i]);
+            left[i] = l;
+            right[i] = r;
         }
     }
 
     /// Process a block of stereo frames in native f64 precision. Hoists the
-    /// enabled check out of the per-frame loop, and switches to a 2x2 matrix once settled.
+    /// enabled check out of the per-frame loop, and switches to a 2x2 matrix once settled for narrowing.
     #[inline]
     pub fn process_block_f64(&mut self, left: &mut [f64], right: &mut [f64]) {
         if !self.enabled {
@@ -189,7 +171,7 @@ impl StereoEnhancer {
             return;
         }
 
-        if (self.width - self.current_width).abs() < 1e-5 {
+        if (self.width - self.current_width).abs() < 1e-5 && self.width <= 1.0 {
             self.current_width = self.width;
             let w = self.current_width as f64;
             if (w - 1.0).abs() < 1e-5 {
@@ -207,32 +189,9 @@ impl StereoEnhancer {
         }
 
         for i in 0..n {
-            self.current_width += (self.width - self.current_width) * self.slew_rate;
-            if (self.width - self.current_width).abs() < 1e-5 {
-                self.current_width = self.width;
-                let w = self.current_width as f64;
-                let a = 0.5 * (1.0 + w);
-                let b = 0.5 * (1.0 - w);
-                let l = left[i];
-                let r = right[i];
-                left[i] = a * l + b * r;
-                right[i] = b * l + a * r;
-                if i + 1 < n && (w - 1.0).abs() >= 1e-5 {
-                    for j in (i + 1)..n {
-                        let lj = left[j];
-                        let rj = right[j];
-                        left[j] = a * lj + b * rj;
-                        right[j] = b * lj + a * rj;
-                    }
-                }
-                return;
-            }
-            let w = self.current_width as f64;
-            let mid = (left[i] + right[i]) * 0.5;
-            let side = (left[i] - right[i]) * 0.5;
-            let adjusted_side = side * w;
-            left[i] = mid + adjusted_side;
-            right[i] = mid - adjusted_side;
+            let (l, r) = self.process_f64(left[i], right[i]);
+            left[i] = l;
+            right[i] = r;
         }
     }
 
@@ -244,6 +203,7 @@ impl StereoEnhancer {
     /// passthrough (1.0), allowing it to smoothly ramp up to `width` again.
     pub fn reset(&mut self) {
         self.current_width = 1.0;
+        self.side_hpf.reset();
         // Do NOT reset self.width — that's the user's configured setting.
         // slew_rate is set in set_sample_rate(); keep whatever was configured.
     }
@@ -257,6 +217,9 @@ impl StereoEnhancer {
         // ~63% of the way to the target. slew_rate = 1 - exp(-1 / (0.010 * sr))
         let tau_samples = 0.010 * sample_rate;
         self.slew_rate = 1.0 - (-1.0 / tau_samples).exp();
+        self.side_hpf = SvfFilter::new(sample_rate as f64);
+        self.side_hpf
+            .set_params(BASS_MONO_CROSSOVER_HZ, std::f64::consts::FRAC_1_SQRT_2);
     }
 }
 
@@ -418,5 +381,43 @@ mod tests {
                 block_r[i]
             );
         }
+    }
+
+    #[test]
+    fn test_widening_keeps_sub_bass_focused_while_widening_highs() {
+        let sr = 48_000.0f32;
+        let mut enhancer = StereoEnhancer::new();
+        enhancer.set_sample_rate(sr);
+        enhancer.set_enabled(true);
+        enhancer.set_width(2.0);
+
+        let measure_side = |enhancer: &mut StereoEnhancer, freq: f64| -> f64 {
+            let mut sum_sq = 0.0f64;
+            let start = 2400;
+            let total = 7200;
+            for i in 0..total {
+                let s = (std::f64::consts::TAU * freq * i as f64 / sr as f64).sin() as f32;
+                // Pure anti-phase (side = s) to isolate stereo side scaling at `freq`.
+                let (ol, or) = enhancer.process(s, -s);
+                if i >= start {
+                    let side_out = (ol - or) as f64 * 0.5;
+                    sum_sq += side_out * side_out;
+                }
+            }
+            (sum_sq / (total - start) as f64).sqrt()
+        };
+
+        let sub_rms = measure_side(&mut enhancer, 40.0);
+        enhancer.reset();
+        let high_rms = measure_side(&mut enhancer, 2000.0);
+
+        assert!(
+            sub_rms < 0.78,
+            "40 Hz sub-bass side should stay near 1.0x (~0.707 RMS), got {sub_rms:.3}"
+        );
+        assert!(
+            high_rms > 1.30,
+            "2 kHz side should widen toward 2.0x (~1.414 RMS), got {high_rms:.3}"
+        );
     }
 }

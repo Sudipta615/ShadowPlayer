@@ -9,10 +9,10 @@
 //!
 //! The topology expresses the **multichannel chain** (the `NormalMc`
 //! plan): `routing → mix → aux → correction → eq → dynamics →
-//! convolution → balance → crossfeed → stereo → timestretch → volume →
-//! seek_fade → plugin_host → spatial`. The stereo chain (the `Normal`
-//! plan) is the same chain without the `routing` head — the lowering
-//! derives both from the one compiled order.
+//! convolution → balance → crossfeed → stereo → bass_enhancer →
+//! creative_fx → timestretch → volume → seek_fade → plugin_host → spatial.
+//! The stereo chain (the `Normal` plan) is the same chain without the
+//! `routing` head — the lowering derives both from the one compiled order.
 //!
 //! ## The chain is a *request*, not a constant
 //!
@@ -190,6 +190,7 @@ pub const CANONICAL_CHAIN: &[ProdStage] = &[
     ProdStage::Balance,
     ProdStage::Crossfeed,
     ProdStage::Stereo,
+    ProdStage::BassEnhance,
     ProdStage::CreativeFx,
     ProdStage::Timestretch,
     ProdStage::Volume,

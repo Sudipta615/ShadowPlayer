@@ -241,6 +241,20 @@ impl DspGraph {
         }
     }
 
+    pub fn bass_enhance(&self) -> &BassEnhancerNode {
+        match &self.active.nodes[node_id::BASS_ENHANCE] {
+            GraphNode::BassEnhance(n) => n,
+            _ => unreachable!("arena slot BASS_ENHANCE holds a BassEnhancerNode"),
+        }
+    }
+
+    pub fn bass_enhance_mut(&mut self) -> &mut BassEnhancerNode {
+        match &mut self.active.nodes[node_id::BASS_ENHANCE] {
+            GraphNode::BassEnhance(n) => n,
+            _ => unreachable!("arena slot BASS_ENHANCE holds a BassEnhancerNode"),
+        }
+    }
+
     pub fn timestretch(&self) -> &TimeStretchNode {
         match &self.active.nodes[node_id::TIMESTRETCH] {
             GraphNode::TimeStretch(n) => n,

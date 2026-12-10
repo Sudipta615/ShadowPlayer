@@ -661,6 +661,11 @@ impl EngineHandle {
         let _ = self.send_command(EngineCommand::SetTrebleShelf(gain_db));
     }
 
+    /// Apply the complete independent Tone configuration (enabled, frequency, Q, gain).
+    pub fn set_tone_config(&self, tone: config::ToneConfig) {
+        let _ = self.send_command(EngineCommand::SetToneConfig(tone));
+    }
+
     /// Enable or disable M/S (mid/side) EQ mode.
     pub fn set_midside_eq(&self, enabled: bool) {
         let _ = self.send_command(EngineCommand::SetMidsideEq(enabled));
@@ -669,6 +674,14 @@ impl EngineHandle {
     /// Set stereo enhancer width `[0.0 .. 2.0]`.
     pub fn set_stereo_width(&self, width: f32) {
         let _ = self.send_command(EngineCommand::SetStereoWidth(width));
+    }
+
+    /// Apply the psychoacoustic bass enhancer's complete parameter block.
+    ///
+    /// One command rather than six: the node can never hold a half-applied
+    /// configuration, and a generation rebuild inherits exactly these values.
+    pub fn set_bass_enhancer(&self, config: config::BassEnhancerConfig) {
+        let _ = self.send_command(EngineCommand::SetBassEnhancer(config));
     }
 
     // ── Dynamics ─────────────────────────────────────────────────────────

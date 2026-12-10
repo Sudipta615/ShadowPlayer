@@ -69,6 +69,7 @@ impl DspGraph {
                         }
                     }
                     "stereo_enhancer" => (self.stereo().is_active(), 0.0, 0.0),
+                    "bass_enhancer" => (self.bass_enhance().is_active(), 0.0, 0.0),
                     "creative_fx" => (self.fx().is_active(), 0.0, 0.0),
                     "timestretch" => {
                         let active = self.timestretch().is_active();
@@ -323,6 +324,7 @@ impl DspGraph {
         let stereo_bypassed = self.bit_perfect
             || !self.stereo().enhancer.is_enabled()
             || (self.stereo().enhancer.width() - 1.0).abs() <= 1e-4;
+        let bass_bypassed = self.bit_perfect || !self.bass_enhance().enhancer.is_enabled();
         let loudness_bypassed = self.bit_perfect
             || (!self.mix().inputs[0].loudness.normalizer.is_enabled()
                 && !self.mix().inputs[1].loudness.normalizer.is_enabled());
@@ -332,6 +334,7 @@ impl DspGraph {
             && correction_bypassed
             && crossfeed_bypassed
             && stereo_bypassed
+            && bass_bypassed
             && loudness_bypassed;
 
         let resampler_bypassed = !resampler_active && (self.speed - 1.0).abs() <= 1e-4;

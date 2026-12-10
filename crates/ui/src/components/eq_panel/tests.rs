@@ -70,7 +70,7 @@ fn a_pre_migration_snapshot_drops_the_stale_auto_headroom_default() {
     assert!(state.auto_headroom);
 
     let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 2);
+    assert_eq!(written.schema_version, 5);
     assert!(written.auto_headroom);
 }
 
@@ -112,7 +112,79 @@ fn a_pre_v2_snapshot_re_arms_the_output_limiter() {
     // Writing it back stamps the current version, so the migration does not
     // run a second time.
     let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 2);
+    assert_eq!(written.schema_version, 5);
+}
+
+#[test]
+fn a_pre_v3_snapshot_restores_the_bass_enhancer_disabled_with_factory_values() {
+    // v3 adds the psychoacoustic bass enhancer. A v2 blob has no record of
+    // it, which is distinguishable from any choice — it could not have made
+    // one. The enhancer therefore comes back **off** with factory parameters,
+    // and nothing else in the saved EQ curve is touched.
+    let mut legacy_json = serde_json::to_value(PersistentEqState::default()).unwrap();
+    let obj = legacy_json.as_object_mut().unwrap();
+    obj.insert("schema_version".into(), serde_json::json!(2));
+    obj.remove("bass_enhancer_enabled");
+    obj.remove("bass_enhancer_crossover_hz");
+    obj.remove("bass_enhancer_subsonic_cut_hz");
+    obj.remove("bass_enhancer_drive");
+    obj.remove("bass_enhancer_harmonics_mix");
+    obj.remove("bass_enhancer_direct_sub_mix");
+    // Prove other saved fields survive a v2→v3 migration untouched.
+    obj.insert("stereo_width".into(), serde_json::json!(1.35));
+    obj.insert("bass_shelf_db".into(), serde_json::json!(4.1));
+    let legacy: PersistentEqState = serde_json::from_value(legacy_json).unwrap();
+
+    let mut state = EqPanelState::default();
+    legacy.apply_to(&mut state);
+    assert!(!state.bass_enhancer_enabled);
+    assert_eq!(state.bass_enhancer_crossover_hz, 80.0);
+    assert_eq!(state.bass_enhancer_subsonic_cut_hz, 30.0);
+    assert_eq!(state.bass_enhancer_drive, 1.5);
+    assert_eq!(state.bass_enhancer_harmonics_mix, 0.35);
+    assert_eq!(state.bass_enhancer_direct_sub_mix, 1.0);
+    assert_eq!(state.stereo_width, 1.35);
+    assert_eq!(state.bass_shelf_db, 4.1);
+
+    // Writing it back stamps v5; the defaults are then real persisted values.
+    let written = PersistentEqState::from(&state);
+    assert_eq!(written.schema_version, 5);
+    assert!(!written.bass_enhancer_enabled);
+}
+
+#[test]
+fn a_pre_v4_snapshot_upgrades_factory_limiter_to_bass_safe_and_populates_tone() {
+    let mut legacy_json = serde_json::to_value(PersistentEqState::default()).unwrap();
+    let obj = legacy_json.as_object_mut().unwrap();
+    obj.insert("schema_version".into(), serde_json::json!(3));
+    obj.insert("limiter_mode".into(), serde_json::json!("Transparent"));
+    obj.insert("limiter_ceiling_db".into(), serde_json::json!(-1.0));
+    obj.remove("tone_enabled");
+    obj.remove("bass_freq_hz");
+    obj.remove("bass_q");
+    obj.remove("treble_freq_hz");
+    obj.remove("treble_q");
+    let legacy: PersistentEqState = serde_json::from_value(legacy_json).unwrap();
+    let mut state = EqPanelState::default();
+    legacy.apply_to(&mut state);
+    assert_eq!(state.limiter_mode, LimiterMode::BassSafe);
+    assert!((state.limiter_ceiling_db - (-0.1)).abs() < 1e-5);
+    assert!(state.tone_enabled);
+    assert_eq!(state.bass_freq_hz, 100.0);
+    assert_eq!(state.bass_q, 1.1);
+    assert_eq!(state.treble_freq_hz, 10_000.0);
+
+    // An explicit custom ceiling or non-factory mode in v3 is preserved.
+    let custom = PersistentEqState {
+        schema_version: 3,
+        limiter_mode: LimiterMode::Mastering,
+        limiter_ceiling_db: -0.5,
+        ..Default::default()
+    };
+    let mut state2 = EqPanelState::default();
+    custom.apply_to(&mut state2);
+    assert_eq!(state2.limiter_mode, LimiterMode::Mastering);
+    assert!((state2.limiter_ceiling_db - (-0.5)).abs() < 1e-5);
 }
 
 #[test]
@@ -155,7 +227,7 @@ fn a_legacy_blob_without_a_version_field_is_treated_as_version_zero() {
     let rewritten = PersistentEqState::from(&state);
     let json = serde_json::to_string(&rewritten).unwrap();
     let reloaded: PersistentEqState = serde_json::from_str(&json).unwrap();
-    assert_eq!(reloaded.schema_version, 2);
+    assert_eq!(reloaded.schema_version, 5);
     assert!(!reloaded.auto_headroom);
 }
 

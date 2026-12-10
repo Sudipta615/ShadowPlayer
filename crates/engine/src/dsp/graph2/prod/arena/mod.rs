@@ -135,8 +135,11 @@ mod node_id {
     /// The output ultrasonic low-pass (output domain, before the limiter).
     /// Disabled = bit-exact.
     pub const ULTRASONIC: usize = 19;
+    /// The psychoacoustic bass enhancer (front pair, post-stereo /
+    /// pre-creative-fx). Disabled = bit-exact.
+    pub const BASS_ENHANCE: usize = 20;
     /// Number of canonical node slots (also the first non-node `NodeId`).
-    pub const NODE_COUNT: usize = 20;
+    pub const NODE_COUNT: usize = 21;
 }
 
 /// The number of canonical node slots in a generation.
@@ -180,6 +183,7 @@ pub(crate) enum GraphNode {
     PluginHost(PluginHostNode),
     Fx(FxNode),
     Ultrasonic(UltrasonicNode),
+    BassEnhance(BassEnhancerNode),
 }
 
 const VOLUME_RAMP_DURATION_MS: f32 = 10.0;

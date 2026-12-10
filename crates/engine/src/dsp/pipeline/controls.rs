@@ -946,6 +946,14 @@ impl DspPipeline {
         self.eq.set_treble_shelf(gain_db);
     }
 
+    pub fn set_tone_config(&mut self, tone: config::ToneConfig) {
+        self.eq.set_tone_enabled(tone.enabled);
+        self.eq
+            .set_bass_tone(tone.bass_gain_db, tone.bass_freq_hz, tone.bass_q);
+        self.eq
+            .set_treble_tone(tone.treble_gain_db, tone.treble_freq_hz, tone.treble_q);
+    }
+
     pub fn set_eq_enabled(&mut self, enabled: bool) {
         self.eq.set_enabled(enabled);
     }
@@ -1012,7 +1020,14 @@ impl DspPipeline {
         self.limiter.set_attack(attack_ms);
         self.limiter.set_release(release_ms);
         self.limiter.set_ceiling_db(ceiling_db);
-        self.limiter.set_soft_clip(soft_clip);
+        // `soft_clip` is the legacy alias for `Saturate`. It used to be
+        // forwarded unconditionally, which meant the `false` arm of
+        // `set_soft_clip` forced `Transparent` and a single slider drag threw
+        // away the mode the host had selected. Mirrors the graph's apply path.
+        if soft_clip {
+            self.limiter
+                .set_mode(crate::dsp::limiter::LimiterMode::Saturate);
+        }
     }
 
     /// Enable or disable true-peak (inter-sample peak) detection on the

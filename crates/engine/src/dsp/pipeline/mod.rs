@@ -562,6 +562,17 @@ impl DspPipeline {
     /// Sync DSP pipeline configuration from an [`EngineConfig`].
     pub fn apply_config(&mut self, config: &EngineConfig) {
         self.eq.set_enabled(config.eq.enabled);
+        self.eq.set_tone_enabled(config.eq.tone.enabled);
+        self.eq.set_bass_tone(
+            config.eq.tone.bass_gain_db,
+            config.eq.tone.bass_freq_hz,
+            config.eq.tone.bass_q,
+        );
+        self.eq.set_treble_tone(
+            config.eq.tone.treble_gain_db,
+            config.eq.tone.treble_freq_hz,
+            config.eq.tone.treble_q,
+        );
         self.eq.set_preamp_db(config.eq.preamp_db);
         self.eq.set_post_gain_db(config.eq.post_gain_db);
         self.eq.set_headroom_db(config.eq.headroom_db);
@@ -626,17 +637,27 @@ impl DspPipeline {
             .configure(config.ultrasonic_filter, self.sample_rate);
 
         self.limiter.set_enabled(config.limiter.enabled);
-        self.limiter.set_lookahead(config.limiter.lookahead_ms);
         self.limiter.set_attack(config.limiter.attack_ms);
         self.limiter.set_release(config.limiter.release_ms);
         self.limiter.set_ceiling_db(config.limiter.ceiling_db);
-        if config.limiter.soft_clip {
-            self.limiter
-                .set_mode(crate::dsp::limiter::LimiterMode::Saturate);
-        } else {
-            self.limiter
-                .set_mode(crate::dsp::limiter::LimiterMode::Transparent);
-        }
+        // The configured mode is the durable statement; `soft_clip` is only the
+        // legacy alias that older configs carry. Reading `soft_clip` *instead
+        // of* `mode` silently forced every configuration back to Transparent,
+        // so the mode selector was a dead control on this path while the graph
+        // honoured it — a divergence between the oracle and the product.
+        let mode = match (config.limiter.mode, config.limiter.soft_clip) {
+            (crate::dsp::limiter::LimiterMode::Transparent, true) => {
+                crate::dsp::limiter::LimiterMode::Saturate
+            }
+            (mode, _) => mode,
+        };
+        self.limiter.set_mode(mode);
+        // The detector choice changes the delay-line length (the 4× FIR carries
+        // its own group delay), so it is applied before the lookahead sizing.
+        // It was never wired here at all: the reference chain always ran the
+        // FIR detector while the graph replayed the configured one.
+        self.limiter.enable_true_peak(config.limiter.true_peak);
+        self.limiter.set_lookahead(config.limiter.lookahead_ms);
 
         self.stereo_enhancer
             .set_enabled(config.stereo_enhancer.enabled);

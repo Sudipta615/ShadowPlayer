@@ -67,17 +67,24 @@ impl DspState {
             self.push_graphic_eq_state(session);
         }
 
-        if let Some(v) = eq_actions.bass_shelf_changed {
-            session.set_bass_shelf(v);
-        }
-        if let Some(v) = eq_actions.treble_shelf_changed {
-            session.set_treble_shelf(v);
+        if eq_actions.tone_config_changed {
+            session.set_tone_config(self.eq_panel.tone_config());
+        } else {
+            if let Some(v) = eq_actions.bass_shelf_changed {
+                session.set_bass_shelf(v);
+            }
+            if let Some(v) = eq_actions.treble_shelf_changed {
+                session.set_treble_shelf(v);
+            }
         }
         if let Some(b) = eq_actions.midside_eq_changed {
             session.set_midside_eq(b);
         }
         if let Some(v) = eq_actions.stereo_width_changed {
             session.set_stereo_width(v);
+        }
+        if eq_actions.bass_enhancer_changed {
+            session.set_bass_enhancer(self.eq_panel.bass_enhancer_config());
         }
         if let Some(v) = eq_actions.balance_changed {
             session.set_balance(v);

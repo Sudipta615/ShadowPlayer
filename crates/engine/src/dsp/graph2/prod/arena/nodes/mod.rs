@@ -1,4 +1,5 @@
 pub mod aux_node;
+pub mod bass_enhancer_node;
 pub mod convolution_node;
 pub mod correction_node;
 pub mod crossfeed_node;
@@ -21,6 +22,7 @@ pub mod timestretch_node;
 pub mod ultrasonic_node;
 
 pub use aux_node::AuxBusNode;
+pub use bass_enhancer_node::BassEnhancerNode;
 pub use convolution_node::ConvolutionNode;
 pub use correction_node::{CorrectionNode, CorrectionNodeInfo, DacCorrectionNodeInfo};
 pub use crossfeed_node::CrossfeedNode;
@@ -61,6 +63,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.capability(),
             GraphNode::Crossfeed(n) => n.capability(),
             GraphNode::Stereo(n) => n.capability(),
+            GraphNode::BassEnhance(n) => n.capability(),
             GraphNode::Fx(n) => n.capability(),
             GraphNode::TimeStretch(n) => n.capability(),
             GraphNode::Volume(n) => n.capability(),
@@ -86,6 +89,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.is_active(),
             GraphNode::Crossfeed(n) => n.is_active(),
             GraphNode::Stereo(n) => n.is_active(),
+            GraphNode::BassEnhance(n) => n.is_active(),
             GraphNode::Fx(n) => n.is_active(),
             GraphNode::TimeStretch(n) => n.is_active(),
             GraphNode::Volume(n) => n.is_active(),
@@ -111,6 +115,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.latency_samples(),
             GraphNode::Crossfeed(n) => n.latency_samples(),
             GraphNode::Stereo(n) => n.latency_samples(),
+            GraphNode::BassEnhance(n) => n.latency_samples(),
             GraphNode::Fx(n) => n.latency_samples(),
             GraphNode::TimeStretch(n) => n.latency_samples(),
             GraphNode::Volume(n) => n.latency_samples(),
@@ -136,6 +141,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.tail_samples(),
             GraphNode::Crossfeed(n) => n.tail_samples(),
             GraphNode::Stereo(n) => n.tail_samples(),
+            GraphNode::BassEnhance(n) => n.tail_samples(),
             GraphNode::Fx(n) => n.tail_samples(),
             GraphNode::TimeStretch(n) => n.tail_samples(),
             GraphNode::Volume(n) => n.tail_samples(),
@@ -161,6 +167,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.reset(),
             GraphNode::Crossfeed(n) => n.reset(),
             GraphNode::Stereo(n) => n.reset(),
+            GraphNode::BassEnhance(n) => n.reset(),
             GraphNode::Fx(n) => n.reset(),
             GraphNode::TimeStretch(n) => n.reset(),
             GraphNode::Volume(n) => n.reset(),
@@ -186,6 +193,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.prepare(sample_rate, max_channels),
             GraphNode::Crossfeed(n) => n.prepare(sample_rate, max_channels),
             GraphNode::Stereo(n) => n.prepare(sample_rate, max_channels),
+            GraphNode::BassEnhance(n) => n.prepare(sample_rate, max_channels),
             GraphNode::Fx(n) => n.prepare(sample_rate, max_channels),
             GraphNode::TimeStretch(n) => n.prepare(sample_rate, max_channels),
             GraphNode::Volume(n) => n.prepare(sample_rate, max_channels),
@@ -211,6 +219,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.process_block_f32(planes),
             GraphNode::Crossfeed(n) => n.process_block_f32(planes),
             GraphNode::Stereo(n) => n.process_block_f32(planes),
+            GraphNode::BassEnhance(n) => n.process_block_f32(planes),
             GraphNode::Fx(n) => n.process_block_f32(planes),
             GraphNode::TimeStretch(n) => n.process_block_f32(planes),
             GraphNode::Volume(n) => n.process_block_f32(planes),
@@ -236,6 +245,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.process_block_f64(planes),
             GraphNode::Crossfeed(n) => n.process_block_f64(planes),
             GraphNode::Stereo(n) => n.process_block_f64(planes),
+            GraphNode::BassEnhance(n) => n.process_block_f64(planes),
             GraphNode::Fx(n) => n.process_block_f64(planes),
             GraphNode::TimeStretch(n) => n.process_block_f64(planes),
             GraphNode::Volume(n) => n.process_block_f64(planes),
@@ -274,6 +284,7 @@ impl DspNode for GraphNode {
             GraphNode::Balance(n) => n.persistent_bytes(),
             GraphNode::Crossfeed(n) => n.persistent_bytes(),
             GraphNode::Stereo(n) => n.persistent_bytes(),
+            GraphNode::BassEnhance(n) => n.persistent_bytes(),
             GraphNode::Fx(n) => n.persistent_bytes(),
             GraphNode::TimeStretch(n) => n.persistent_bytes(),
             GraphNode::Volume(n) => n.persistent_bytes(),

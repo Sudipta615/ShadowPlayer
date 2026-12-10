@@ -10,6 +10,7 @@
 //! [`super::Graph2Engine::with_graph`].
 
 use super::Graph2Engine;
+use crate::dsp::bass_enhancer::BassEnhancerParams;
 use crate::dsp::equalizer::{DynamicEqBandParams, EqBandParams};
 use crate::dsp::graph2::prod::arena::nodes::{
     AutomationPoint, AutomationTarget, DuckState, PanLaw,
@@ -49,12 +50,14 @@ forward! {
     set_preamp_db(db: f32);
     set_bass_shelf(gain_db: f32);
     set_treble_shelf(gain_db: f32);
+    set_tone_config(tone: config::ToneConfig);
     set_eq_enabled(enabled: bool);
     set_eq_auto_headroom(enabled: bool);
     set_midside_eq(enabled: bool);
     set_convolution_wet_mix(mix: f32);
     set_stereo_width(width: f32);
     set_stereo_enhancer_enabled(enabled: bool);
+    set_bass_enhancer(params: BassEnhancerParams);
     set_crossfeed_enabled(enabled: bool);
     set_crossfeed_profile(profile: config::CrossfeedProfile);
     set_fx_config(config: config::FxConfig);

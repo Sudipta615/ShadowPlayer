@@ -9,7 +9,7 @@
 //! Based on the "missing fundamental" psychoacoustic phenomenon (used in
 //! JamesDSP and MaxxBass), this processor extracts sub-bass, eliminates
 //! inaudible infrasonic rumble (< 30 Hz), generates an aligned harmonic series
-//! (2nd and 3rd harmonics), and bandpasses them into the 90–250 Hz region.
+//! (2nd and 3rd harmonics), and bandpasses them into the 80–140 Hz region.
 //!
 //! The human auditory cortex reconstructs the low pitch from its harmonic
 //! structure, creating the perception of deep, thunderous, chest-thumping bass
@@ -21,6 +21,17 @@
 //! filter cores.
 
 use crate::dsp::equalizer::svf::{SvfFilter, SvfMode};
+
+/// Centre of the harmonic bandpass in Hz. The generated harmonics are placed
+/// where the ear reads low-end punch, not in the 160–250 Hz low-mid that turns
+/// a synthesized octave into boxiness.
+const HARMONIC_CENTER_HZ: f64 = 110.0;
+
+/// Harmonic bandpass Q. With the 110 Hz centre this puts the −3 dB corners at
+/// ≈86 Hz and ≈141 Hz, i.e. the whole 80–140 Hz punch region and nothing above
+/// it. Q is kept at 2 rather than raised: a narrower band would ring at the
+/// harmonic rate and start to sound like a resonance instead of bass.
+const HARMONIC_Q: f64 = 2.0;
 
 /// Configuration parameters for the psychoacoustic bass enhancer.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +63,20 @@ impl Default for BassEnhancerParams {
     }
 }
 
+/// Convert the durable config into the DSP parameter block.
+impl From<&config::BassEnhancerConfig> for BassEnhancerParams {
+    fn from(config: &config::BassEnhancerConfig) -> Self {
+        Self {
+            crossover_hz: config.crossover_hz,
+            subsonic_cut_hz: config.subsonic_cut_hz,
+            drive: config.drive,
+            harmonics_mix: config.harmonics_mix,
+            direct_sub_mix: config.direct_sub_mix,
+            enabled: config.enabled,
+        }
+    }
+}
+
 /// Stereo Psychoacoustic Bass Enhancer.
 ///
 /// The sub/dry split is a **Linkwitz-Riley 4th-order** crossover (two
@@ -75,7 +100,7 @@ pub struct BassEnhancer {
     // Subsonic rumble filters (highpass sub-bass at 30 Hz)
     subsonic_l: SvfFilter<f64>,
     subsonic_r: SvfFilter<f64>,
-    // Bandpass filters to focus generated harmonics into 90-250 Hz
+    // Bandpass filters to focus generated harmonics into 80-140 Hz
     harmonic_bpf_l: SvfFilter<f64>,
     harmonic_bpf_r: SvfFilter<f64>,
     // DC blocker states for the non-linear asymmetric shaper
@@ -186,9 +211,12 @@ impl BassEnhancer {
         self.subsonic_l.set_params(sub_hz, q_butterworth);
         self.subsonic_r.set_params(sub_hz, q_butterworth);
 
-        // Center harmonic resonance around 160 Hz (sweet spot between 90-250 Hz)
-        self.harmonic_bpf_l.set_params(160.0, 1.2);
-        self.harmonic_bpf_r.set_params(160.0, 1.2);
+        // Below 160 Hz: that is the low-mid "mud" region, and the audible
+        // second harmonic of an 80 Hz fundamental used to land squarely in it.
+        self.harmonic_bpf_l
+            .set_params(HARMONIC_CENTER_HZ, HARMONIC_Q);
+        self.harmonic_bpf_r
+            .set_params(HARMONIC_CENTER_HZ, HARMONIC_Q);
 
         // Calculate sample-rate invariant DC blocker pole:
         // Discrete 1-pole filter: y[n] = x[n] - x[n-1] + R * y[n-1].
@@ -249,14 +277,19 @@ impl BassEnhancer {
         let rumble_free_l = self.subsonic_l.process(sub2_l, SvfMode::HighPass);
         let rumble_free_r = self.subsonic_r.process(sub2_r, SvfMode::HighPass);
 
-        // 4. Generate 2nd and 3rd harmonics using asymmetrical polynomial shaper
-        let xl = (rumble_free_l * drive).clamp(-20.0, 20.0);
-        let xr = (rumble_free_r * drive).clamp(-20.0, 20.0);
+        // 4. Generate bounded 2nd (warm octave) and 3rd (punch) harmonics.
+        // Strictly even `(t2 * t2)` produces genuine octave harmonics (DC removed below)
+        // instead of odd-symmetric distortion, while `tanh` keeps gain bounded at max drive.
+        let xl = rumble_free_l * drive;
+        let xr = rumble_free_r * drive;
 
-        // 2nd harmonic (warm octave): x^2
-        // 3rd harmonic (punch): x^3 / (1 + |x|)
-        let sat_l = 0.55 * (xl * xl).copysign(xl) + 0.45 * ((xl * xl * xl) / (1.0 + xl.abs()));
-        let sat_r = 0.55 * (xr * xr).copysign(xr) + 0.45 * ((xr * xr * xr) / (1.0 + xr.abs()));
+        let t2_l = (xl * 0.85).tanh();
+        let t3_l = (xl * 0.75).tanh();
+        let sat_l = 0.55 * (t2_l * t2_l) + 0.45 * (t3_l * t3_l * t3_l);
+
+        let t2_r = (xr * 0.85).tanh();
+        let t3_r = (xr * 0.75).tanh();
+        let sat_r = 0.55 * (t2_r * t2_r) + 0.45 * (t3_r * t3_r * t3_r);
 
         // 5. Sample-rate invariant DC Blocker on generated harmonics with denormal flushing
         let dc_l =
@@ -269,7 +302,7 @@ impl BassEnhancer {
         self.dc_x1_r = crate::buffer::flush_denormal_f64(sat_r);
         self.dc_y1_r = if dc_r.is_finite() { dc_r } else { 0.0 };
 
-        // 6. Bandpass the harmonics into the audible 90-250 Hz range
+        // 6. Bandpass the harmonics into the audible 80-140 Hz punch range
         let (_, harm_l, _, _) = self.harmonic_bpf_l.process_multimode(self.dc_y1_l);
         let (_, harm_r, _, _) = self.harmonic_bpf_r.process_multimode(self.dc_y1_r);
 
@@ -422,6 +455,44 @@ mod tests {
         );
     }
 
+    /// The generated harmonics must reinforce the 80–140 Hz punch region, not
+    /// the 160 Hz low-mid the band was centred on before. Measured on the
+    /// filter itself so the assertion is about placement, not about how much
+    /// of a particular tone survives the sub-band crossover.
+    #[test]
+    fn harmonic_bandpass_targets_the_punch_region() {
+        let sr = 48_000.0f64;
+
+        fn band_gain_db(sr: f64, freq_hz: f64) -> f64 {
+            let mut be = BassEnhancer::new(sr as f32);
+            let n = sr as usize / 2;
+            let start = n / 2;
+            let mut sum_sq = 0.0f64;
+            for i in 0..n {
+                let t = i as f64 / sr;
+                let x = (std::f64::consts::TAU * freq_hz * t).sin();
+                let (_, band, _, _) = be.harmonic_bpf_l.process_multimode(x);
+                if i >= start {
+                    sum_sq += band * band;
+                }
+            }
+            let rms = (sum_sq / (n - start) as f64).sqrt();
+            // Input sine RMS is 1/sqrt(2); report the filter gain in dB.
+            20.0 * (rms * std::f64::consts::SQRT_2).log10()
+        }
+
+        let in_band = band_gain_db(sr, 110.0);
+        let at_160 = band_gain_db(sr, 160.0);
+        assert!(
+            in_band > -3.0,
+            "110 Hz must sit in the pass band, got {in_band:.2} dB"
+        );
+        assert!(
+            at_160 < in_band - 3.0,
+            "160 Hz must be outside the punch region, got {at_160:.2} dB vs {in_band:.2} dB"
+        );
+    }
+
     #[test]
     fn test_bass_enhancer_finite_and_bounded() {
         let mut be = BassEnhancer::new(44100.0);
@@ -474,5 +545,67 @@ mod tests {
         // Immediately following normal audio should be clean and finite
         let (clean_l, clean_r) = be.process_sample(0.5, 0.5);
         assert!(clean_l.is_finite() && clean_r.is_finite());
+    }
+
+    #[test]
+    fn test_bass_enhancer_generates_second_harmonic() {
+        let sr = 48_000.0f64;
+        let mut be = BassEnhancer::new(sr as f32);
+        be.set_params(BassEnhancerParams {
+            enabled: true,
+            crossover_hz: 100.0,
+            subsonic_cut_hz: 25.0,
+            drive: 2.0,
+            harmonics_mix: 1.0,
+            direct_sub_mix: 0.0,
+        });
+
+        let f0 = 60.0f64;
+        let f2 = 120.0f64;
+        let n = 48_000usize;
+        let start = 24_000usize;
+        let mut re2 = 0.0f64;
+        let mut im2 = 0.0f64;
+        for i in 0..n {
+            let t = i as f64 / sr;
+            let s = 0.4 * (std::f64::consts::TAU * f0 * t).sin();
+            let (out_l, _) = be.process_sample(s, s);
+            if i >= start {
+                let phase = std::f64::consts::TAU * f2 * t;
+                re2 += out_l * phase.cos();
+                im2 += out_l * phase.sin();
+            }
+        }
+        let mag2 = (re2 * re2 + im2 * im2).sqrt() * 2.0 / (n - start) as f64;
+        assert!(
+            mag2 > 0.02,
+            "60 Hz sub should generate significant 120 Hz 2nd harmonic warmth, got mag2={mag2:.5}"
+        );
+    }
+
+    #[test]
+    fn test_bass_enhancer_max_drive_bounded() {
+        let sr = 48_000.0f64;
+        let mut be = BassEnhancer::new(sr as f32);
+        be.set_params(BassEnhancerParams {
+            enabled: true,
+            crossover_hz: 100.0,
+            subsonic_cut_hz: 25.0,
+            drive: 8.0,
+            harmonics_mix: 2.0,
+            direct_sub_mix: 1.0,
+        });
+
+        let mut peak = 0.0f64;
+        for i in 0..24_000 {
+            let t = i as f64 / sr;
+            let s = 0.8 * (std::f64::consts::TAU * 55.0 * t).sin();
+            let (out_l, out_r) = be.process_sample(s, s);
+            peak = peak.max(out_l.abs()).max(out_r.abs());
+        }
+        assert!(
+            peak < 3.5,
+            "extreme drive=8.0 must stay smoothly bounded instead of runaway gain, peak={peak:.2}"
+        );
     }
 }

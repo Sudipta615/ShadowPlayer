@@ -41,11 +41,16 @@ pub struct EqPanelActions {
     pub eq_auto_headroom_changed: Option<bool>,
 
     // Tone & Acoustics
+    pub tone_config_changed: bool,
     pub bass_shelf_changed: Option<f32>,
     pub treble_shelf_changed: Option<f32>,
     pub midside_eq_changed: Option<bool>,
     pub stereo_width_changed: Option<f32>,
     pub balance_changed: Option<f32>,
+    /// The psychoacoustic bass enhancer changed. Atomic like
+    /// `graphic_eq_changed`: the dispatcher sends the complete configuration,
+    /// so a multi-slider drag can never leave the node half-updated.
+    pub bass_enhancer_changed: bool,
     pub dither_enabled_changed: Option<bool>,
 
     // External Modals & Presets

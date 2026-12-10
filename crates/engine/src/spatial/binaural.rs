@@ -213,6 +213,11 @@ pub struct BinauralRenderer {
     /// Room early reflections (per-object room rings + send plane).
     room_er: EarlyReflections,
     room_late: RoomLateField,
+    /// Gentle 130 Hz 1-pole HPF on the binaural late-reverb feed so boosted
+    /// sub-bass never washes out the room reverb into mud.
+    room_late_hpf_x1: f32,
+    room_late_hpf_y1: f32,
+    room_late_hpf_pole: f32,
     /// Per-(object, image, ear) reflection shadow shelf + smoothed tap gain.
     ref_shelf: Vec<HeadShadow>,
     /// Per-(object, image, ear) reflection pinna notch.
@@ -329,6 +334,9 @@ impl BinauralRenderer {
             fir_pos: 0,
             room_er: EarlyReflections::new(),
             room_late: RoomLateField::new(),
+            room_late_hpf_x1: 0.0,
+            room_late_hpf_y1: 0.0,
+            room_late_hpf_pole: (-std::f32::consts::TAU * 130.0 / 48_000.0).exp(),
             ref_shelf: vec![HeadShadow::new(); MAX_SPATIAL_OBJECTS * MAX_IMAGES * Ear::COUNT],
             ref_notch: vec![ElevationNotch::new(); MAX_SPATIAL_OBJECTS * MAX_IMAGES * Ear::COUNT],
             ref_gain: vec![0.0; MAX_SPATIAL_OBJECTS * MAX_IMAGES * Ear::COUNT],
@@ -647,6 +655,10 @@ impl BinauralRenderer {
         ];
         self.room_er.prepare(2, sample_rate, self.smooth);
         self.room_late.prepare(sample_rate);
+        self.room_late_hpf_x1 = 0.0;
+        self.room_late_hpf_y1 = 0.0;
+        self.room_late_hpf_pole =
+            (-std::f32::consts::TAU * 130.0 / (sample_rate as f32).max(1000.0)).exp();
         self.fields.prepare(&virtual_ring_layout(), sample_rate)?;
         self.virtual_scratch.fill(0.0);
         self.prepared = true;
@@ -1294,6 +1306,19 @@ impl SpatialRenderer for BinauralRenderer {
                     frames,
                     &mut self.late_scratch,
                 );
+                let pole = self.room_late_hpf_pole;
+                let gain = 0.5 * (1.0 + pole);
+                let mut x1 = self.room_late_hpf_x1;
+                let mut y1 = self.room_late_hpf_y1;
+                for s in &mut self.late_scratch[..n] {
+                    let x = *s;
+                    let y = crate::buffer::flush_denormal(gain * (x - x1) + pole * y1);
+                    x1 = x;
+                    y1 = if y.is_finite() { y } else { 0.0 };
+                    *s = y1;
+                }
+                self.room_late_hpf_x1 = x1;
+                self.room_late_hpf_y1 = y1;
                 self.fields.render_extra(
                     &self.late_scratch[..n],
                     scene.room.late_mix,

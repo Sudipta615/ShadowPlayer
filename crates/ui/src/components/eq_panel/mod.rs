@@ -16,7 +16,7 @@
 //!
 //! `mod.rs` owns the panel state and the window shell.
 
-use audio_session::engine::config::{CrossfeedProfile, EqMode, GraphicEqLayout};
+use audio_session::engine::config::{CrossfeedProfile, EqMode, GraphicEqLayout, ToneConfig};
 use audio_session::engine::dsp::limiter::LimiterMode;
 use serde::{Deserialize, Serialize};
 
@@ -156,11 +156,34 @@ pub struct EqPanelState {
     pub graphic_preamp_db: f32,
 
     // Tone & Acoustics
+    pub tone_enabled: bool,
     pub bass_shelf_db: f32,
+    pub bass_freq_hz: f32,
+    pub bass_q: f32,
     pub treble_shelf_db: f32,
+    pub treble_freq_hz: f32,
+    pub treble_q: f32,
     pub midside_eq: bool,
     pub stereo_width: f32,
     pub balance: f32,
+    /// Psychoacoustic bass enhancer (see `audio_session::engine`):
+    /// fills the 80–140 Hz region with generated harmonics so small
+    /// transducers reproduce sub-bass pitch without cone excursion. Opt-in;
+    /// every control is inert while `bass_enhancer_enabled` is false.
+    pub bass_enhancer_enabled: bool,
+    /// Crossover: below this frequency, energy is treated as "sub" and fed
+    /// to the harmonic generator. DSP range 40–200 Hz; factory 80 Hz.
+    pub bass_enhancer_crossover_hz: f32,
+    /// Subsonic rumble high-pass on the sub path. DSP range 15–50 Hz;
+    /// factory 30 Hz.
+    pub bass_enhancer_subsonic_cut_hz: f32,
+    /// Harmonic drive / saturation amount. DSP range 0.1–8.0; factory 1.5.
+    pub bass_enhancer_drive: f32,
+    /// Level of generated harmonics added back. DSP range 0.0–2.0;
+    /// factory 0.35.
+    pub bass_enhancer_harmonics_mix: f32,
+    /// Original sub-bass passthrough level. DSP range 0.0–1.0; factory 1.0.
+    pub bass_enhancer_direct_sub_mix: f32,
     pub dither_enabled: bool,
 
     // Dynamics (Limiter & Compressor)
@@ -234,23 +257,33 @@ impl Default for EqPanelState {
             graphic_gains: [0.0; 64],
             graphic_preamp_db: 0.0,
 
+            tone_enabled: true,
             bass_shelf_db: 0.0,
+            bass_freq_hz: 100.0,
+            bass_q: 1.1,
             treble_shelf_db: 0.0,
+            treble_freq_hz: 10_000.0,
+            treble_q: std::f32::consts::FRAC_1_SQRT_2,
             midside_eq: false,
             stereo_width: 1.0,
             balance: 0.0,
+            bass_enhancer_enabled: false,
+            bass_enhancer_crossover_hz: 80.0,
+            bass_enhancer_subsonic_cut_hz: 30.0,
+            bass_enhancer_drive: 1.5,
+            bass_enhancer_harmonics_mix: 0.35,
+            bass_enhancer_direct_sub_mix: 1.0,
             dither_enabled: false,
 
-            // The output guard is on by default. Static auto-headroom is off,
-            // so an aggressive boost keeps its level and is caught by the
-            // look-ahead limiter only when it would actually clip.
+            // The output guard is on by default in Dynamic Bass (BassSafe)
+            // mode so boosted bass punches clean without ducking vocals.
             limiter_enabled: true,
-            limiter_mode: LimiterMode::Transparent,
+            limiter_mode: LimiterMode::BassSafe,
             limiter_true_peak: true,
             limiter_lookahead_ms: 5.0,
             limiter_attack_ms: 0.3,
             limiter_release_ms: 100.0,
-            limiter_ceiling_db: -1.0,
+            limiter_ceiling_db: -0.1,
             limiter_soft_clip: false,
 
             compressor_enabled: false,
@@ -287,6 +320,19 @@ impl Default for EqPanelState {
 }
 
 impl EqPanelState {
+    /// The psychoacoustic bass enhancer's complete configuration, in one
+    /// atomic snapshot for the engine.
+    pub fn bass_enhancer_config(&self) -> audio_session::engine::config::BassEnhancerConfig {
+        audio_session::engine::config::BassEnhancerConfig {
+            enabled: self.bass_enhancer_enabled,
+            crossover_hz: self.bass_enhancer_crossover_hz,
+            subsonic_cut_hz: self.bass_enhancer_subsonic_cut_hz,
+            drive: self.bass_enhancer_drive,
+            harmonics_mix: self.bass_enhancer_harmonics_mix,
+            direct_sub_mix: self.bass_enhancer_direct_sub_mix,
+        }
+    }
+
     /// Capture current audible settings as an `EqSnapshot` for comparison.
     pub fn current_snapshot(&self) -> EqSnapshot {
         EqSnapshot {
@@ -522,6 +568,19 @@ impl EqPanelState {
             self.set_preamp(curve.preamp_db);
             self.auto_headroom = false;
             true
+        }
+    }
+
+    /// Assemble the typed independent Tone config sent to `AudioSession::set_tone_config`.
+    pub fn tone_config(&self) -> ToneConfig {
+        ToneConfig {
+            enabled: self.tone_enabled,
+            bass_gain_db: self.bass_shelf_db,
+            bass_freq_hz: self.bass_freq_hz,
+            bass_q: self.bass_q,
+            treble_gain_db: self.treble_shelf_db,
+            treble_freq_hz: self.treble_freq_hz,
+            treble_q: self.treble_q,
         }
     }
 

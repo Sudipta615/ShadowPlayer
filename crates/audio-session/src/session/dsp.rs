@@ -85,8 +85,17 @@ impl AudioSession {
         self.send(EngineCommand::SetTrebleShelf(db));
     }
 
+    pub fn set_tone_config(&self, tone: engine::config::ToneConfig) {
+        self.handle.set_tone_config(tone);
+    }
+
     pub fn set_stereo_width(&self, width: f32) {
         self.handle.set_stereo_width(width);
+    }
+
+    /// Apply the psychoacoustic bass enhancer's complete parameter block.
+    pub fn set_bass_enhancer(&self, config: engine::config::BassEnhancerConfig) {
+        self.handle.set_bass_enhancer(config);
     }
 
     pub fn set_balance(&self, balance: f32) {

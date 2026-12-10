@@ -8,6 +8,22 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::eq_panel::{EqPanelState, ParametricBand};
 
+fn default_chain_tone_enabled() -> bool {
+    true
+}
+fn default_chain_bass_freq() -> f32 {
+    100.0
+}
+fn default_chain_bass_q() -> f32 {
+    1.1
+}
+fn default_chain_treble_freq() -> f32 {
+    10_000.0
+}
+fn default_chain_treble_q() -> f32 {
+    std::f32::consts::FRAC_1_SQRT_2
+}
+
 /// The equalizer side of the chain: everything the EQ panel owns that changes
 /// the signal.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -30,8 +46,18 @@ pub struct ChainEq {
     pub graphic_preamp_db: f32,
 
     // ── Tone ─────────────────────────────────────────────────────
+    #[serde(default = "default_chain_tone_enabled")]
+    pub tone_enabled: bool,
     pub bass_shelf_db: f32,
+    #[serde(default = "default_chain_bass_freq")]
+    pub bass_freq_hz: f32,
+    #[serde(default = "default_chain_bass_q")]
+    pub bass_q: f32,
     pub treble_shelf_db: f32,
+    #[serde(default = "default_chain_treble_freq")]
+    pub treble_freq_hz: f32,
+    #[serde(default = "default_chain_treble_q")]
+    pub treble_q: f32,
     pub midside_eq: bool,
     pub stereo_width: f32,
     pub balance: f32,
@@ -92,8 +118,13 @@ impl ChainEq {
             // shared field, never the other way around.
             graphic_preamp_db: panel.preamp_db,
 
+            tone_enabled: panel.tone_enabled,
             bass_shelf_db: panel.bass_shelf_db,
+            bass_freq_hz: panel.bass_freq_hz,
+            bass_q: panel.bass_q,
             treble_shelf_db: panel.treble_shelf_db,
+            treble_freq_hz: panel.treble_freq_hz,
+            treble_q: panel.treble_q,
             midside_eq: panel.midside_eq,
             stereo_width: panel.stereo_width,
             balance: panel.balance,
@@ -177,8 +208,13 @@ impl ChainEq {
             panel.extended_range = true;
         }
 
+        panel.tone_enabled = self.tone_enabled;
         panel.bass_shelf_db = self.bass_shelf_db;
+        panel.bass_freq_hz = self.bass_freq_hz;
+        panel.bass_q = self.bass_q;
         panel.treble_shelf_db = self.treble_shelf_db;
+        panel.treble_freq_hz = self.treble_freq_hz;
+        panel.treble_q = self.treble_q;
         panel.midside_eq = self.midside_eq;
         panel.stereo_width = self.stereo_width;
         panel.balance = self.balance;
