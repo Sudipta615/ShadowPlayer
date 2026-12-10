@@ -64,6 +64,7 @@ pub struct EqSnapshot {
     /// reads, and the toggle produced no audible change at all.
     pub bands: Vec<ParametricBand>,
     pub preamp_db: f32,
+    pub match_output_level: bool,
     pub bass_shelf_db: f32,
     pub treble_shelf_db: f32,
     pub stereo_width: f32,
@@ -134,6 +135,9 @@ pub struct EqPanelState {
     pub bands: Vec<ParametricBand>,
     pub preamp_db: f32,
     pub auto_headroom: bool,
+    /// Restore auto-headroom reservations at output level; output protection
+    /// still applies. Only active with `auto_headroom`.
+    pub match_output_level: bool,
     /// The headroom the **engine** is applying right now, in dB (≤ 0), read
     /// from its settings snapshot each frame before the panel draws.
     ///
@@ -249,6 +253,7 @@ impl Default for EqPanelState {
             // the curve's peak boost, so enabling it silently turns a +6 dB
             // bass slider into 0 dB at the centre and −6 dB everywhere else.
             auto_headroom: false,
+            match_output_level: false,
             engine_headroom_db: 0.0,
             library: crate::state::PresetLibraryState::default(),
 
@@ -340,6 +345,7 @@ impl EqPanelState {
             graphic_layout: self.graphic_layout.clone(),
             bands: self.bands.clone(),
             preamp_db: self.preamp_db,
+            match_output_level: self.match_output_level,
             bass_shelf_db: self.bass_shelf_db,
             treble_shelf_db: self.treble_shelf_db,
             stereo_width: self.stereo_width,
@@ -358,6 +364,7 @@ impl EqPanelState {
         self.bands = snap.bands.clone();
         self.preamp_db = snap.preamp_db;
         self.graphic_preamp_db = snap.preamp_db;
+        self.match_output_level = snap.match_output_level;
         self.bass_shelf_db = snap.bass_shelf_db;
         self.treble_shelf_db = snap.treble_shelf_db;
         self.stereo_width = snap.stereo_width;

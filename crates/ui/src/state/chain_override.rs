@@ -177,7 +177,8 @@ fn describe_object(section: &'static str, value: &Value, out: &mut Vec<OverrideL
 /// Which block of the EQ panel a chain field belongs to.
 fn eq_section(key: &str) -> &'static str {
     match key {
-        "eq_enabled" | "eq_mode" | "bands" | "preamp_db" | "auto_headroom" => "Equalizer",
+        "eq_enabled" | "eq_mode" | "bands" | "preamp_db" | "auto_headroom"
+        | "match_output_level" => "Equalizer",
         "graphic_enabled" | "graphic_layout" | "graphic_gains" | "graphic_preamp_db" => {
             "Graphic EQ"
         }
@@ -209,6 +210,7 @@ fn label_for(key: &str) -> String {
         "eq_mode" => tr!("Mode"),
         "preamp_db" => tr!("Preamp"),
         "auto_headroom" => tr!("Auto headroom"),
+        "match_output_level" => tr!("Match Output Level"),
         "bands" => tr!("Parametric bands"),
         "graphic_enabled" => tr!("Enabled"),
         "graphic_layout" => tr!("Graphic layout"),

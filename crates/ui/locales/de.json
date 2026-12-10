@@ -1,4 +1,9 @@
 {
+  "S9B78D1C4B3CAF026": "Auto-Headroom erforderlich",
+  "S97452A1660C2044B": "Aus · nur Kurvenform",
+  "S771AEC7856198BA7": "Ausgabe wird angeglichen",
+  "S0C82267B26AEF33B": "Mit statischem Auto-Headroom den reservierten Anhebungsanteil am Ausgang wiederherstellen, um den Pegel ohne EQ anzugleichen. Die Kurvenform bleibt erhalten; die Ausgangsschutzstufe kontrolliert weiterhin Spitzen. Setzt statisches Auto-Headroom voraus.",
+  "SD5D41FC5CCB612B1": "Ausgabepegel angleichen",
   "S001C31457BB5F01A": "Titel mit identischem Audioinhalt, ermittelt durch Inhalts-Fingerabdruck \n                         (Tags und Dateinamen werden ignoriert).",
   "S00241551A6E6848E": "Hörverlauf nach {path} exportiert",
   "S003C36D82B6053B9": "Notch",

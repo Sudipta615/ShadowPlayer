@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 /// older builds defaulted off; version 3 adds the psychoacoustic bass
 /// enhancer; version 4 adds tunable independent Tone settings and upgrades
 /// untouched `Transparent / -1.0 dBFS` factory limiter settings to `BassSafe / -0.1 dBFS`.
-const SCHEMA_VERSION: u32 = 5;
+/// Version 6 adds opt-in output-level matching for automatic EQ headroom.
+const SCHEMA_VERSION: u32 = 6;
 
 fn default_tone_enabled() -> bool {
     true
@@ -74,6 +75,8 @@ pub struct PersistentEqState {
     pub extended_range: bool,
     pub preamp_db: f32,
     pub auto_headroom: bool,
+    /// Restore auto-headroom reservations at output level.
+    pub match_output_level: bool,
     /// Parametric bands — AutoEQ targets can write up to 64, so the complete
     /// bank must survive a restart and a chain-preset round trip.
     pub bands: Vec<ParametricBand>,
@@ -153,6 +156,7 @@ impl From<&EqPanelState> for PersistentEqState {
             extended_range: s.extended_range,
             preamp_db: s.preamp_db,
             auto_headroom: s.auto_headroom,
+            match_output_level: s.match_output_level,
             bands: s.bands.clone(),
             tone_enabled: s.tone_enabled,
             bass_shelf_db: s.bass_shelf_db,
@@ -265,6 +269,7 @@ impl PersistentEqState {
         // deliberate choice, so it would stay on forever and the EQ would keep
         // sounding like it does nothing. Reset it once, on the migration.
         state.auto_headroom = self.schema_version >= 1 && self.auto_headroom;
+        state.match_output_level = self.match_output_level;
         state.bands = self.bands.clone();
         state.tone_enabled = self.tone_enabled;
         state.bass_shelf_db = self.bass_shelf_db;

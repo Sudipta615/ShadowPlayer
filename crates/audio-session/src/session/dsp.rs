@@ -352,6 +352,12 @@ impl AudioSession {
         self.send(EngineCommand::SetEqAutoHeadroom(enabled));
     }
 
+    /// Restore auto-headroom reservations at output level. Output protection
+    /// still applies. Requires automatic EQ headroom.
+    pub fn set_eq_match_output_level(&self, enabled: bool) {
+        self.send(EngineCommand::SetEqMatchOutputLevel(enabled));
+    }
+
     /// The headroom the EQ is applying right now, in dB (≤ 0).
     ///
     /// With auto-headroom on this is the negated peak of the live curve, so it

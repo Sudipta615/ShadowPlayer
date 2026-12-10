@@ -70,7 +70,7 @@ fn a_pre_migration_snapshot_drops_the_stale_auto_headroom_default() {
     assert!(state.auto_headroom);
 
     let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 5);
+    assert_eq!(written.schema_version, 6);
     assert!(written.auto_headroom);
 }
 
@@ -112,7 +112,7 @@ fn a_pre_v2_snapshot_re_arms_the_output_limiter() {
     // Writing it back stamps the current version, so the migration does not
     // run a second time.
     let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 5);
+    assert_eq!(written.schema_version, 6);
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_pre_v3_snapshot_restores_the_bass_enhancer_disabled_with_factory_values() {
 
     // Writing it back stamps v5; the defaults are then real persisted values.
     let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 5);
+    assert_eq!(written.schema_version, 6);
     assert!(!written.bass_enhancer_enabled);
 }
 
@@ -227,7 +227,7 @@ fn a_legacy_blob_without_a_version_field_is_treated_as_version_zero() {
     let rewritten = PersistentEqState::from(&state);
     let json = serde_json::to_string(&rewritten).unwrap();
     let reloaded: PersistentEqState = serde_json::from_str(&json).unwrap();
-    assert_eq!(reloaded.schema_version, 5);
+    assert_eq!(reloaded.schema_version, 6);
     assert!(!reloaded.auto_headroom);
 }
 

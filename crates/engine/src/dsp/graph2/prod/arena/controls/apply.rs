@@ -150,6 +150,7 @@ pub(super) fn apply_node_cmd(node: &mut GraphNode, cmd: &NodeCmd) {
         (GraphNode::Limiter(n), NodeCmd::SetLimiterTruePeak(e)) => n.limiter.enable_true_peak(*e),
         (GraphNode::Eq(n), NodeCmd::SetEqEnabled(e)) => n.eq.set_enabled(*e),
         (GraphNode::Eq(n), NodeCmd::SetEqAutoHeadroom(e)) => n.eq.set_auto_headroom(*e),
+        (GraphNode::Eq(n), NodeCmd::SetEqMatchOutputLevel(e)) => n.eq.set_match_output_level(*e),
         (GraphNode::Eq(n), NodeCmd::SetEqPreampDb(db)) => n.eq.set_preamp_db(*db),
         (GraphNode::Eq(n), NodeCmd::SetEqBassShelf(db)) => n.eq.set_bass_shelf(*db),
         (GraphNode::Eq(n), NodeCmd::SetEqTrebleShelf(db)) => n.eq.set_treble_shelf(*db),

@@ -245,6 +245,9 @@ pub struct EqConfig {
     /// boost so the limiter never has to absorb the EQ's own gain.
     #[serde(default)]
     pub auto_headroom: bool,
+    /// Restore auto-headroom reservations at the output to match EQ-off level.
+    #[serde(default)]
+    pub match_output_level: bool,
     pub bands: Vec<EqBandConfig>,
     /// Saved presets (serialized alongside the config).
     #[serde(default)]
@@ -297,6 +300,7 @@ impl EqConfig {
             post_gain_db: 0.0,
             headroom_db: 0.0,
             auto_headroom: false,
+            match_output_level: false,
             bands,
             presets: Vec::new(),
             dynamic_eq: DynamicEqConfig::default(),
@@ -431,6 +435,7 @@ impl Default for EqConfig {
             post_gain_db: 0.0,
             headroom_db: 0.0,
             auto_headroom: false,
+            match_output_level: false,
             bands: vec![
                 EqBandConfig {
                     frequency: 31.0,

@@ -56,6 +56,9 @@ impl DspState {
         if let Some(b) = eq_actions.eq_auto_headroom_changed {
             session.set_eq_auto_headroom(b);
         }
+        if let Some(b) = eq_actions.eq_match_output_level_changed {
+            session.set_eq_match_output_level(b);
+        }
         if eq_actions.open_autoeq_dialog {
             self.autoeq.is_open = true;
         }

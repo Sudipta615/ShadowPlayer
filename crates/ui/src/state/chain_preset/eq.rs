@@ -40,6 +40,7 @@ pub struct ChainEq {
     pub bands: Vec<ParametricBand>,
     pub preamp_db: f32,
     pub auto_headroom: bool,
+    pub match_output_level: bool,
     pub graphic_enabled: bool,
     pub graphic_layout: GraphicEqLayout,
     pub graphic_gains: Vec<f32>,
@@ -111,6 +112,7 @@ impl ChainEq {
             bands: panel.bands.to_vec(),
             preamp_db: panel.preamp_db,
             auto_headroom: panel.auto_headroom,
+            match_output_level: panel.match_output_level,
             graphic_enabled: panel.graphic_enabled,
             graphic_layout: panel.graphic_layout.clone(),
             graphic_gains: panel.graphic_gains.to_vec(),
@@ -199,6 +201,7 @@ impl ChainEq {
         };
         panel.set_preamp(preamp);
         panel.auto_headroom = self.auto_headroom;
+        panel.match_output_level = self.match_output_level;
         panel.graphic_layout = self.graphic_layout.clone();
         copy_f32s(&mut panel.graphic_gains, &self.graphic_gains);
         // Extended range is a display preference, not part of the chain diff.

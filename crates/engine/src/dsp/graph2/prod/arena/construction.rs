@@ -442,6 +442,7 @@ impl GraphGeneration {
             eq.eq.set_post_gain_db(config.eq.post_gain_db);
             eq.eq.set_headroom_db(config.eq.headroom_db);
             eq.eq.set_auto_headroom(config.eq.auto_headroom);
+            eq.eq.set_match_output_level(config.eq.match_output_level);
             // The dynamic-EQ corrective layer sits in front of the static
             // bands (see `EqNode`'s docs for why that order). An empty band
             // list disables it, so every pre-existing config — which has no

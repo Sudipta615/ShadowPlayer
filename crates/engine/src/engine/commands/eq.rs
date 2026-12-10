@@ -84,6 +84,7 @@ impl AudioEngine {
             eq.set_band_layout(&params);
             eq.set_preamp_db(config.preamp_db);
             eq.set_auto_headroom(config.auto_headroom);
+            eq.set_match_output_level(config.match_output_level);
             eq.set_enabled(config.enabled);
         });
     }
@@ -93,6 +94,15 @@ impl AudioEngine {
         self.graph.set_eq_auto_headroom(enabled);
         info!(
             "EQ auto headroom: {}",
+            if enabled { "enabled" } else { "disabled" }
+        );
+    }
+
+    pub(super) fn handle_set_eq_match_output_level(&mut self, enabled: bool) {
+        self.config.eq.match_output_level = enabled;
+        self.graph.set_eq_match_output_level(enabled);
+        info!(
+            "EQ match output level: {}",
             if enabled { "enabled" } else { "disabled" }
         );
     }

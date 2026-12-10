@@ -97,7 +97,36 @@ pub(super) fn render_advanced_tab(
             );
         }
 
-        // Row 2: Mid/Side Processing & TPDF Dithering
+        // Row 2: Output-level matching. Auto Headroom preserves curve shape
+        // by lowering the whole mix; this opt-in restores its reserved level.
+        let mut match_output = state.match_output_level;
+        let match_active = state.auto_headroom && match_output;
+        let match_badge = if match_active {
+            tr!("Matching output")
+        } else if state.auto_headroom {
+            tr!("Off · curve shape only")
+        } else {
+            tr!("Needs Auto Headroom")
+        };
+        let match_title = tr!("Match Output Level");
+        let match_help = tr!("With Static Auto Headroom, reapply the reserved boost at output level to match EQ-off loudness. Curve shape stays intact; output protection still controls peaks. Requires Static Auto Headroom.");
+        render_advanced_toggle_card(
+            ui,
+            ui.available_width(),
+            &match_title,
+            &crate::components::info_box::INFO_AUTO_HEADROOM,
+            &match_help,
+            match_badge.as_str(),
+            match_active,
+            &mut match_output,
+            |v| {
+                state.match_output_level = v;
+                actions.eq_match_output_level_changed = Some(v);
+            },
+            theme,
+        );
+
+        // Row 3: Mid/Side Processing & TPDF Dithering
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
 

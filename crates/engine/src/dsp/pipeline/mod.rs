@@ -603,6 +603,7 @@ impl DspPipeline {
             );
         }
         self.eq.set_auto_headroom(config.eq.auto_headroom);
+        self.eq.set_match_output_level(config.eq.match_output_level);
 
         let mode = match config.loudness.mode {
             ConfigLoudnessMode::Off => LoudnessMode::Off,

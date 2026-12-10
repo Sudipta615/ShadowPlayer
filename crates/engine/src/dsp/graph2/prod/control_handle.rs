@@ -134,6 +134,9 @@ impl Graph2ControlHandle {
     pub fn set_eq_auto_headroom(&self, enabled: bool) {
         self.inner.set_eq_auto_headroom(enabled);
     }
+    pub fn set_eq_match_output_level(&self, enabled: bool) {
+        self.inner.set_eq_match_output_level(enabled);
+    }
     pub fn set_eq_band(&self, index: usize, params: EqBandParams) {
         self.inner.set_eq_band(index, params);
     }

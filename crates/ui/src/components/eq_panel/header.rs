@@ -221,6 +221,7 @@ pub(super) fn render_header(
                 actions.eq_mode_changed = true;
                 actions.eq_bands_changed = true;
                 actions.graphic_eq_changed = true;
+                actions.eq_match_output_level_changed = Some(state.match_output_level);
                 actions.bass_shelf_changed = Some(state.bass_shelf_db);
                 actions.treble_shelf_changed = Some(state.treble_shelf_db);
                 actions.stereo_width_changed = Some(state.stereo_width);

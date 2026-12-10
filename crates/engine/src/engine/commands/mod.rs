@@ -438,6 +438,9 @@ impl AudioEngine {
             EngineCommand::SetEqEnabled(enabled) => self.handle_set_eq_enabled(enabled),
             EngineCommand::SetEqMode(mode) => self.handle_set_eq_mode(mode),
             EngineCommand::SetEqAutoHeadroom(enabled) => self.handle_set_eq_auto_headroom(enabled),
+            EngineCommand::SetEqMatchOutputLevel(enabled) => {
+                self.handle_set_eq_match_output_level(enabled);
+            }
             EngineCommand::SetDynamicEqEnabled(enabled) => {
                 self.handle_set_dynamic_eq_enabled(enabled);
             }

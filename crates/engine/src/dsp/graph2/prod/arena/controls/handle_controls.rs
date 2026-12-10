@@ -107,6 +107,10 @@ impl GraphControlHandle {
         self.enqueue(node_id::EQ, NodeCmd::SetEqAutoHeadroom(enabled));
     }
 
+    pub fn set_eq_match_output_level(&self, enabled: bool) {
+        self.enqueue(node_id::EQ, NodeCmd::SetEqMatchOutputLevel(enabled));
+    }
+
     pub fn set_eq_band(&self, index: usize, params: EqBandParams) {
         self.enqueue(node_id::EQ, NodeCmd::SetEqBand { index, params });
     }

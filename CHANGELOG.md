@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Match Output Level for Auto Headroom.** An opt-in EQ Advanced control
+  reapplies the boost reserved by Static Auto Headroom as smooth output gain,
+  so a boosted curve no longer makes the whole mix quieter. Curve shape and
+  user post-gain are unchanged; output protection still controls peaks.
+  Requires Static Auto Headroom. The setting is exposed through Graph 2.0,
+  the reference pipeline, `EngineCommand::SetEqMatchOutputLevel`,
+  `AudioSession::set_eq_match_output_level`, persistence, chain presets and
+  A/B restoration. Existing saved states default it off.
 - **One-click Bass Punch.** The Tone tab header carries a *Bass Punch*
   button that applies the tuned 100 Hz / Q 1.10 shelf at +6 dB **and**
   enables the limiter in Dynamic Bass (`BassSafe`) mode in a single action —

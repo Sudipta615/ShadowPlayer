@@ -1,4 +1,9 @@
 {
+  "S9B78D1C4B3CAF026": "Délestage automatique requis",
+  "S97452A1660C2044B": "Désactivé · forme seule",
+  "S771AEC7856198BA7": "Égalisation de sortie",
+  "S0C82267B26AEF33B": "Avec le délestage automatique statique, réappliquer la réserve à la sortie pour égaliser le niveau sans EQ. La forme de la courbe reste intacte ; la protection de sortie contrôle toujours les crêtes. Nécessite le délestage automatique statique.",
+  "SD5D41FC5CCB612B1": "Égaliser le niveau de sortie",
   "S001C31457BB5F01A": "Pistes avec un contenu audio identique, trouvées par empreinte de contenu \n                         (les balises et les noms de fichiers sont ignorés).",
   "S00241551A6E6848E": "Historique d'écoute exporté vers {path}",
   "S003C36D82B6053B9": "Coupe-bande (Notch)",

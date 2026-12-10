@@ -1,4 +1,9 @@
 {
+  "S9B78D1C4B3CAF026": "Needs Auto Headroom",
+  "S97452A1660C2044B": "Off · curve shape only",
+  "S771AEC7856198BA7": "Matching output",
+  "S0C82267B26AEF33B": "With Static Auto Headroom, reapply the reserved boost at output level to match EQ-off loudness. Curve shape stays intact; output protection still controls peaks. Requires Static Auto Headroom.",
+  "SD5D41FC5CCB612B1": "Match Output Level",
   "S001C31457BB5F01A": "Tracks with identical audio content, found by content fingerprint \n                         (tags and file names are ignored).",
   "S00241551A6E6848E": "Exported the listening history to {path}",
   "S003C36D82B6053B9": "Notch",

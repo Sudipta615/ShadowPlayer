@@ -39,6 +39,8 @@ pub struct EqPanelActions {
     /// a 64-band AutoEQ curve cannot leave its tail audible.
     pub eq_bands_changed: bool,
     pub eq_auto_headroom_changed: Option<bool>,
+    /// Restore auto-headroom reservations at output level.
+    pub eq_match_output_level_changed: Option<bool>,
 
     // Tone & Acoustics
     pub tone_config_changed: bool,

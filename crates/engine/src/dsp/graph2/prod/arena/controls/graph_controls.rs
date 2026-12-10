@@ -125,6 +125,10 @@ impl DspGraph {
         self.control_handle().set_eq_auto_headroom(enabled);
     }
 
+    pub fn set_eq_match_output_level(&self, enabled: bool) {
+        self.control_handle().set_eq_match_output_level(enabled);
+    }
+
     pub fn set_eq_band(&self, index: usize, params: EqBandParams) {
         self.control_handle().set_eq_band(index, params);
     }

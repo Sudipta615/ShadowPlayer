@@ -53,6 +53,7 @@ forward! {
     set_tone_config(tone: config::ToneConfig);
     set_eq_enabled(enabled: bool);
     set_eq_auto_headroom(enabled: bool);
+    set_eq_match_output_level(enabled: bool);
     set_midside_eq(enabled: bool);
     set_convolution_wet_mix(mix: f32);
     set_stereo_width(width: f32);

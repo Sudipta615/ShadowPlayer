@@ -338,6 +338,7 @@ impl DspState {
         session.set_eq_bands(parametric_bands);
         session.set_preamp(eq.preamp_db);
         session.set_eq_auto_headroom(eq.auto_headroom);
+        session.set_eq_match_output_level(eq.match_output_level);
         self.push_graphic_eq_state(session);
 
         // Tone.

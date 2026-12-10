@@ -1,4 +1,9 @@
 {
+  "S9B78D1C4B3CAF026": "Requiere margen automático",
+  "S97452A1660C2044B": "Apagado · solo forma",
+  "S771AEC7856198BA7": "Igualando salida",
+  "S0C82267B26AEF33B": "Con margen automático estático, vuelve a aplicar la reserva a la salida para igualar el nivel sin EQ. La forma de la curva permanece intacta; la protección de salida sigue controlando los picos. Requiere margen automático estático.",
+  "SD5D41FC5CCB612B1": "Igualar nivel de salida",
   "S001C31457BB5F01A": "Pistas con contenido de audio idéntico, encontradas por huella digital de contenido \n                         (se ignoran las etiquetas y los nombres de archivo).",
   "S00241551A6E6848E": "Historial de reproducción exportado a {path}",
   "S003C36D82B6053B9": "Notch (Filtro trampa)",

@@ -103,6 +103,14 @@ pub struct ParametricEq {
     post_gain_db: f32,
     /// Post-EQ gain, slewed. See [`Self::preamp`].
     post_gain: GainProcessor,
+    /// Opt-in output-level matching, slewed independently of user post-gain.
+    ///
+    /// When enabled with auto-headroom, this restores the peak boost reserved
+    /// by [`Self::headroom`] instead of leaving every band quieter. It never
+    /// changes curve shape; output protection remains responsible for peaks.
+    match_gain: GainProcessor,
+    /// Whether auto-headroom reservations are restored at the output.
+    match_output_level: bool,
     /// Static pre-EQ headroom in dB (≤ 0). Applied once per sample as a
     /// fixed gain before the filter chain — see struct doc.
     headroom_db: f32,
@@ -243,6 +251,8 @@ impl ParametricEq {
             preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
             post_gain: gain_stage(sample_rate),
+            match_gain: gain_stage(sample_rate),
+            match_output_level: false,
             headroom_db: 0.0,
             headroom: gain_stage(sample_rate),
             auto_headroom: false,
@@ -314,6 +324,8 @@ impl ParametricEq {
             preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
             post_gain: gain_stage(sample_rate),
+            match_gain: gain_stage(sample_rate),
+            match_output_level: false,
             headroom_db: 0.0,
             headroom: gain_stage(sample_rate),
             auto_headroom: false,
@@ -396,6 +408,8 @@ impl ParametricEq {
             preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
             post_gain: gain_stage(sample_rate),
+            match_gain: gain_stage(sample_rate),
+            match_output_level: false,
             headroom_db: 0.0,
             headroom: gain_stage(sample_rate),
             auto_headroom: false,
@@ -470,6 +484,8 @@ impl ParametricEq {
             preamp: gain_stage(sample_rate),
             post_gain_db: 0.0,
             post_gain: gain_stage(sample_rate),
+            match_gain: gain_stage(sample_rate),
+            match_output_level: false,
             headroom_db: 0.0,
             headroom: gain_stage(sample_rate),
             auto_headroom: false,
@@ -574,6 +590,7 @@ impl ParametricEq {
     pub fn snap_gain_stages(&mut self) {
         self.preamp.gain = self.preamp.target_gain;
         self.post_gain.gain = self.post_gain.target_gain;
+        self.match_gain.gain = self.match_gain.target_gain;
         self.headroom.gain = self.headroom.target_gain;
         self.bypass_mix = self.bypass_target;
     }
@@ -667,6 +684,7 @@ impl ParametricEq {
             self.headroom
                 .set_gain_unclamped(db_to_linear(self.manual_headroom_db));
         }
+        self.refresh_match_output();
     }
 
     /// Whether automatic headroom management is enabled.
@@ -674,16 +692,47 @@ impl ParametricEq {
         self.auto_headroom
     }
 
+    /// Restore an auto-headroom reservation at the output when requested.
+    ///
+    /// Existing auto-headroom keeps every curve detail but leaves the whole
+    /// mix quieter. This opt-in restores the reserved peak boost as smooth
+    /// output gain; it cannot promise the original peak level on material
+    /// where output protection still has to control overs. User post-gain is
+    /// left untouched, and no compensation is added when auto-headroom is off.
+    pub fn set_match_output_level(&mut self, enabled: bool) {
+        if self.match_output_level == enabled {
+            return;
+        }
+        self.match_output_level = enabled;
+        self.refresh_match_output();
+    }
+
+    /// Whether auto-headroom reservations are restored at the output.
+    pub fn is_match_output_level(&self) -> bool {
+        self.match_output_level
+    }
+
+    fn refresh_match_output(&mut self) {
+        let boost = if self.match_output_level && self.auto_headroom {
+            self.combined_max_gain_db(self.sample_rate).max(0.0)
+        } else {
+            0.0
+        };
+        self.match_gain.set_gain_unclamped(db_to_linear(boost));
+    }
+
     /// Recompute the static pre-EQ headroom from the current curve when
     /// automatic headroom is enabled; a no-op otherwise (preserving any
     /// manually configured headroom).
     fn refresh_auto_headroom(&mut self) {
         if !self.auto_headroom {
+            self.refresh_match_output();
             return;
         }
         let boost = self.combined_max_gain_db(self.sample_rate);
         let headroom = if boost > 0.0 { -boost } else { 0.0 };
         self.set_headroom_db(headroom);
+        self.refresh_match_output();
     }
 
     /// Process a stereo sample pair through the full EQ chain (f32).
@@ -750,10 +799,12 @@ impl ParametricEq {
         }
 
         // `process_sample(1.0)` advances the ramp and returns the gain to
-        // apply. The post-gain is the last stage, so a change made during this
-        // frame takes effect from the next one rather than from this sample.
+        // apply. The post-gain and optional match-gain are output stages, so a
+        // change made during this frame takes effect from the next one.
         let post_linear = self.post_gain.process_sample(1.0f32) as f64;
-        let (l, r) = (l * post_linear, r * post_linear);
+        let match_linear = self.match_gain.process_sample(1.0f32) as f64;
+        let output_gain = post_linear * match_linear;
+        let (l, r) = (l * output_gain, r * output_gain);
 
         if wet >= 1.0 || tone_running {
             return (l, r);
@@ -840,9 +891,10 @@ impl ParametricEq {
             self.treble_band.process_block_f64(left, right);
         }
         for i in 0..n {
-            let post = self.post_gain.process_sample(1.0f32) as f64;
-            left[i] *= post;
-            right[i] *= post;
+            let output_gain = self.post_gain.process_sample(1.0f32) as f64
+                * self.match_gain.process_sample(1.0f32) as f64;
+            left[i] *= output_gain;
+            right[i] *= output_gain;
         }
     }
 
@@ -1256,6 +1308,8 @@ impl ParametricEq {
         self.preamp
             .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
         self.post_gain
+            .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
+        self.match_gain
             .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
         self.headroom
             .set_time_constant_ms(GAIN_STAGE_TIME_CONSTANT_MS, sample_rate);
@@ -1806,5 +1860,43 @@ mod tests {
         assert_eq!(cfg.bass_freq_hz, DEFAULT_BASS_TONE_HZ);
         assert_eq!(cfg.bass_q, DEFAULT_BASS_TONE_Q);
         assert_eq!(cfg.bass_gain_db, 0.0);
+    }
+
+    #[test]
+    fn match_output_level_restores_the_auto_headroom_reservation_only() {
+        let mut eq = ParametricEq::new(1, 48_000.0);
+        eq.set_band(0, EqBandParams::peaking(1_000.0, 6.0, 1.0));
+        eq.set_enabled(true);
+        eq.set_post_gain_db(3.0);
+        eq.set_auto_headroom(true);
+
+        let reserved = eq.headroom.target_gain;
+        let post_gain = eq.post_gain.target_gain;
+        let boost = eq.combined_max_gain_db(48_000.0).max(0.0);
+        assert!(boost > 0.0, "test curve must reserve headroom");
+        assert!(reserved < 1.0, "auto headroom must attenuate the input");
+        assert_eq!(eq.match_gain.target_gain, 1.0);
+
+        eq.set_match_output_level(true);
+        assert!(eq.is_match_output_level());
+        assert!(
+            (reserved * eq.match_gain.target_gain - 1.0).abs() < 1e-5,
+            "matching must restore unaffected frequencies to EQ-off level"
+        );
+        assert_eq!(
+            eq.post_gain.target_gain, post_gain,
+            "match output must not rewrite user post-gain"
+        );
+        assert_eq!(eq.match_gain.target_gain, db_to_linear(boost));
+    }
+
+    #[test]
+    fn match_output_level_does_nothing_without_auto_headroom() {
+        let mut eq = ParametricEq::new(1, 48_000.0);
+        eq.set_band(0, EqBandParams::peaking(1_000.0, 12.0, 1.0));
+        eq.set_enabled(true);
+        eq.set_match_output_level(true);
+        assert_eq!(eq.match_gain.target_gain, 1.0);
+        assert_eq!(eq.headroom.target_gain, 1.0);
     }
 }

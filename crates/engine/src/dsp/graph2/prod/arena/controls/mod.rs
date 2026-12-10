@@ -170,6 +170,7 @@ pub(crate) enum NodeCmd {
     // ── EQ ────────────────────────────────────────────────────────────────
     SetEqEnabled(bool),
     SetEqAutoHeadroom(bool),
+    SetEqMatchOutputLevel(bool),
     SetEqPreampDb(f32),
     SetEqBassShelf(f32),
     SetEqTrebleShelf(f32),

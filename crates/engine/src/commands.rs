@@ -331,6 +331,9 @@ pub enum EngineCommand {
     /// reserves the curve's own peak boost as pre-EQ attenuation and keeps it
     /// updated as bands change; disabling restores the manual headroom.
     SetEqAutoHeadroom(bool),
+    /// Restore auto-headroom reservations at the output to match EQ-off level.
+    /// Independent output protection still handles any peaks.
+    SetEqMatchOutputLevel(bool),
     /// Enable or disable the dynamic-EQ corrective layer.
     ///
     /// A no-op when no dynamic bands are configured — enabling a layer with

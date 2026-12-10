@@ -540,6 +540,12 @@ impl EngineHandle {
         let _ = self.send_command(EngineCommand::SetEqAutoHeadroom(enabled));
     }
 
+    /// Restore auto-headroom reservations at output level. Output protection
+    /// still applies. Requires automatic EQ headroom.
+    pub fn set_eq_match_output_level(&self, enabled: bool) {
+        let _ = self.send_command(EngineCommand::SetEqMatchOutputLevel(enabled));
+    }
+
     /// Enable or disable the dynamic-EQ corrective layer.
     ///
     /// The layer runs *in front of* the static EQ bands and reacts to the
