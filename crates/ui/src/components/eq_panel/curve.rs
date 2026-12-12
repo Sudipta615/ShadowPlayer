@@ -134,7 +134,7 @@ pub(super) fn render_spline_eq_canvas(
     // Up/Down move its gain, Home resets it. Every change goes through the
     // same action the pointer path uses, so the engine hears it identically.
     let mut band = state.keyboard_band.min(num_bands.saturating_sub(1));
-    if canvas_resp.has_focus() {
+    if canvas_resp.has_focus() && ui.is_enabled() {
         let (left, right, up, down, home, fine) = ui.input(|i| {
             (
                 i.key_pressed(egui::Key::ArrowLeft),
