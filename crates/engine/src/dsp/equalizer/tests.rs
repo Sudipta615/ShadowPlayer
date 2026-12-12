@@ -518,6 +518,139 @@ fn slight_positive_bass_changes_add_punch_and_reduce_mud() {
     );
 }
 
+/// The tone contour must make a 1 dB move audible without turning the shelf
+/// into a different control: weight appears an octave down, presence appears
+/// in the 4–5 kHz clarity band, and the automatic mud cut moves only slightly.
+#[test]
+fn tone_contour_makes_small_moves_audible_without_mud() {
+    let make = |bass_db: f32, treble_db: f32| {
+        let mut eq = ParametricEq::new(1, 48_000.0);
+        eq.set_enabled(false);
+        eq.set_tone_enabled(true);
+        eq.set_bass_tone(bass_db, 100.0, 1.1);
+        eq.set_treble_tone(treble_db, 10_000.0, std::f32::consts::FRAC_1_SQRT_2);
+        eq
+    };
+
+    let flat = make(0.0, 0.0);
+    let one_db = make(1.0, 1.0);
+    let at = |eq: &ParametricEq, freq: f32| eq.frequency_response_db(freq);
+
+    let weight = at(&one_db, 45.0) - at(&flat, 45.0);
+    let corner = at(&one_db, 100.0) - at(&flat, 100.0);
+    let mud = at(&one_db, 400.0) - at(&flat, 400.0);
+    let presence = at(&one_db, 4_500.0) - at(&flat, 4_500.0);
+    let air = at(&one_db, 12_000.0) - at(&flat, 12_000.0);
+
+    assert!(
+        weight > 1.2,
+        "a 1 dB Bass Shelf move must add real sub weight, got {weight:.3} dB at 45 Hz"
+    );
+    assert!(
+        corner > 0.4,
+        "the 100 Hz corner must still move, got {corner:.3} dB"
+    );
+    assert!(
+        (-0.5..0.0).contains(&mud),
+        "the low-mid cut must stay proportional, got {mud:.3} dB at 400 Hz"
+    );
+    assert!(
+        presence > 0.15,
+        "a 1 dB Treble Shelf move must add audible presence, got {presence:.3} dB at 4.5 kHz"
+    );
+    assert!(
+        air > 0.6,
+        "the upper-treble shelf must still deliver its requested air, got {air:.3} dB at 12 kHz"
+    );
+
+    // A flat tone stage is still a true pass-through, not six unity filters.
+    assert_eq!(flat.frequency_response_db(45.0), 0.0);
+    assert_eq!(flat.frequency_response_db(4_500.0), 0.0);
+}
+
+/// A flat tone stage must not process audio or reserve headroom just because
+/// its companion bands exist.
+#[test]
+fn flat_tone_contour_is_a_true_passthrough() {
+    let mut eq = ParametricEq::new(1, 48_000.0);
+    eq.set_enabled(false);
+    eq.set_tone_enabled(true);
+    eq.set_bass_tone(0.0, 100.0, 1.1);
+    eq.set_treble_tone(0.0, 10_000.0, std::f32::consts::FRAC_1_SQRT_2);
+
+    for _ in 0..256 {
+        assert_eq!(eq.process_f64(0.37, -0.42), (0.37, -0.42));
+    }
+    assert!(!eq.is_tone_active());
+}
+
+/// Low graphic/parametric bands arm the same subsonic guard as the Bass Shelf.
+/// The guard must follow the program: a 300 Hz shelf does not feed the subsonic
+/// region, and bypassing the EQ disarms it.
+#[test]
+fn boosted_low_eq_bands_arm_subsonic_protection() {
+    let mut eq = ParametricEq::new(2, 48_000.0);
+    eq.set_enabled(true);
+    assert_eq!(eq.program_bass_boost_db(), 0.0);
+
+    eq.set_band(
+        0,
+        EqBandParams::lowshelf(63.0, 6.0, std::f32::consts::FRAC_1_SQRT_2),
+    );
+    assert!(
+        (eq.program_bass_boost_db() - 6.0).abs() < 1e-6,
+        "a boosted 63 Hz low shelf must arm the guard, got {} dB",
+        eq.program_bass_boost_db()
+    );
+
+    eq.set_enabled(false);
+    assert_eq!(
+        eq.program_bass_boost_db(),
+        0.0,
+        "a bypassed EQ band is not feeding the output"
+    );
+    eq.set_enabled(true);
+
+    eq.set_band(
+        0,
+        EqBandParams::lowshelf(300.0, 6.0, std::f32::consts::FRAC_1_SQRT_2),
+    );
+    assert_eq!(
+        eq.program_bass_boost_db(),
+        0.0,
+        "a 300 Hz shelf is a low-mid control, not a subsonic boost"
+    );
+
+    eq.set_band(0, EqBandParams::peaking(63.0, 4.0, 1.0));
+    assert!(
+        (eq.program_bass_boost_db() - 4.0).abs() < 1e-6,
+        "a boosted low peaking band must also arm the guard"
+    );
+}
+
+/// The rendered curve must include the subsonic guard the audio path runs.
+/// Otherwise the canvas draws low bass the output cannot deliver and the
+/// response read-back disagrees with what the listener hears.
+#[test]
+fn the_rendered_curve_shows_the_subsonic_guard() {
+    let mut eq = ParametricEq::new(1, 48_000.0);
+    eq.set_enabled(false);
+    eq.set_tone_enabled(true);
+    eq.set_bass_tone(12.0, 100.0, 1.1);
+
+    let at_12 = eq.frequency_response_db(12.0);
+    let at_40 = eq.frequency_response_db(40.0);
+    assert!(
+        at_12 < at_40 - 3.0,
+        "the 16 Hz guard must pull 12 Hz down relative to 40 Hz, got {at_12:.2} vs {at_40:.2} dB"
+    );
+
+    // Returning to a flat tone disarms the guard and the curve is a true
+    // unity pass-through again.
+    eq.set_bass_tone(0.0, 100.0, 1.1);
+    assert_eq!(eq.frequency_response_db(12.0), 0.0);
+}
+
 /// Positive preamp, not just EQ bands, is included in automatic headroom.
 /// Small preamp changes reserve a small amount; larger changes reserve more;
 /// optional matching can restore level without sacrificing clipping safety.

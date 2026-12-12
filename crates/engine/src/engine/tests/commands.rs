@@ -872,6 +872,10 @@ fn test_graphic_eq_low_shelf_reaches_its_slider_without_resonating() {
     // A shelf's Q is a slope, not a bandwidth. At the peaking band's Q of
     // 1.414 the +12 dB low shelf measured +14.2 dB near its corner and cut
     // −2.2 dB above it — a slider that lies and a dip nobody asked for.
+    //
+    // The program's 16 Hz subsonic guard trims the 20 Hz skirt by about 1 dB;
+    // the shelf must still deliver its boost there, must not overshoot its
+    // slider, and must fall monotonically above the corner.
     let at_20 = measured_eq_gain_db(&mut engine, 20.0);
     let at_40 = measured_eq_gain_db(&mut engine, 40.0);
     let at_63 = measured_eq_gain_db(&mut engine, 63.0);
@@ -880,8 +884,8 @@ fn test_graphic_eq_low_shelf_reaches_its_slider_without_resonating() {
         "+12 dB low shelf overshot to {at_20:.2} dB at 20 Hz"
     );
     assert!(
-        at_20 > 9.0,
-        "+12 dB low shelf should approach its slider at 20 Hz, got {at_20:.2} dB"
+        at_20 > 7.5,
+        "+12 dB low shelf should still strongly boost 20 Hz, got {at_20:.2} dB"
     );
     assert!(
         at_20 > at_40 && at_40 > at_63,

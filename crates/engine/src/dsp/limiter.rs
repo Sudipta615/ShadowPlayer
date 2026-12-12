@@ -198,6 +198,15 @@ pub struct LookaheadLimiter {
     bass_high_env: f64,
     bass_env_att_coeff: f64,
     bass_env_rel_coeff: f64,
+    /// Slew coefficient for the applied bass gain's attack (12 ms).
+    ///
+    /// The envelope follower is fast (4 ms) so the *target* gain tracks
+    /// transients, but slewing the applied gain toward it at the same rate
+    /// left a few percent of amplitude modulation at twice the bass
+    /// frequency — audible as harmonics on sustained low tones. The slower
+    /// slew holds the gain steadier across a bass cycle; the broadband
+    /// lookahead stage catches the first cycle of a sudden transient.
+    bass_gain_att_coeff: f64,
 
     // ── Running peak metrics ──────────────────────────────────────────────
     /// Maximum true-peak observed since last `reset_peak_meters()`.
@@ -336,6 +345,7 @@ impl LookaheadLimiter {
         // back without pumping the sustained bass line underneath it.
         let bass_env_att_coeff = (-1.0_f64 / (0.004 * sr_f64)).exp();
         let bass_env_rel_coeff = (-1.0_f64 / (0.150 * sr_f64)).exp();
+        let bass_gain_att_coeff = (-1.0_f64 / (0.012 * sr_f64)).exp();
 
         Self {
             ceiling_linear,
@@ -373,6 +383,7 @@ impl LookaheadLimiter {
             bass_high_env: 0.0,
             bass_env_att_coeff,
             bass_env_rel_coeff,
+            bass_gain_att_coeff,
             max_true_peak: 0.0,
             max_sample_peak: 0.0,
             nan_substitutions: 0,
@@ -787,14 +798,14 @@ impl LookaheadLimiter {
         // In `BassSafe` mode `apply_bass_safe_split` has already held the low
         // band at a budget sized to leave the mids alone, so the broadband
         // gain here is a net under the tightrope, not the act. Raising its
-        // threshold to 1.15c is deliberate: its 0.5 ms attack is fast relative
+        // threshold to 1.22c is deliberate: its 0.5 ms attack is fast relative
         // to a bass cycle, so engaging it on bass-dominated material *is* a
         // distortion source (measured −52 dB versus −62 dB when it stays
         // idle). Letting the smooth sample-domain knee below absorb the small
         // residual keeps the bass clean; the broadband limiter is left for
         // what it is good at — genuinely over-ceiling material.
         let lookahead_ceiling = if self.mode == LimiterMode::BassSafe {
-            self.ceiling_linear * 1.15
+            self.ceiling_linear * 1.22
         } else {
             self.ceiling_linear
         };
@@ -1164,6 +1175,7 @@ impl LookaheadLimiter {
         }
         self.bass_env_att_coeff = (-1.0_f64 / (0.004 * sr_f64)).exp();
         self.bass_env_rel_coeff = (-1.0_f64 / (0.150 * sr_f64)).exp();
+        self.bass_gain_att_coeff = (-1.0_f64 / (0.012 * sr_f64)).exp();
         self.fast_release_coeff = (-1.0_f32 / (0.020 * sample_rate)).exp();
         self.slow_release_coeff = (-1.0_f32 / (0.250 * sample_rate)).exp();
         self.rms_coeff = 1.0 - (-1.0_f32 / (0.050 * sample_rate)).exp();
@@ -1303,8 +1315,8 @@ impl LookaheadLimiter {
     ///   LR4 recombination still applies its allpass phase. The only way to
     ///   keep vocal *level* unchanged is to not alter the high band.
     /// * **Low band (`<= 150 Hz`) is limited by its envelope**, against a
-    ///   budget of `0.90 · clamp(ceiling - high_env, 0.80c, c)`. The reserved
-    ///   10 % keeps normal corrections out of the last-resort output knee,
+    ///   budget of `0.93 · clamp(ceiling - high_env, 0.85c, c)`. The reserved
+    ///   7 % keeps normal corrections out of the last-resort output knee,
     ///   which otherwise would add harmonics. The gain is a smooth function
     ///   of a 4 ms peak envelope, so it is piecewise constant across a bass
     ///   cycle and adds no harmonics: the bass gets quieter, never distorted.
@@ -1312,12 +1324,21 @@ impl LookaheadLimiter {
     /// The budget is the ceiling minus the level the high band is using —
     /// whatever the mids need is not available to the bass, and whatever the
     /// bass does not use is available to it again. That is a *dynamic
-    /// allocation of the same ceiling*, not a global duck. The 80 % floor is
+    /// allocation of the same ceiling*, not a global duck. The 85 % floor is
     /// what keeps the control monotone: a pure `ceiling - high_env` budget
     /// shrinks as the mids get louder, so a preamp increase would take bass
     /// away. With the floor the preamp raises the mids and leaves the bass
     /// where it was, and a quieter mix lets the bass use more of the ceiling
     /// than a dense one does.
+    ///
+    /// The floor is deliberately higher than the original 0.80c × 0.90: on a
+    /// hot master the bass envelope after a heavy shelf boost is several
+    /// times the ceiling, and a low floor threw almost all of that boost
+    /// away — a +12 dB shelf arrived as roughly +4 dB of actual bass.
+    /// Letting the low band use up to ~79 % of the ceiling before the clean
+    /// reserve keeps the reserve's purpose (ordinary corrections stay out of
+    /// the output knee) while delivering audibly more bass; the broadband
+    /// lookahead stage and the ceiling knee still bound the summed peaks.
     ///
     /// # Why the shape is a rational knee and not `tanh`
     ///
@@ -1326,8 +1347,10 @@ impl LookaheadLimiter {
     /// that land squarely in the 150-400 Hz "mud" region the ear reads as
     /// boxiness, and measures 5 % THD at 45 Hz. Below, `d / (1 + d)` shapes
     /// the *envelope*, so the same soft knee exists with no waveform content
-    /// of its own. The knee starts at 70 % of the budget, which keeps the
-    /// first ~3 dB of bass boost entirely free.
+    /// of its own. The knee starts at 75 % of the budget, which keeps roughly
+    /// the first 2.5 dB of bass boost entirely free and makes the knee's
+    /// approach to the budget asymptote steeper, so more of a heavy boost
+    /// survives.
     #[inline]
     fn apply_bass_safe_split(&mut self, samples: &mut [f64], ch: usize) {
         let mut low = [0.0f64; crate::buffer::MAX_CHANNELS];
@@ -1364,17 +1387,17 @@ impl LookaheadLimiter {
         );
 
         // The mids own whatever they are using; the bass may use the rest,
-        // but never less than 80 % of the ceiling before the clean-headroom
+        // but never less than 85 % of the ceiling before the clean-headroom
         // reserve. The raw floor is what keeps the control monotone: a budget
         // of exactly `c - high_env` would make a preamp increase *lower* the
         // bass, because the louder mids would eat its room. Turning preamp up
         // raises the mids and leaves the bass where it was; a quieter mix lets
-        // the bass use more of the ceiling. The final 10 % is reserved so
+        // the bass use more of the ceiling. The final 7 % is reserved so
         // ordinary bass correction does not invoke nonlinear output shaping.
-        const CLEAN_BUDGET_SCALE: f64 = 0.90;
-        let low_budget = ((c - self.bass_high_env).clamp(c * 0.80, c)) * CLEAN_BUDGET_SCALE;
+        const CLEAN_BUDGET_SCALE: f64 = 0.93;
+        let low_budget = ((c - self.bass_high_env).clamp(c * 0.85, c)) * CLEAN_BUDGET_SCALE;
 
-        let knee = low_budget * 0.70;
+        let knee = low_budget * 0.75;
         let span = (low_budget - knee).max(1e-9);
         let desired = if self.bass_low_env > knee {
             let d = (self.bass_low_env - knee) / span;
@@ -1386,10 +1409,12 @@ impl LookaheadLimiter {
 
         // One gain-step guard: the target is already the ratio of a smoothed
         // envelope, but a discontinuity in the *input* (a seek, a hard cut)
-        // would step it. Slew toward the target with the same 4 ms constant
-        // the follower uses, so the applied gain can only ever move smoothly.
+        // would step it. Slew toward the target with a 12 ms attack so the
+        // applied gain stays steady across a bass cycle (a 4 ms slew left
+        // measurable AM harmonics on sustained tones); the broadband
+        // lookahead stage covers the first cycle of a sudden transient.
         let coeff = if desired < self.bass_low_gain {
-            self.bass_env_att_coeff
+            self.bass_gain_att_coeff
         } else {
             self.bass_env_rel_coeff
         };

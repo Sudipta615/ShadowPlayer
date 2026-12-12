@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Tone controls that respond to small moves.** The Bass Shelf now carries a
+  proportional sub-weight shelf (≈45 Hz at the factory corner, 40% of the
+  shelf move) and a punch fill (≈160 Hz, 45%), plus a proportional clarity
+  cut in the 300–600 Hz low-mid (45%, up to −6 dB) that keeps heavy boosts
+  clean and lets more of the boost survive the output limiter; the Treble
+  Shelf carries a presence fill (≈4.5 kHz). All companions track their
+  shelf's corner frequency. At the +12 dB factory setting the realized
+  contour reaches roughly +16 dB at 40 Hz and +15 dB at 60 Hz before output
+  protection, and the Dynamic Bass limiter's bass budget was raised so a
+  heavy shelf on a hot master delivers audibly more bass (about +4.5 dB at
+  60 Hz through the full chain instead of ≈+3 dB) without generating
+  harmonics or ducking the mids. A 1–2 dB move stays audible on speakers and
+  headphones that roll off below the shelf corner instead of vanishing into
+  the transition. A flat tone stage remains a true pass-through; the
+  rendered response curve shows the full realized contour (widening past
+  the ±12 dB grid when a setting realizes more than that), and the numeric
+  readouts still report the shelf gain the user asked for. Boosted low
+  Graphic/Parametric bands now arm the same 16 Hz subsonic guard as the
+  Bass Shelf, and the curve displays that guard honestly.
 - **Stronger, cleaner bass.** The Bass Boost preset now shapes kick/thump
   punch while reducing low-mid buildup; positive Bass Shelf boosts add a
   proportional low-mid cut around the chosen bass region. The cut responds

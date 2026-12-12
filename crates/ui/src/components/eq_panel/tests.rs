@@ -383,6 +383,28 @@ fn persisted_extreme_graphic_gain_widens_the_visible_range() {
     assert!((state.graphic_gains[0] - 18.0).abs() < 1e-6);
 }
 
+/// The Bass Shelf's sub-weight companion realizes more than the slider value,
+/// so a setting inside the ±12 dB control range can still draw outside the
+/// standard plot. The canvas has to widen before the top of the curve is
+/// clamped.
+#[test]
+fn a_heavy_bass_shelf_widens_the_visible_range() {
+    let mut state = EqPanelState::default();
+    state.tone_enabled = true;
+
+    state.bass_shelf_db = 8.0;
+    assert!(!state.needs_extended_range());
+
+    state.bass_shelf_db = 10.0;
+    assert!(state.needs_extended_range());
+
+    state.tone_enabled = false;
+    assert!(
+        !state.needs_extended_range(),
+        "a disabled tone stage is not part of the drawn curve"
+    );
+}
+
 #[test]
 fn persisted_preamp_prefers_the_shared_field_and_backfills_the_mirror() {
     let saved = PersistentEqState {

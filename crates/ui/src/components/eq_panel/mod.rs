@@ -348,6 +348,11 @@ impl EqPanelState {
     /// the stored value. Disabling it while a curve exceeds ±12 dB would draw
     /// a clamped picture of a boost that is still audible, so every restore
     /// path keeps the range open when the curve needs it.
+    ///
+    /// The Bass Shelf alone is not the whole curve any more: its sub-weight
+    /// companion adds up to +6 dB below the shelf, so a +10 dB setting can
+    /// realize more than +12 dB in the low bass. The check follows the
+    /// realized contour rather than only the slider value.
     pub fn needs_extended_range(&self) -> bool {
         let bands = self
             .graphic_layout
@@ -357,6 +362,7 @@ impl EqPanelState {
             || self.graphic_gains[..bands]
                 .iter()
                 .any(|gain| gain.abs() > 12.0)
+            || (self.tone_enabled && self.bass_shelf_db.abs() > 9.0)
     }
 
     /// Install a curve read from a text file.
