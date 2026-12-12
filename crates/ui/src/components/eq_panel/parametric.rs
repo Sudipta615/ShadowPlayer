@@ -393,16 +393,22 @@ fn render_band_row(
                     " Hz",
                     theme,
                 );
-                result.changed |= value_editor(
-                    ui,
-                    tr!("Gain"),
-                    &mut band.gain_db,
-                    -BAND_GAIN_LIMIT..=BAND_GAIN_LIMIT,
-                    0.1,
-                    1,
-                    " dB",
-                    theme,
+                let gain_applies = matches!(
+                    band.filter_type,
+                    EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
                 );
+                if gain_applies {
+                    result.changed |= value_editor(
+                        ui,
+                        tr!("Gain"),
+                        &mut band.gain_db,
+                        -BAND_GAIN_LIMIT..=BAND_GAIN_LIMIT,
+                        0.1,
+                        1,
+                        " dB",
+                        theme,
+                    );
+                }
                 result.changed |= value_editor(
                     ui,
                     tr!("Filter Q"),
