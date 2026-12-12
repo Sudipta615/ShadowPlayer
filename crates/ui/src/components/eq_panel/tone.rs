@@ -1,8 +1,7 @@
 //! The Tone & Acoustics tab: bass/treble shelves, stereo width, and balance.
 
-use super::advanced::render_slider_card;
-use super::controls::{choice_pill, custom_toggle_switch, render_footer_controls};
-use super::presets::{apply_bass_punch_preset, bass_punch_is_active};
+use super::advanced::render_slim_slider_card;
+use super::controls::{custom_toggle_switch, render_footer_controls};
 use super::{EqPanelActions, EqPanelState, EqTab};
 use crate::theme::Theme;
 use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2};
@@ -69,21 +68,6 @@ pub(super) fn render_tone_acoustics_tab(
                         ) {
                             actions.tone_config_changed = true;
                         }
-                        // One click for the pair that makes bass punch:
-                        // the tuned shelf, protected by Dynamic Bass.
-                        let punch = choice_pill(
-                            ui,
-                            &tr!("Bass Punch"),
-                            bass_punch_is_active(state),
-                            theme.accent_warm,
-                            theme,
-                        )
-                        .on_hover_text(tr!(
-                            "Applies the 100 Hz bass shelf and Dynamic Bass limiting."
-                        ));
-                        if punch.clicked() {
-                            apply_bass_punch_preset(state, actions);
-                        }
                     });
                 });
             });
@@ -96,7 +80,7 @@ pub(super) fn render_tone_acoustics_tab(
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
 
                 // Card 1: Bass Shelf
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     "Bass Shelf",
@@ -114,7 +98,7 @@ pub(super) fn render_tone_acoustics_tab(
 
                 // Card 2: Treble Shelf
                 if two_col {
-                    render_slider_card(
+                    render_slim_slider_card(
                         ui,
                         card_w,
                         "Treble Shelf",
@@ -133,7 +117,7 @@ pub(super) fn render_tone_acoustics_tab(
             });
 
             if !two_col {
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     "Treble Shelf",
@@ -154,7 +138,7 @@ pub(super) fn render_tone_acoustics_tab(
             let mut tone_tuned = false;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     &tr!("Bass Frequency"),
@@ -170,7 +154,7 @@ pub(super) fn render_tone_acoustics_tab(
                     theme,
                 );
                 if two_col {
-                    render_slider_card(
+                    render_slim_slider_card(
                         ui,
                         card_w,
                         &tr!("Treble Frequency"),
@@ -188,7 +172,7 @@ pub(super) fn render_tone_acoustics_tab(
                 }
             });
             if !two_col {
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     &tr!("Treble Frequency"),
@@ -207,7 +191,7 @@ pub(super) fn render_tone_acoustics_tab(
 
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     &tr!("Bass Slope (Q)"),
@@ -223,7 +207,7 @@ pub(super) fn render_tone_acoustics_tab(
                     theme,
                 );
                 if two_col {
-                    render_slider_card(
+                    render_slim_slider_card(
                         ui,
                         card_w,
                         &tr!("Treble Slope (Q)"),
@@ -241,7 +225,7 @@ pub(super) fn render_tone_acoustics_tab(
                 }
             });
             if !two_col {
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     &tr!("Treble Slope (Q)"),
@@ -267,7 +251,7 @@ pub(super) fn render_tone_acoustics_tab(
             ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
 
             // Card 3: Stereo Width (0% to 200%)
-            render_slider_card(
+            render_slim_slider_card(
                 ui,
                 card_w,
                 "Stereo Width",
@@ -285,7 +269,7 @@ pub(super) fn render_tone_acoustics_tab(
 
             // Card 4: Balance (-1.00 to +1.00)
             if two_col {
-                render_slider_card(
+                render_slim_slider_card(
                     ui,
                     card_w,
                     "Balance",
@@ -312,7 +296,7 @@ pub(super) fn render_tone_acoustics_tab(
         });
 
         if !two_col {
-            render_slider_card(
+            render_slim_slider_card(
                 ui,
                 card_w,
                 "Balance",

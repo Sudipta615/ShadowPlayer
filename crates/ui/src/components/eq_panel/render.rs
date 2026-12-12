@@ -7,9 +7,8 @@ use super::dynamics::render_dynamics_tab;
 use super::filters::render_filters_tab;
 use super::graphic::render_graphic_eq_tab;
 use super::header::render_header;
-use super::quick_tune::render_quick_tune_view;
 use super::tone::render_tone_acoustics_tab;
-use super::{EqPanelActions, EqPanelState, EqTab, EqViewMode};
+use super::{EqPanelActions, EqPanelState, EqTab};
 use crate::theme::Theme;
 use audio_session::engine::config::EqMode;
 use eframe::egui::{self, CornerRadius, Margin, Pos2, Rect, Sense, Stroke, Vec2, Window};
@@ -96,74 +95,57 @@ pub fn show_eq_panel(
             render_header(ui, state, &mut actions, theme);
 
             let eq_active = state.eq_enabled;
-            // Independent Tone, Limiter, Stereo Width, Compressor, Filters and FX
-            // remain interactive even when the Graphic/Parametric curve itself is
-            // bypassed. Only the Graphic & Parametric curve tabs grey out when off.
-            let tab_is_eq_curve = state.view_mode != EqViewMode::QuickTune
-                && matches!(state.active_tab, EqTab::Graphic | EqTab::Parametric);
-            let content_enabled = eq_active || !tab_is_eq_curve;
             let content_start_y = ui.cursor().top();
 
-            if state.view_mode == EqViewMode::QuickTune {
-                egui::ScrollArea::vertical()
-                    .id_salt("eq_quick_tune_scroll_area")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        render_quick_tune_view(ui, state, &mut actions, theme);
-                    });
-            } else {
-                // ── 2. Tab Switcher (Signal Flow Pipeline) ───────────────────────
+            // ── 2. Tab Switcher + all EQ stages ──────────────────────────────
+            // Every setting is available when the equalizer is on; when it is
+            // bypassed, only the master switch in the header remains active.
+            ui.add_enabled_ui(eq_active, |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
+
                 super::controls::render_tab_navigation(ui, state, &mut actions, theme);
 
-                // ── 3. Enabled UI Wrapper (only EQ curve tabs grey on EQ bypass) ─
-                ui.add_enabled_ui(content_enabled, |ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
-
-                    egui::ScrollArea::vertical()
-                        .id_salt("eq_tabs_scroll_area")
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
-                            match state.active_tab {
-                                EqTab::Graphic => {
-                                    render_graphic_eq_tab(ui, state, &mut actions, theme);
-                                }
-                                EqTab::Parametric => {
-                                    super::parametric::render_parametric_tab(
-                                        ui,
-                                        state,
-                                        &mut actions,
-                                        theme,
-                                    );
-                                }
-                                EqTab::Tone => {
-                                    render_tone_acoustics_tab(ui, state, &mut actions, theme);
-                                }
-                                EqTab::Dynamics => {
-                                    render_dynamics_tab(ui, state, &mut actions, theme);
-                                }
-                                EqTab::Filters => {
-                                    render_filters_tab(ui, state, &mut actions, theme);
-                                }
-                                EqTab::Advanced => {
-                                    render_advanced_tab(ui, state, &mut actions, theme);
-                                }
-                                EqTab::Effects => {
-                                    actions.fx_changed |=
-                                        crate::components::fx_panel::render_fx_tab(
-                                            ui,
-                                            &mut state.fx,
-                                            theme,
-                                        );
-                                }
+                egui::ScrollArea::vertical()
+                    .id_salt("eq_tabs_scroll_area")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
+                        match state.active_tab {
+                            EqTab::Graphic => {
+                                render_graphic_eq_tab(ui, state, &mut actions, theme);
                             }
-                        });
-                });
-            }
+                            EqTab::Parametric => {
+                                super::parametric::render_parametric_tab(
+                                    ui,
+                                    state,
+                                    &mut actions,
+                                    theme,
+                                );
+                            }
+                            EqTab::Tone => {
+                                render_tone_acoustics_tab(ui, state, &mut actions, theme);
+                            }
+                            EqTab::Dynamics => {
+                                render_dynamics_tab(ui, state, &mut actions, theme);
+                            }
+                            EqTab::Filters => {
+                                render_filters_tab(ui, state, &mut actions, theme);
+                            }
+                            EqTab::Advanced => {
+                                render_advanced_tab(ui, state, &mut actions, theme);
+                            }
+                            EqTab::Effects => {
+                                actions.fx_changed |= crate::components::fx_panel::render_fx_tab(
+                                    ui,
+                                    &mut state.fx,
+                                    theme,
+                                );
+                            }
+                        }
+                    });
+            });
 
-            // Cover only Graphic/Parametric curve tabs when the EQ bank itself is
-            // bypassed; independent Tone, Limiter and Effects remain accessible.
-            if !content_enabled {
+            if !eq_active {
                 let rect = ui.min_rect();
                 let overlay_rect = Rect::from_min_max(
                     Pos2::new(rect.left(), content_start_y),

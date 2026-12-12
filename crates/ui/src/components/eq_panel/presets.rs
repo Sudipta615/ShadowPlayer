@@ -3,8 +3,6 @@
 
 use super::{EqPanelActions, EqPanelState};
 use audio_session::engine::config::{EqMode, GraphicEqLayout};
-use audio_session::engine::dsp::equalizer::{DEFAULT_BASS_TONE_HZ, DEFAULT_BASS_TONE_Q};
-use audio_session::engine::dsp::limiter::LimiterMode;
 use serde::{Deserialize, Serialize};
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -205,54 +203,6 @@ pub(super) fn apply_active_preset(state: &mut EqPanelState, actions: &mut EqPane
     actions.graphic_eq_changed = true;
 }
 
-/// Shelf gain the one-click "Bass Punch" preset applies, in dB.
-///
-/// +6 dB is the point where the tuned shelf reads as a solid boost without
-/// asking the limiter to give up much headroom; a +12 dB setting is available
-/// on the slider for anyone who wants it.
-pub(super) const BASS_PUNCH_SHELF_DB: f32 = 6.0;
-
-/// One-click "Bass Punch": the tuned 100 Hz tone shelf plus the split-band
-/// dynamic bass limiter.
-///
-/// The two halves belong together. The shelf is the punch: on a +6 dB setting
-/// it reaches ≈+5 dB at 80 Hz and +3 dB at 100 Hz and is back to 0 dB by
-/// 150 Hz, so the boost lands on the kick instead of thickening the low-mid.
-/// [`LimiterMode::BassSafe`] is the protection: a broadband limiter absorbs a
-/// bass boost by turning the whole mix down (the suppressed, mid-poor sound),
-/// while the split-band mode limits only the bass and leaves the mids alone.
-///
-/// The preset deliberately leaves the Graphic/Parametric curve and its mode
-/// untouched: the tone shelf is independent of the EQ stage, so a user can add
-/// punch on top of whatever curve is already playing. `tone_config_changed`
-/// sends the whole shelf, so the corner and slope arrive with the gain in one
-/// command rather than three racing ones.
-pub(super) fn apply_bass_punch_preset(state: &mut EqPanelState, actions: &mut EqPanelActions) {
-    state.tone_enabled = true;
-    state.bass_freq_hz = DEFAULT_BASS_TONE_HZ;
-    state.bass_q = DEFAULT_BASS_TONE_Q;
-    state.bass_shelf_db = BASS_PUNCH_SHELF_DB;
-    actions.tone_config_changed = true;
-
-    state.limiter_enabled = true;
-    actions.limiter_enabled_changed = Some(true);
-    if state.limiter_mode != LimiterMode::BassSafe {
-        state.limiter_mode = LimiterMode::BassSafe;
-        actions.limiter_mode_changed = Some(LimiterMode::BassSafe);
-    }
-}
-
-/// Whether the panel is currently in the state the "Bass Punch" preset sets,
-/// so the button can render as selected rather than as a blind toggle.
-pub(super) fn bass_punch_is_active(state: &EqPanelState) -> bool {
-    state.tone_enabled
-        && (state.bass_shelf_db - BASS_PUNCH_SHELF_DB).abs() < 0.05
-        && (state.bass_freq_hz - DEFAULT_BASS_TONE_HZ).abs() < 0.5
-        && (state.bass_q - DEFAULT_BASS_TONE_Q).abs() < 0.02
-        && state.limiter_enabled
-        && state.limiter_mode == LimiterMode::BassSafe
-}
-
 /// A preset is a *graphic* curve, so selecting one makes the graphic stage the
 /// one the engine compiles.
 ///
@@ -431,62 +381,6 @@ mod tests {
                 "{freq} Hz should keep {gain} dB, got {interpolated}"
             );
         }
-    }
-    /// The one-click bass preset must set both halves and leave the curve
-    /// alone: the shelf is independent of the EQ stage, so "Bass Punch" on
-    /// top of a saved AutoEQ curve must not wipe that curve out.
-    #[test]
-    fn bass_punch_preset_applies_the_shelf_and_dynamic_bass_only() {
-        let mut state = EqPanelState {
-            tone_enabled: false,
-            bass_shelf_db: 0.0,
-            bass_freq_hz: 80.0,
-            bass_q: 0.85,
-            limiter_enabled: false,
-            limiter_mode: LimiterMode::Transparent,
-            eq_enabled: true,
-            eq_mode: EqMode::Parametric,
-            ..Default::default()
-        };
-        state.graphic_gains[0] = 4.5;
-        let mut actions = EqPanelActions::default();
-
-        apply_bass_punch_preset(&mut state, &mut actions);
-
-        assert!(
-            state.tone_enabled,
-            "the shelf must be audible after one click"
-        );
-        assert_eq!(state.bass_shelf_db, BASS_PUNCH_SHELF_DB);
-        assert_eq!(state.bass_freq_hz, DEFAULT_BASS_TONE_HZ);
-        assert_eq!(state.bass_q, DEFAULT_BASS_TONE_Q);
-        assert!(state.limiter_enabled);
-        assert_eq!(state.limiter_mode, LimiterMode::BassSafe);
-        assert!(actions.tone_config_changed);
-        assert_eq!(actions.limiter_enabled_changed, Some(true));
-        assert_eq!(actions.limiter_mode_changed, Some(LimiterMode::BassSafe));
-
-        assert_eq!(state.eq_mode, EqMode::Parametric);
-        assert_eq!(state.graphic_gains[0], 4.5);
-        assert!(
-            !actions.graphic_eq_changed,
-            "a tone preset must not replace the playing EQ curve"
-        );
-        assert!(bass_punch_is_active(&state));
-    }
-
-    #[test]
-    fn bass_punch_is_not_active_once_the_shelf_or_limiter_moves() {
-        let mut state = EqPanelState::default();
-        let mut actions = EqPanelActions::default();
-        apply_bass_punch_preset(&mut state, &mut actions);
-        assert!(bass_punch_is_active(&state));
-
-        state.bass_shelf_db = 3.0;
-        assert!(!bass_punch_is_active(&state));
-        state.bass_shelf_db = BASS_PUNCH_SHELF_DB;
-        state.limiter_mode = LimiterMode::Transparent;
-        assert!(!bass_punch_is_active(&state));
     }
 
     /// A preset writes a *graphic* curve. If the audible stage is parametric,

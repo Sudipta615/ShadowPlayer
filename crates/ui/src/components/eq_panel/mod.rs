@@ -33,7 +33,6 @@ mod parametric;
 mod persistence;
 mod preset_library;
 mod presets;
-mod quick_tune;
 mod tone;
 
 mod render;
@@ -45,35 +44,6 @@ pub use render::show_eq_panel;
 pub use controls::custom_toggle_switch;
 pub use parametric::ParametricBand;
 pub use presets::{CustomEqPreset, EqPreset};
-
-/// Studio Persona View: Quick Tune macro dashboard vs Studio Pro multi-stage mastering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum EqViewMode {
-    #[default]
-    StudioPro,
-    QuickTune,
-}
-
-/// Lightweight snapshot of state for instant A/B audition comparison.
-#[derive(Clone, Debug, PartialEq)]
-pub struct EqSnapshot {
-    pub graphic_gains: [f32; 64],
-    pub graphic_layout: GraphicEqLayout,
-    /// The parametric bank, so an A/B comparison works in Parametric mode too.
-    /// Without it the slots differed only by state the parametric curve never
-    /// reads, and the toggle produced no audible change at all.
-    pub bands: Vec<ParametricBand>,
-    pub preamp_db: f32,
-    pub match_output_level: bool,
-    pub bass_shelf_db: f32,
-    pub treble_shelf_db: f32,
-    pub stereo_width: f32,
-    pub balance: f32,
-    pub crossfeed_enabled: bool,
-    pub limiter_enabled: bool,
-    pub compressor_enabled: bool,
-    pub eq_mode: EqMode,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum EqTab {
@@ -110,14 +80,6 @@ pub struct EqPanelState {
     /// shrunk panel reopened at the default size and egui's content-driven
     /// auto-expansion made it look like the resize had been ignored.
     pub window_size: Option<[f32; 2]>,
-    /// Active studio persona: Quick Tune acoustic dashboard vs Studio Pro mastering.
-    pub view_mode: EqViewMode,
-    /// Whether we are currently auditioning slot A (false) or comparison slot B (true).
-    pub is_auditioning_b: bool,
-    /// Stored state for comparison slot A.
-    pub snapshot_a: Option<EqSnapshot>,
-    /// Stored state for comparison slot B.
-    pub snapshot_b: Option<EqSnapshot>,
     /// Curve undo history buffer.
     pub undo_stack: Vec<[f32; 64]>,
     /// Curve redo history buffer.
@@ -288,10 +250,6 @@ impl Default for EqPanelState {
             fx: audio_session::engine::config::FxConfig::default(),
             window_pos: None,
             window_size: None,
-            view_mode: EqViewMode::StudioPro,
-            is_auditioning_b: false,
-            snapshot_a: None,
-            snapshot_b: None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -299,43 +257,6 @@ impl Default for EqPanelState {
 }
 
 impl EqPanelState {
-    /// Capture current audible settings as an `EqSnapshot` for comparison.
-    pub fn current_snapshot(&self) -> EqSnapshot {
-        EqSnapshot {
-            graphic_gains: self.graphic_gains,
-            graphic_layout: self.graphic_layout.clone(),
-            bands: self.bands.clone(),
-            preamp_db: self.preamp_db,
-            match_output_level: self.match_output_level,
-            bass_shelf_db: self.bass_shelf_db,
-            treble_shelf_db: self.treble_shelf_db,
-            stereo_width: self.stereo_width,
-            balance: self.balance,
-            crossfeed_enabled: self.crossfeed_enabled,
-            limiter_enabled: self.limiter_enabled,
-            compressor_enabled: self.compressor_enabled,
-            eq_mode: self.eq_mode,
-        }
-    }
-
-    /// Restore settings from an `EqSnapshot`.
-    pub fn apply_snapshot(&mut self, snap: &EqSnapshot) {
-        self.graphic_gains = snap.graphic_gains;
-        self.graphic_layout = snap.graphic_layout.clone();
-        self.bands = snap.bands.clone();
-        self.preamp_db = snap.preamp_db;
-        self.graphic_preamp_db = snap.preamp_db;
-        self.match_output_level = snap.match_output_level;
-        self.bass_shelf_db = snap.bass_shelf_db;
-        self.treble_shelf_db = snap.treble_shelf_db;
-        self.stereo_width = snap.stereo_width;
-        self.balance = snap.balance;
-        self.crossfeed_enabled = snap.crossfeed_enabled;
-        self.limiter_enabled = snap.limiter_enabled;
-        self.compressor_enabled = snap.compressor_enabled;
-        self.eq_mode = snap.eq_mode;
-    }
-
     /// Record a curve checkpoint for undo.
     pub fn push_undo(&mut self) {
         if self.undo_stack.last() != Some(&self.graphic_gains) {
@@ -369,46 +290,6 @@ impl EqPanelState {
         }
     }
 
-    /// Toggle between A/B audition slots.
-    ///
-    /// The caller must push every restored stage to the engine (the header
-    /// does): applying the snapshot only updates the panel's model, and the
-    /// old code dispatched the graphic curve alone, so tone, width, balance and
-    /// the mode never reached the audio.
-    pub fn toggle_ab_audition(&mut self) {
-        if !self.is_auditioning_b {
-            self.snapshot_a = Some(self.current_snapshot());
-            if self.snapshot_b.is_none() {
-                // Slot B is the *flat* reference: the same chain with every
-                // tonal stage neutralised. Flattening both curves (not just the
-                // graphic one) is what makes the comparison work in Parametric
-                // mode; the protection stages stay as they are so the switch
-                // changes tone only, never level or safety.
-                let mut flat_snap = self.current_snapshot();
-                flat_snap.graphic_gains = [0.0; 64];
-                flat_snap.preamp_db = 0.0;
-                flat_snap.bass_shelf_db = 0.0;
-                flat_snap.treble_shelf_db = 0.0;
-                for band in &mut flat_snap.bands {
-                    band.gain_db = 0.0;
-                    // Zeroing a high-pass/notch still filters, so the flat
-                    // reference has to switch the band off, not just its gain.
-                    band.enabled = false;
-                }
-                self.snapshot_b = Some(flat_snap);
-            }
-            if let Some(b) = self.snapshot_b.clone() {
-                self.apply_snapshot(&b);
-                self.is_auditioning_b = true;
-            }
-        } else {
-            self.snapshot_b = Some(self.current_snapshot());
-            if let Some(a) = self.snapshot_a.clone() {
-                self.apply_snapshot(&a);
-                self.is_auditioning_b = false;
-            }
-        }
-    }
     /// Switch band topology while preserving the visible curve.
     ///
     /// The old implementation changed the layout and then re-applied the

@@ -91,6 +91,9 @@ impl<'a> RightPanel<'a> {
             40.0
         };
         let queue_max_h = (ui.available_height() - clear_queue_reserved_h).clamp(0.0, 520.0);
+        let queue_drag_key = egui::Id::NULL.with("shadowplayer_queue_drag_source");
+        let queue_drop_key = egui::Id::NULL.with("shadowplayer_queue_drop_target");
+
         egui::ScrollArea::vertical()
             .id_salt("queue_items_scroll")
             .max_height(queue_max_h)
@@ -106,7 +109,10 @@ impl<'a> RightPanel<'a> {
                     let item_width = ui.available_width();
 
                     let (item_rect, item_resp) =
-                        ui.allocate_exact_size(Vec2::new(item_width, item_height), Sense::click());
+                        ui.allocate_exact_size(
+                            Vec2::new(item_width, item_height),
+                            Sense::click_and_drag(),
+                        );
                     let rect = Rect::from_min_max(
                         Pos2::new(item_rect.min.x, item_rect.min.y + 1.0),
                         Pos2::new(item_rect.max.x, item_rect.max.y - 1.0),
@@ -119,10 +125,6 @@ impl<'a> RightPanel<'a> {
                             tr_args!("Play {title} by {artist}", "title" => &track.title, "artist" => &track.artist),
                         )
                     });
-                    if item_resp.clicked() {
-                        action.play_queue_index = Some(orig_idx);
-                    }
-
                     let painter = ui.painter_at(rect);
                     if item_resp.hovered() {
                         painter.rect_filled(
@@ -133,6 +135,57 @@ impl<'a> RightPanel<'a> {
                     }
 
                     let cy = rect.center().y;
+
+                    // Drag anywhere on a row to rearrange it. The close target
+                    // remains a separate, always-available click target.
+                    let del_rect = Rect::from_center_size(
+                        Pos2::new(rect.max.x - 12.0, cy),
+                        Vec2::new(24.0, 24.0),
+                    );
+                    let del_resp = ui.interact(
+                        del_rect,
+                        ui.scope_id().with(("queue_del", orig_idx)),
+                        Sense::click(),
+                    );
+                    del_resp.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::Role::Button,
+                            true,
+                            tr_args!("Remove {title} from the queue", "title" => &track.title),
+                        )
+                    });
+
+                    if item_resp.drag_started() {
+                        ctx.data_mut(|d| d.insert_temp(queue_drag_key, orig_idx));
+                        ctx.data_mut(|d| d.remove_temp::<usize>(queue_drop_key));
+                    }
+                    let dragging = ctx.data(|d| d.get_temp::<usize>(queue_drag_key).is_some());
+                    if dragging && item_resp.hovered() {
+                        ctx.data_mut(|d| d.insert_temp(queue_drop_key, orig_idx));
+                    }
+                    if item_resp.drag_stopped() {
+                        let from = ctx.data(|d| d.get_temp::<usize>(queue_drag_key));
+                        let to = ctx.data(|d| d.get_temp::<usize>(queue_drop_key));
+                        ctx.data_mut(|d| {
+                            d.remove_temp::<usize>(queue_drag_key);
+                            d.remove_temp::<usize>(queue_drop_key);
+                        });
+                        if let (Some(from), Some(to)) = (from, to) {
+                            if from != to {
+                                let max_idx = qlen.saturating_sub(1);
+                                let to = to.clamp(start, max_idx);
+                                if from != to {
+                                    action.move_queue =
+                                        Some((from, to as isize - from as isize));
+                                    action.play_queue_index = None;
+                                }
+                            }
+                        }
+                    }
+
+                    if item_resp.clicked() && !del_resp.clicked() {
+                        action.play_queue_index = Some(orig_idx);
+                    }
 
                     painter.text(
                         Pos2::new(rect.min.x + 4.0, cy),
@@ -199,124 +252,22 @@ impl<'a> RightPanel<'a> {
                         theme.text_muted,
                     );
 
-                    // Queue controls are always real widgets, so Tab
-                    // reaches them; they are painted on hover or
-                    // keyboard focus and announced by screen readers.
-                    // 24px hit targets (WCAG 2.5.8 minimum): the glyphs
-                    // stay small, the clickable area does not.
-                    let up_rect = Rect::from_center_size(
-                        Pos2::new(rect.max.x - 64.0, cy),
-                        Vec2::new(24.0, 24.0),
-                    );
-                    let down_rect = Rect::from_center_size(
-                        Pos2::new(rect.max.x - 38.0, cy),
-                        Vec2::new(24.0, 24.0),
-                    );
-                    let can_up = orig_idx > start;
-                    let can_down = orig_idx + 1 < qlen;
-                    let up_resp = ui.interact(
-                        up_rect,
-                        ui.scope_id().with(("queue_up", orig_idx)),
-                        Sense::click(),
-                    );
-                    let down_resp = ui.interact(
-                        down_rect,
-                        ui.scope_id().with(("queue_down", orig_idx)),
-                        Sense::click(),
-                    );
-                    let del_resp = ui.interact(
-                        Rect::from_center_size(
-                            Pos2::new(rect.max.x - 12.0, cy),
-                            Vec2::new(24.0, 24.0),
-                        ),
-                        ui.scope_id().with(("queue_del", orig_idx)),
-                        Sense::click(),
-                    );
-                    up_resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            can_up,
-                            tr_args!("Move {title} up in the queue", "title" => &track.title),
-                        )
-                    });
-                    down_resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            can_down,
-                            tr_args!("Move {title} down in the queue", "title" => &track.title),
-                        )
-                    });
-                    del_resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            true,
-                            tr_args!("Remove {title} from the queue", "title" => &track.title),
-                        )
-                    });
-                    let controls_visible = item_resp.hovered()
-                        || up_resp.has_focus()
-                        || down_resp.has_focus()
-                        || del_resp.has_focus();
-
-                    if controls_visible {
-                        let up_hov = can_up && up_resp.hovered();
-                        let down_hov = can_down && down_resp.hovered();
-                        let up_col = if up_hov {
-                            theme.accent_highlight
-                        } else {
-                            theme.text_muted
-                        };
-                        let down_col = if down_hov {
-                            theme.accent_highlight
-                        } else {
-                            theme.text_muted
-                        };
-                        painter.text(
-                            up_rect.center(),
-                            egui::Align2::CENTER_CENTER,
-                            "↑",
-                            crate::theme::font(13.0),
-                            if can_up { up_col } else { theme.text_dim },
-                        );
-                        painter.text(
-                            down_rect.center(),
-                            egui::Align2::CENTER_CENTER,
-                            "↓",
-                            crate::theme::font(13.0),
-                            if can_down { down_col } else { theme.text_dim },
-                        );
-                        if can_up && up_resp.clicked() {
-                            action.move_queue = Some((orig_idx, -1));
-                            action.play_queue_index = None;
-                        }
-                        if can_down && down_resp.clicked() {
-                            action.move_queue = Some((orig_idx, 1));
-                            action.play_queue_index = None;
-                        }
-                        let del_rect = del_resp.rect;
-                        let del_hov = del_resp.hovered();
-                        let del_col = if del_hov {
-                            theme.accent_highlight
-                        } else {
-                            theme.text_muted
-                        };
-                        crate::components::icons::draw_window_close(
-                            ui,
-                            del_rect.shrink2(Vec2::new(2.0, 2.0)),
-                            del_col,
-                        );
-                        if del_resp.clicked() {
-                            action.remove_queue_index = Some(orig_idx);
-                            action.play_queue_index = None;
-                        }
+                    // Close is always visible and remains an independent click
+                    // target; it must not disappear while moving toward it.
+                    let del_hov = del_resp.hovered();
+                    let del_col = if del_hov {
+                        theme.accent_highlight
                     } else {
-                        painter.text(
-                            Pos2::new(rect.max.x - 4.0, cy),
-                            egui::Align2::RIGHT_CENTER,
-                            format_duration(track.duration_secs as f64),
-                            crate::theme::font(11.8),
-                            theme.text_muted,
-                        );
+                        theme.text_muted
+                    };
+                    crate::components::icons::draw_window_close(
+                        ui,
+                        del_rect.shrink2(Vec2::new(2.0, 2.0)),
+                        del_col,
+                    );
+                    if del_resp.clicked() {
+                        action.remove_queue_index = Some(orig_idx);
+                        action.play_queue_index = None;
                     }
                 }
             });

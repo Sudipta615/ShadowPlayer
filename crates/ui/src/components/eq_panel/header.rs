@@ -1,7 +1,7 @@
-//! Header bar for the Equalizer panel: title badge, status, persona pill,
-//! A/B audition toggle, curve undo/redo, and master enable switch.
+//! Header bar for the Equalizer panel: title badge, status, curve undo/redo,
+//! and master enable switch.
 
-use super::{controls::custom_toggle_switch, EqPanelActions, EqPanelState, EqTab, EqViewMode};
+use super::{controls::custom_toggle_switch, EqPanelActions, EqPanelState, EqTab};
 use crate::theme::Theme;
 use eframe::egui::{self, CornerRadius, Sense, Stroke, Vec2};
 
@@ -122,7 +122,8 @@ pub(super) fn render_header(
             let mut eq_active = state.eq_enabled;
             if custom_toggle_switch(ui, &mut eq_active, "Enable Equalizer", theme) {
                 state.eq_enabled = eq_active;
-                state.graphic_enabled = eq_active && state.eq_mode == audio_session::engine::config::EqMode::Graphic;
+                state.graphic_enabled =
+                    eq_active && state.eq_mode == audio_session::engine::config::EqMode::Graphic;
                 actions.eq_enabled_changed = Some(eq_active);
             }
             ui.label(
@@ -140,99 +141,8 @@ pub(super) fn render_header(
                 }),
             );
 
-            // Subtle vertical separator
-            let (sep_r, _) = ui.allocate_exact_size(Vec2::new(4.0, 18.0), Sense::hover());
-            ui.painter().line_segment(
-                [sep_r.center_top(), sep_r.center_bottom()],
-                Stroke::new(1.0, theme.border_subtle),
-            );
-
-            // View Mode Pill (Quick Tune vs Studio Pro)
-            let is_quick = state.view_mode == EqViewMode::QuickTune;
-            let view_btn = ui.add(
-                egui::Button::new(
-                    egui::RichText::new(if is_quick { "Quick Tune" } else { "Studio Pro" })
-                        .font(crate::theme::font(10.5))
-                        .strong()
-                        .color(theme.accent_highlight),
-                )
-                .fill(theme.accent_highlight.linear_multiply(0.12))
-                .stroke(Stroke::new(1.0, theme.accent_highlight.linear_multiply(0.4)))
-                .corner_radius(CornerRadius::same(theme.radius_sm))
-                .min_size(Vec2::new(0.0, 24.0)),
-            );
-            if view_btn
-                .on_hover_text(
-                    "Switch view between acoustic Quick Tune dashboard and full Studio Pro rack",
-                )
-                .clicked()
-            {
-                state.view_mode = if is_quick {
-                    EqViewMode::StudioPro
-                } else {
-                    EqViewMode::QuickTune
-                };
-            }
-
-            // A/B Audition Comparison Button
-            let ab_label = if state.is_auditioning_b {
-                "Slot B"
-            } else {
-                "Slot A"
-            };
-            let ab_btn = ui.add(
-                egui::Button::new(
-                    egui::RichText::new(format!("A/B: {}", ab_label))
-                        .font(crate::theme::font(10.5))
-                        .strong()
-                        .color(if state.is_auditioning_b {
-                            theme.accent_warm
-                        } else {
-                            theme.text_primary
-                        }),
-                )
-                .fill(if state.is_auditioning_b {
-                    theme.accent_warm.linear_multiply(0.18)
-                } else {
-                    theme.bg_pill
-                })
-                .stroke(Stroke::new(
-                    1.0,
-                    if state.is_auditioning_b {
-                        theme.accent_warm
-                    } else {
-                        theme.border_subtle
-                    },
-                ))
-                .corner_radius(CornerRadius::same(theme.radius_sm))
-                .min_size(Vec2::new(0.0, 24.0)),
-            );
-            if ab_btn
-                .on_hover_text(
-                    "A/B Audition: Instantly toggle between current tweaks (A) and a flat reference (B)",
-                )
-                .clicked()
-            {
-                state.toggle_ab_audition();
-                // `apply_snapshot` changes the panel model only. Every stage
-                // it restores has to be re-sent, or the toggle is silent: the
-                // old code pushed the graphic curve alone, so tone shelves, the
-                // parametric bank, width and balance never moved.
-                actions.eq_mode_changed = true;
-                actions.eq_bands_changed = true;
-                actions.graphic_eq_changed = true;
-                actions.eq_match_output_level_changed = Some(state.match_output_level);
-                actions.bass_shelf_changed = Some(state.bass_shelf_db);
-                actions.treble_shelf_changed = Some(state.treble_shelf_db);
-                actions.stereo_width_changed = Some(state.stereo_width);
-                actions.balance_changed = Some(state.balance);
-                actions.crossfeed_enabled_changed = Some(state.crossfeed_enabled);
-                actions.limiter_enabled_changed = Some(state.limiter_enabled);
-                actions.compressor_enabled_changed = Some(state.compressor_enabled);
-            }
-
             // Redo Button
-            let can_redo = !state.redo_stack.is_empty();
+            let can_redo = state.eq_enabled && !state.redo_stack.is_empty();
             let redo_btn = ui.add_enabled(
                 can_redo,
                 egui::Button::new(
@@ -254,7 +164,7 @@ pub(super) fn render_header(
             }
 
             // Undo Button
-            let can_undo = !state.undo_stack.is_empty();
+            let can_undo = state.eq_enabled && !state.undo_stack.is_empty();
             let undo_btn = ui.add_enabled(
                 can_undo,
                 egui::Button::new(

@@ -298,8 +298,44 @@ fn render_advanced_toggle_card(
         });
 }
 
+/// Compact variant used by Tone & Acoustics: slimmer padding and spacing,
+/// with exactly the same controls and response as [`render_slider_card`].
 #[allow(clippy::too_many_arguments)]
-pub(super) fn render_slider_card(
+pub(super) fn render_slim_slider_card(
+    ui: &mut egui::Ui,
+    width: f32,
+    title: &str,
+    info: &crate::components::info_box::InfoBoxContent,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    default_val: f32,
+    left_lbl: &str,
+    center_lbl: &str,
+    right_lbl: &str,
+    format_val: impl Fn(f32) -> String,
+    on_changed: impl FnMut(f32),
+    theme: &Theme,
+) {
+    render_slider_card_styled(
+        ui,
+        width,
+        title,
+        info,
+        value,
+        range,
+        default_val,
+        left_lbl,
+        center_lbl,
+        right_lbl,
+        format_val,
+        on_changed,
+        theme,
+        true,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_slider_card_styled(
     ui: &mut egui::Ui,
     width: f32,
     title: &str,
@@ -313,19 +349,30 @@ pub(super) fn render_slider_card(
     format_val: impl Fn(f32) -> String,
     mut on_changed: impl FnMut(f32),
     theme: &Theme,
+    slim: bool,
 ) {
+    let horizontal_padding = if slim {
+        theme.space_lg
+    } else {
+        theme.space_2xl
+    } as i8;
+    let vertical_padding = if slim { theme.space_sm } else { theme.space_lg } as i8;
+    let inner_gap = if slim {
+        theme.space_xxs
+    } else {
+        theme.space_xs
+    };
+    let add_space = if slim { 1.0 } else { 2.0 };
+
     egui::Frame::NONE
         .fill(theme.bg_card_hover)
         .stroke(Stroke::new(1.0, theme.border_card))
         .corner_radius(CornerRadius::same(theme.radius_lg))
-        .inner_margin(Margin::symmetric(
-            theme.space_2xl as i8,
-            theme.space_lg as i8,
-        ))
+        .inner_margin(Margin::symmetric(horizontal_padding, vertical_padding))
         .show(ui, |ui| {
             ui.set_width(width - 28.0);
             ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xs);
+                ui.spacing_mut().item_spacing = Vec2::new(0.0, inner_gap);
 
                 // Row 1: Title + Clickable Info Icon
                 ui.horizontal(|ui| {
@@ -368,7 +415,7 @@ pub(super) fn render_slider_card(
                 });
 
                 // Row 3: Gradient Slider
-                ui.add_space(2.0);
+                ui.add_space(add_space);
                 if gradient_horizontal_slider(ui, value, range.clone(), default_val, theme) {
                     on_changed(*value);
                 }

@@ -130,7 +130,7 @@ pub fn render_info_icon_button(
                     Pos2::ZERO,
                     Vec2::new(1280.0, 830.0),
                 ));
-        let box_width = 300.0_f32.min(screen_rect.width() - 40.0);
+        let box_width = 320.0_f32.min(screen_rect.width() - 40.0);
 
         // Position: prefer below-left of icon, clamped safely inside viewport
         let mut target_x = rect.left() - 10.0;
@@ -170,7 +170,8 @@ pub fn render_info_icon_button(
                     ));
 
                 let frame_resp = frame.show(ui, |ui| {
-                    ui.set_width(box_width);
+                    let inner_width = (box_width - 2.0 * theme.space_lg).max(120.0);
+                    ui.set_width(inner_width);
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_sm);
 
                     // 1. Header: Icon + Title + Subtitle + Close Button (✕)
@@ -212,13 +213,6 @@ pub fn render_info_icon_button(
                                     .strong()
                                     .color(theme.text_primary),
                             );
-                            if !content.subtitle.is_empty() {
-                                ui.label(
-                                    egui::RichText::new(content.subtitle)
-                                        .font(crate::theme::font(10.5))
-                                        .color(theme.accent_warm),
-                                );
-                            }
                         });
 
                         // Close button on right
@@ -267,41 +261,14 @@ pub fn render_info_icon_button(
                     ui.add_space(5.0);
 
                     // 2. Main Explanation Description
-                    ui.label(
-                        egui::RichText::new(content.description)
-                            .font(crate::theme::font(11.5))
-                            .color(theme.text_secondary),
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(content.description)
+                                .font(crate::theme::font(11.5))
+                                .color(theme.text_secondary),
+                        )
+                        .wrap(),
                     );
-
-                    // 3. Technical Detail Box
-                    if !content.technical_note.is_empty() {
-                        egui::Frame::NONE
-                            .fill(theme.bg_card_hover)
-                            .stroke(Stroke::new(1.0, theme.border_subtle))
-                            .corner_radius(CornerRadius::same(theme.radius_md))
-                            .inner_margin(Margin::symmetric(
-                                theme.space_lg as i8,
-                                theme.space_sm as i8,
-                            ))
-                            .show(ui, |ui| {
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xxs);
-                                    ui.horizontal(|ui| {
-                                        ui.label(
-                                            egui::RichText::new(tr!("ENGINE & DSP DYNAMICS"))
-                                                .font(crate::theme::font(9.5))
-                                                .strong()
-                                                .color(theme.accent),
-                                        );
-                                    });
-                                    ui.label(
-                                        egui::RichText::new(content.technical_note)
-                                            .font(crate::theme::font(10.5))
-                                            .color(theme.text_muted),
-                                    );
-                                });
-                            });
-                    }
 
                     // 4. Audiophile Pro-Tip / Recommendation Pill
                     if !content.recommendation.is_empty() {
@@ -314,7 +281,7 @@ pub fn render_info_icon_button(
                                 theme.space_sm as i8,
                             ))
                             .show(ui, |ui| {
-                                ui.horizontal(|ui| {
+                                ui.horizontal_wrapped(|ui| {
                                     ui.spacing_mut().item_spacing = Vec2::new(theme.space_xs, 0.0);
                                     ui.label(
                                         egui::RichText::new(tr!("RECOMMENDED:"))
@@ -322,10 +289,13 @@ pub fn render_info_icon_button(
                                             .strong()
                                             .color(theme.accent_warm),
                                     );
-                                    ui.label(
-                                        egui::RichText::new(content.recommendation)
-                                            .font(crate::theme::font(10.5))
-                                            .color(theme.text_primary),
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(content.recommendation)
+                                                .font(crate::theme::font(10.5))
+                                                .color(theme.text_primary),
+                                        )
+                                        .wrap(),
                                     );
                                 });
                             });

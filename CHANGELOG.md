@@ -7,13 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- **Cleaner equalizer.** Remove the rendered-but-ineffective Mid/Side card
-  and the optional Psychoacoustic Bass Enhancer from ShadowPlayer's EQ.
-  Restore cannot reactivate a saved Bass Enhancer setting. The tuned Bass
-  Shelf and Treble Shelf remain independently adjustable, with corner
-  frequency, Q/slope, gain, shared preamp, auto-headroom and output-level
-  matching; the one-click Bass Punch preset remains. Correct misleading EQ
-  help and dither copy. Legacy saved fields are accepted and dropped.
+- **Cleaner equalizer.** The Tone cards are slimmer; info popups show a
+  compact summary and wrapped recommendation; gain controls are hidden for
+  filter types that ignore gain. Tunable Bass Shelf and Treble Shelf gain,
+  corner frequency, Q/slope, shared preamp, auto-headroom and output-level
+  matching remain. EQ bypass disables every setting except the master switch.
+- **Accurate response curve.** The Graphic EQ canvas renders the realized
+  cascaded biquad, bass/treble, preamp response on a logarithmic frequency
+  axis instead of interpolating between slider nodes.
+- **Simpler queue.** Remove per-row up/down buttons in favor of drag-to-
+  rearrange. The close button is always visible and independently clickable.
+- Correct misleading EQ help, shelf copy, reset defaults, release metadata
+  and dither copy. Legacy saved fields are accepted and dropped.
+
+### Removed
+- Psychoacoustic Bass Enhancer controls, persistence, session dispatch and
+  saved-state restoration. Older saved Bass Enhancer settings cannot
+  invisibly reactivate the removed stage.
+- Rendered-but-ineffective Mid/Side card and its player/chain-preset fields.
+- **Bass Punch** one-click preset.
+- **Quick Tune / Studio Pro** dual view mode; all EQ settings are available
+  in the single Studio view.
+- **A/B** audition slots and snapshots.
+- Rendered-but-ineffective no-op controls.
 
 ## [0.35.0] - 2026-12-10
 
