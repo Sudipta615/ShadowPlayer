@@ -42,7 +42,7 @@
   <releases>
     <release version="0.35.0" date="2026-12-10">
       <description>
-        <p>Bass Punch, Bass Enhancer, improved EQ and BassSafe processing, optional output-level matching for auto headroom, cleaner bass, and stronger output protection.</p>
+        <p>Bass Punch, improved EQ and BassSafe processing, optional output-level matching for auto headroom, cleaner bass, and stronger output protection.</p>
       </description>
     </release>
     <release version="0.34.0" date="2026-12-07">

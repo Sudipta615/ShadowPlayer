@@ -65,6 +65,10 @@ impl AudioSession {
     /// Construct a new hardware audio session with specific configuration.
     pub fn with_config(mut config: EngineConfig) -> Result<Self, SessionError> {
         config.loudness.background_scan_enabled = false;
+        // The ShadowPlayer EQ no longer exposes the optional bass enhancer.
+        // Clear it on restore so an older saved configuration cannot keep the
+        // removed stage active invisibly.
+        config.bass_enhancer.enabled = false;
         let mut engine = AudioEngine::new(config)?;
         if let Err(e) = engine.start() {
             // Not fatal here: device-less machines (headless servers, CI)

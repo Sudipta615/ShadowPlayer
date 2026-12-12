@@ -93,11 +93,6 @@ impl AudioSession {
         self.handle.set_stereo_width(width);
     }
 
-    /// Apply the psychoacoustic bass enhancer's complete parameter block.
-    pub fn set_bass_enhancer(&self, config: engine::config::BassEnhancerConfig) {
-        self.handle.set_bass_enhancer(config);
-    }
-
     pub fn set_balance(&self, balance: f32) {
         self.handle.set_balance(balance);
     }
