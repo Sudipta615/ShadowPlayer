@@ -12,8 +12,7 @@ use serde::{Deserialize, Serialize};
 /// Bumped when a stored field's semantics change, so [`PersistentEqState::apply_to`]
 /// can migrate the blobs written by an older build. Version 1 reverses the
 /// default of `auto_headroom`; version 2 re-arms the output limiter that
-/// older builds defaulted off; version 3 adds the psychoacoustic bass
-/// enhancer; version 4 adds tunable independent Tone settings and upgrades
+/// older builds defaulted off; version 4 adds tunable independent Tone settings and upgrades
 /// untouched `Transparent / -1.0 dBFS` factory limiter settings to `BassSafe / -0.1 dBFS`.
 /// Version 6 adds opt-in output-level matching for automatic EQ headroom.
 const SCHEMA_VERSION: u32 = 6;
@@ -92,17 +91,8 @@ pub struct PersistentEqState {
     pub treble_freq_hz: f32,
     #[serde(default = "default_treble_q")]
     pub treble_q: f32,
-    pub midside_eq: bool,
     pub stereo_width: f32,
     pub balance: f32,
-    /// Psychoacoustic bass enhancer. Added in v3; a v2 blob reads back as
-    /// disabled with factory parameters.
-    pub bass_enhancer_enabled: bool,
-    pub bass_enhancer_crossover_hz: f32,
-    pub bass_enhancer_subsonic_cut_hz: f32,
-    pub bass_enhancer_drive: f32,
-    pub bass_enhancer_harmonics_mix: f32,
-    pub bass_enhancer_direct_sub_mix: f32,
     pub dither_enabled: bool,
     pub limiter_enabled: bool,
     pub limiter_mode: LimiterMode,
@@ -165,15 +155,8 @@ impl From<&EqPanelState> for PersistentEqState {
             treble_shelf_db: s.treble_shelf_db,
             treble_freq_hz: s.treble_freq_hz,
             treble_q: s.treble_q,
-            midside_eq: s.midside_eq,
             stereo_width: s.stereo_width,
             balance: s.balance,
-            bass_enhancer_enabled: s.bass_enhancer_enabled,
-            bass_enhancer_crossover_hz: s.bass_enhancer_crossover_hz,
-            bass_enhancer_subsonic_cut_hz: s.bass_enhancer_subsonic_cut_hz,
-            bass_enhancer_drive: s.bass_enhancer_drive,
-            bass_enhancer_harmonics_mix: s.bass_enhancer_harmonics_mix,
-            bass_enhancer_direct_sub_mix: s.bass_enhancer_direct_sub_mix,
             dither_enabled: s.dither_enabled,
             limiter_enabled: s.limiter_enabled,
             limiter_mode: s.limiter_mode,
@@ -278,21 +261,8 @@ impl PersistentEqState {
         state.treble_shelf_db = self.treble_shelf_db;
         state.treble_freq_hz = self.treble_freq_hz;
         state.treble_q = self.treble_q;
-        // Mid/Side is not available: the engine feeds one shared curve to
-        // mid and side, which is identical to L/R filtering. A snapshot that
-        // stored the old toggle must not resurrect it — the engine would then
-        // report a mode change (and drop the bit-perfect claim) for something
-        // that does not alter the audio. The field stays in the struct so a
-        // future dual-bank implementation can read it back.
-        state.midside_eq = false;
         state.stereo_width = self.stereo_width;
         state.balance = self.balance;
-        state.bass_enhancer_enabled = self.bass_enhancer_enabled;
-        state.bass_enhancer_crossover_hz = self.bass_enhancer_crossover_hz;
-        state.bass_enhancer_subsonic_cut_hz = self.bass_enhancer_subsonic_cut_hz;
-        state.bass_enhancer_drive = self.bass_enhancer_drive;
-        state.bass_enhancer_harmonics_mix = self.bass_enhancer_harmonics_mix;
-        state.bass_enhancer_direct_sub_mix = self.bass_enhancer_direct_sub_mix;
         state.dither_enabled = self.dither_enabled;
         state.limiter_enabled = self.limiter_enabled;
         state.limiter_mode = self.limiter_mode;

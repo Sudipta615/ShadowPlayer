@@ -116,40 +116,42 @@ fn a_pre_v2_snapshot_re_arms_the_output_limiter() {
 }
 
 #[test]
-fn a_pre_v3_snapshot_restores_the_bass_enhancer_disabled_with_factory_values() {
-    // v3 adds the psychoacoustic bass enhancer. A v2 blob has no record of
-    // it, which is distinguishable from any choice — it could not have made
-    // one. The enhancer therefore comes back **off** with factory parameters,
-    // and nothing else in the saved EQ curve is touched.
+fn legacy_bass_enhancer_fields_are_ignored_and_dropped() {
     let mut legacy_json = serde_json::to_value(PersistentEqState::default()).unwrap();
     let obj = legacy_json.as_object_mut().unwrap();
     obj.insert("schema_version".into(), serde_json::json!(2));
-    obj.remove("bass_enhancer_enabled");
-    obj.remove("bass_enhancer_crossover_hz");
-    obj.remove("bass_enhancer_subsonic_cut_hz");
-    obj.remove("bass_enhancer_drive");
-    obj.remove("bass_enhancer_harmonics_mix");
-    obj.remove("bass_enhancer_direct_sub_mix");
-    // Prove other saved fields survive a v2→v3 migration untouched.
+    obj.insert("bass_enhancer_enabled".into(), serde_json::json!(true));
+    obj.insert(
+        "bass_enhancer_crossover_hz".into(),
+        serde_json::json!(120.0),
+    );
+    obj.insert(
+        "bass_enhancer_subsonic_cut_hz".into(),
+        serde_json::json!(40.0),
+    );
+    obj.insert("bass_enhancer_drive".into(), serde_json::json!(4.0));
+    obj.insert("bass_enhancer_harmonics_mix".into(), serde_json::json!(0.8));
+    obj.insert(
+        "bass_enhancer_direct_sub_mix".into(),
+        serde_json::json!(0.5),
+    );
     obj.insert("stereo_width".into(), serde_json::json!(1.35));
     obj.insert("bass_shelf_db".into(), serde_json::json!(4.1));
     let legacy: PersistentEqState = serde_json::from_value(legacy_json).unwrap();
 
     let mut state = EqPanelState::default();
     legacy.apply_to(&mut state);
-    assert!(!state.bass_enhancer_enabled);
-    assert_eq!(state.bass_enhancer_crossover_hz, 80.0);
-    assert_eq!(state.bass_enhancer_subsonic_cut_hz, 30.0);
-    assert_eq!(state.bass_enhancer_drive, 1.5);
-    assert_eq!(state.bass_enhancer_harmonics_mix, 0.35);
-    assert_eq!(state.bass_enhancer_direct_sub_mix, 1.0);
     assert_eq!(state.stereo_width, 1.35);
     assert_eq!(state.bass_shelf_db, 4.1);
 
-    // Writing it back stamps v5; the defaults are then real persisted values.
-    let written = PersistentEqState::from(&state);
-    assert_eq!(written.schema_version, 6);
-    assert!(!written.bass_enhancer_enabled);
+    let written = serde_json::to_value(PersistentEqState::from(&state)).unwrap();
+    let written_obj = written.as_object().unwrap();
+    assert!(!written_obj.contains_key("bass_enhancer_enabled"));
+    assert!(!written_obj.contains_key("bass_enhancer_crossover_hz"));
+    assert!(!written_obj.contains_key("bass_enhancer_subsonic_cut_hz"));
+    assert!(!written_obj.contains_key("bass_enhancer_drive"));
+    assert!(!written_obj.contains_key("bass_enhancer_harmonics_mix"));
+    assert!(!written_obj.contains_key("bass_enhancer_direct_sub_mix"));
 }
 
 #[test]
@@ -185,21 +187,6 @@ fn a_pre_v4_snapshot_upgrades_factory_limiter_to_bass_safe_and_populates_tone() 
     custom.apply_to(&mut state2);
     assert_eq!(state2.limiter_mode, LimiterMode::Mastering);
     assert!((state2.limiter_ceiling_db - (-0.5)).abs() < 1e-5);
-}
-
-#[test]
-fn a_persisted_midside_toggle_is_not_restored() {
-    // The control is unavailable because one shared curve for mid and side is
-    // identical to L/R filtering. A stale snapshot holding the old toggle must
-    // not bring it back: the engine would report a mode change — and drop the
-    // bit-perfect claim — for something inaudible.
-    let legacy = PersistentEqState {
-        midside_eq: true,
-        ..Default::default()
-    };
-    let mut state = EqPanelState::default();
-    legacy.apply_to(&mut state);
-    assert!(!state.midside_eq);
 }
 
 #[test]

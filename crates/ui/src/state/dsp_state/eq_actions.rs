@@ -80,14 +80,8 @@ impl DspState {
                 session.set_treble_shelf(v);
             }
         }
-        if let Some(b) = eq_actions.midside_eq_changed {
-            session.set_midside_eq(b);
-        }
         if let Some(v) = eq_actions.stereo_width_changed {
             session.set_stereo_width(v);
-        }
-        if eq_actions.bass_enhancer_changed {
-            session.set_bass_enhancer(self.eq_panel.bass_enhancer_config());
         }
         if let Some(v) = eq_actions.balance_changed {
             session.set_balance(v);

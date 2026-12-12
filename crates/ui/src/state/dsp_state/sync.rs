@@ -344,9 +344,7 @@ impl DspState {
         // Tone.
         session.set_tone_config(eq.tone_config());
         session.set_stereo_width(eq.stereo_width);
-        session.set_bass_enhancer(eq.bass_enhancer_config());
         session.set_balance(eq.balance);
-        session.set_midside_eq(eq.midside_eq);
         session.set_dither_enabled(eq.dither_enabled);
 
         // Dynamics.

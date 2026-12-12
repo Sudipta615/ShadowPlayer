@@ -20,7 +20,6 @@ fn is_tab_stage_active(tab: EqTab, state: &EqPanelState) -> bool {
                 || state.treble_shelf_db.abs() > 0.05
                 || (state.stereo_width - 1.0).abs() > 0.05
                 || state.balance.abs() > 0.05
-                || state.midside_eq
         }
         EqTab::Dynamics => state.limiter_enabled || state.compressor_enabled,
         EqTab::Filters => state.crossfeed_enabled || state.correction_enabled,

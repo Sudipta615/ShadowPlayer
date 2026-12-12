@@ -751,7 +751,6 @@ impl ShadowPlayerApp {
                         crate::components::eq_panel::EqTab::Advanced;
                     self.dsp_state.eq_panel.extended_range = false;
                     self.dsp_state.eq_panel.auto_headroom = true;
-                    self.dsp_state.eq_panel.midside_eq = false;
                     self.dsp_state.eq_panel.graphic_preamp_db = 0.0;
                 } else if std::env::var("SHADOWPLAYER_EVAL_EQ_DEFAULT").is_err() {
                     self.dsp_state.eq_panel.selected_preset =

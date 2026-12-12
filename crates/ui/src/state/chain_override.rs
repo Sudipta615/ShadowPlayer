@@ -183,8 +183,7 @@ fn eq_section(key: &str) -> &'static str {
             "Graphic EQ"
         }
         "tone_enabled" | "bass_shelf_db" | "bass_freq_hz" | "bass_q" | "treble_shelf_db"
-        | "treble_freq_hz" | "treble_q" | "midside_eq" | "stereo_width" | "balance"
-        | "dither_enabled" => "Tone",
+        | "treble_freq_hz" | "treble_q" | "stereo_width" | "balance" | "dither_enabled" => "Tone",
         "limiter_enabled"
         | "limiter_mode"
         | "limiter_true_peak"
@@ -223,7 +222,6 @@ fn label_for(key: &str) -> String {
         "treble_shelf_db" => tr!("Treble shelf"),
         "treble_freq_hz" => tr!("Treble Frequency"),
         "treble_q" => tr!("Treble Slope (Q)"),
-        "midside_eq" => tr!("Mid/side EQ"),
         "stereo_width" => tr!("Stereo width"),
         "dither_enabled" => tr!("Dither"),
         "limiter_enabled" => tr!("Enabled"),

@@ -302,7 +302,6 @@ pub fn show_bit_perfect_modal(
                             || tone.treble_shelf_db.abs() > 0.05
                             || (tone.stereo_width - 1.0).abs() > 0.05
                             || tone.balance.abs() > 0.05
-                            || tone.midside_eq
                         {
                             let details = format!(
                                 "Bass {:+.1} dB, Treble {:+.1} dB, Width {:.0}%",

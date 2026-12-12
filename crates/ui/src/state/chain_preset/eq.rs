@@ -59,7 +59,6 @@ pub struct ChainEq {
     pub treble_freq_hz: f32,
     #[serde(default = "default_chain_treble_q")]
     pub treble_q: f32,
-    pub midside_eq: bool,
     pub stereo_width: f32,
     pub balance: f32,
     pub dither_enabled: bool,
@@ -127,7 +126,6 @@ impl ChainEq {
             treble_shelf_db: panel.treble_shelf_db,
             treble_freq_hz: panel.treble_freq_hz,
             treble_q: panel.treble_q,
-            midside_eq: panel.midside_eq,
             stereo_width: panel.stereo_width,
             balance: panel.balance,
             dither_enabled: panel.dither_enabled,
@@ -218,7 +216,6 @@ impl ChainEq {
         panel.treble_shelf_db = self.treble_shelf_db;
         panel.treble_freq_hz = self.treble_freq_hz;
         panel.treble_q = self.treble_q;
-        panel.midside_eq = self.midside_eq;
         panel.stereo_width = self.stereo_width;
         panel.balance = self.balance;
         panel.dither_enabled = self.dither_enabled;

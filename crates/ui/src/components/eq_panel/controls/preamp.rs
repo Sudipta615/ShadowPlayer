@@ -290,8 +290,6 @@ fn apply_reset(state: &mut EqPanelState, actions: &mut EqPanelActions, tab: EqTa
             actions.eq_auto_headroom_changed = Some(false);
             state.match_output_level = false;
             actions.eq_match_output_level_changed = Some(false);
-            state.midside_eq = false;
-            actions.midside_eq_changed = Some(false);
             state.dither_enabled = false;
             actions.dither_enabled_changed = Some(false);
         }

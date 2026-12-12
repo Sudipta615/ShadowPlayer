@@ -588,11 +588,3 @@ pub const INFO_STREAM_CAPTURE: InfoBoxContent = InfoBoxContent {
     technical_note: "Streams PCM frames through a ringbuffer directly to a non-blocking background disk writer with zero audio thread latency.",
     recommendation: "Ideal for recording processed audio, EQ sessions, or live spatial mixes.",
 };
-
-pub const INFO_BASS_ENHANCER: InfoBoxContent = InfoBoxContent {
-    title: "Psychoacoustic Bass Enhancer",
-    subtitle: "Missing Fundamental Bass Synthesis",
-    description: "Makes sub-bass feel deeper on small speakers and headphones. The stage extracts frequencies below the crossover, generates aligned 2nd and 3rd harmonics, and mixes them into the 80–140 Hz region, letting the listener reconstruct the low pitch without cone excursion.",
-    technical_note: "Linkwitz-Riley 4th-order crossover splits sub and dry paths; a subsonic high-pass removes rumble; an asymmetrical polynomial shaper (Drive) synthesizes harmonics, DC-blocked and bandpassed; output sums dry highs + scaled original sub (Direct Sub Mix) + generated harmonics (Harmonic Mix). Bit-perfect output cannot hold while it is active.",
-    recommendation: "Off by default. Enable for a small-transducer system or a track whose bass lacks punch; start with crossover ~80 Hz, subsonic ~30 Hz, drive ~1.5, harmonic mix ~0.35, direct sub ~1.0, then pull Direct Sub back if low end sounds muddy.",
-};

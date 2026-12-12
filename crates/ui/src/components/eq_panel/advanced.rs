@@ -126,65 +126,16 @@ pub(super) fn render_advanced_tab(
             theme,
         );
 
-        // Row 3: Mid/Side Processing & TPDF Dithering
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
-
-            // Card 3: Mid/Side Processing — shown as unavailable.
-            //
-            // The engine runs one shared curve for mid and side. A linear
-            // filter with the same coefficients on both channels commutes with
-            // the L/R↔M/S matrix, so the toggle is mathematically identical to
-            // filtering L/R and changes nothing audible. Rendering a control
-            // that silently does nothing is exactly what the honesty contract
-            // bans, so the card is disabled and says why until the engine can
-            // carry two independent curves.
-            let mut ms = false;
-            ui.add_enabled_ui(false, |ui| {
-                render_advanced_toggle_card(
-                    ui,
-                    card_w,
-                    "Mid/Side Processing (M/S)",
-                    &crate::components::info_box::INFO_MIDSIDE_EQ,
-                    "Unavailable: the EQ applies one shared curve to mid and side, which is identical to L/R filtering. Independent centre/side curves are not implemented yet.",
-                    "Unavailable",
-                    false,
-                    &mut ms,
-                    |_| {},
-                    theme,
-                );
-            });
-
-            // Card 4: TPDF Triangular Dithering
-            if two_col {
-                let mut dit = state.dither_enabled;
-                render_advanced_toggle_card(
-                    ui,
-                    card_w,
-                    "TPDF Triangular Dithering",
-                    &crate::components::info_box::INFO_DITHER,
-                    "High-resolution noise shaping that eliminates low-level quantization distortion on 32-bit float output.",
-                    if dit { "32-bit TPDF Active" } else { "Truncation Mode" },
-                    dit,
-                    &mut dit,
-                    |v| {
-                        state.dither_enabled = v;
-                        actions.dither_enabled_changed = Some(v);
-                    },
-                    theme,
-                );
-            }
-        });
-
-        if !two_col {
+        // Row 3: TPDF Triangular Dithering
+        {
             let mut dit = state.dither_enabled;
             render_advanced_toggle_card(
                 ui,
-                card_w,
+                ui.available_width(),
                 "TPDF Triangular Dithering",
                 &crate::components::info_box::INFO_DITHER,
-                "High-resolution noise shaping that eliminates low-level quantization distortion on 32-bit float output.",
-                if dit { "32-bit TPDF Active" } else { "Truncation Mode" },
+                "Adds triangular dither before quantized output to reduce low-level quantization artifacts. Leave it off for 32-bit float output.",
+                if dit { "TPDF Active" } else { "Off" },
                 dit,
                 &mut dit,
                 |v| {
