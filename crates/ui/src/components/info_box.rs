@@ -384,7 +384,7 @@ pub const INFO_EQ_PRESETS: InfoBoxContent = InfoBoxContent {
 pub const INFO_BASS_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Bass Shelf Filter",
     subtitle: "Independent Low-Frequency Punch",
-    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. The 100 Hz corner and 1.10 slope put a heavy boost on the kick, then leave the 150–250 Hz low-mid alone instead of thickening it.",
+    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. The 100 Hz corner and 1.10 slope put a heavy boost on the kick while releasing the low-mid instead of thickening it.",
     technical_note: "A +12 dB setting reaches +10 dB at 80 Hz and +6 dB at 100 Hz, is back to 0 dB at 150 Hz, and dips ≈1 dB around 200 Hz — the shelf's controlled overshoot, which is what reads as punch. Includes an automatic 22 Hz subsonic rumble cut during heavy boosts so sub-audible energy does not steal limiter headroom.",
     recommendation: "Dial in +3 to +12 dB with Dynamic Bass limiting ON for clean, thumpy woofer punch without vocal suppression.",
 };
