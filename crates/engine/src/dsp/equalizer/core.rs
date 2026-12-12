@@ -978,6 +978,9 @@ impl ParametricEq {
         if !freq_hz.is_finite() || freq_hz <= 0.0 {
             return 0.0;
         }
+        if !self.enabled && !self.is_tone_active() {
+            return 0.0;
+        }
         let sr = if self.sample_rate.is_finite() && self.sample_rate > 0.0 {
             self.sample_rate
         } else {
