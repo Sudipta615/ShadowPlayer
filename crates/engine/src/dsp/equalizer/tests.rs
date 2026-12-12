@@ -428,3 +428,64 @@ fn a_ladder_shelf_endpoint_uses_a_shelf_slope_not_the_peaking_q() {
         "a shelf must not cut above its corner, got {above_corner:.2} dB at 63 Hz"
     );
 }
+
+/// The curve renderer reads the same cascade the audio path realizes, not an
+/// interpolation between slider nodes.
+#[test]
+fn frequency_response_db_reports_the_realized_peaking_response() {
+    let mut eq = ParametricEq::new(1, 48_000.0);
+    eq.set_enabled(true);
+    eq.set_band(0, EqBandParams::peaking(1_000.0, 12.0, 1.0));
+    eq.set_preamp_db(-3.0);
+
+    let center = eq.frequency_response_db(1_000.0);
+    let off_band = eq.frequency_response_db(100.0);
+    assert!((center - 9.0).abs() < 0.05, "center={center}");
+    assert!(off_band < center - 4.0, "off_band={off_band}");
+    assert_eq!(eq.frequency_response_db(f32::NAN), 0.0);
+}
+
+/// Block processing is an optimization only; it must not choose a different
+/// EQ path from sample-at-a-time processing when EQ and Tone overlap.
+#[test]
+fn block_processing_matches_sample_processing_with_eq_and_tone() {
+    let sr = 48_000.0;
+    let mut block = ParametricEq::new(4, sr);
+    let mut sample = ParametricEq::new(4, sr);
+    for eq in [&mut block, &mut sample] {
+        eq.set_enabled(true);
+        eq.set_tone_enabled(true);
+        eq.set_bass_tone(8.0, 120.0, 0.9);
+        eq.set_treble_tone(5.0, 9_000.0, 0.8);
+        eq.set_band(0, EqBandParams::peaking(500.0, 4.0, 1.2));
+    }
+
+    let n = 4800;
+    let mut input_l = vec![0.0f64; n];
+    let mut input_r = vec![0.0f64; n];
+    for i in 0..n {
+        input_l[i] = (i as f64 * 0.03).sin() * 0.4;
+        input_r[i] = (i as f64 * 0.04).cos() * 0.3;
+    }
+    let mut block_l = input_l.clone();
+    let mut block_r = input_r.clone();
+    block.process_block_f64(&mut block_l, &mut block_r);
+
+    let mut sample_l = Vec::with_capacity(n);
+    let mut sample_r = Vec::with_capacity(n);
+    for i in 0..n {
+        let (l, r) = sample.process_f64(input_l[i], input_r[i]);
+        sample_l.push(l);
+        sample_r.push(r);
+    }
+
+    let max_error = (0..n)
+        .flat_map(|i| {
+            [
+                (block_l[i] - sample_l[i]).abs(),
+                (block_r[i] - sample_r[i]).abs(),
+            ]
+        })
+        .fold(0.0f64, f64::max);
+    assert!(max_error < 1e-9, "max_error={max_error}");
+}

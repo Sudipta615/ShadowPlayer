@@ -968,6 +968,41 @@ impl ParametricEq {
         coeffs
     }
 
+    /// Total steady-state magnitude at `freq_hz`, in dB, for curve display.
+    ///
+    /// This evaluates the same biquad cascade the audio path runs — including
+    /// active bass/treble shelves — rather than interpolating slider nodes.
+    /// The value includes preamp but excludes output protection, auto-headroom
+    /// reservation, matching and post-gain: it describes the EQ curve itself.
+    pub fn frequency_response_db(&self, freq_hz: f32) -> f32 {
+        if !freq_hz.is_finite() || freq_hz <= 0.0 {
+            return 0.0;
+        }
+        let sr = if self.sample_rate.is_finite() && self.sample_rate > 0.0 {
+            self.sample_rate
+        } else {
+            44_100.0
+        };
+        let nyquist = sr * 0.5;
+        let freq = freq_hz.min(nyquist);
+        let active_coeffs = self.active_band_coeffs(sr);
+        let mut magnitude = 1.0f64;
+        for coeffs in active_coeffs {
+            magnitude *= coeffs.evaluate_magnitude(freq, sr);
+        }
+        let curve_db = if magnitude > 1e-12 {
+            20.0 * magnitude.log10()
+        } else {
+            -240.0
+        };
+        let total_db = curve_db + self.preamp_db as f64;
+        if total_db.is_finite() {
+            total_db.clamp(-240.0, 120.0) as f32
+        } else {
+            0.0
+        }
+    }
+
     /// Compute the maximum combined magnitude response (in dB) of all cascaded EQ bands
     /// across the audible spectrum (20 Hz to 20 kHz) at the given sample rate.
     ///

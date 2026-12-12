@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Cleaner equalizer.** Remove the rendered-but-ineffective Mid/Side card
+  and the optional Psychoacoustic Bass Enhancer from ShadowPlayer's EQ.
+  Restore cannot reactivate a saved Bass Enhancer setting. The tuned Bass
+  Shelf and Treble Shelf remain independently adjustable, with corner
+  frequency, Q/slope, gain, shared preamp, auto-headroom and output-level
+  matching; the one-click Bass Punch preset remains. Correct misleading EQ
+  help and dither copy. Legacy saved fields are accepted and dropped.
+
 ## [0.35.0] - 2026-12-10
 
 *Released with audio-engine 1.16.0. The player and the engine are versioned

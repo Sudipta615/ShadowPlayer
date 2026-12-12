@@ -1,5 +1,5 @@
-//! The graphic-EQ frequency-response canvas: grid, nodes, spline, keyboard
-//! editing, and the drawing helpers the curve needs.
+//! The graphic-EQ frequency-response canvas: logarithmic grid, nodes,
+//! accurate cascaded response, keyboard editing, and drawing helpers.
 
 use super::presets::EqPreset;
 use super::{EqPanelActions, EqPanelState};
@@ -7,7 +7,7 @@ use crate::theme::Theme;
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. Spline EQ Canvas (Scales to 10, 15, 31, 64 Bands)
+// 5. Frequency-Response Canvas (Scales to 10, 15, 31, 64 Bands)
 // ─────────────────────────────────────────────────────────────────────────────
 
 pub(super) fn render_spline_eq_canvas(
@@ -73,7 +73,7 @@ pub(super) fn render_spline_eq_canvas(
         &[12.0, 6.0, 0.0, -6.0, -12.0]
     };
     let y_for_db = |db: f32| -> f32 {
-        let norm = (db - (-max_db)) / (2.0 * max_db);
+        let norm = ((db - (-max_db)) / (2.0 * max_db)).clamp(0.0, 1.0);
         plot_rect.bottom() - norm * plot_rect.height()
     };
 
@@ -116,7 +116,19 @@ pub(super) fn render_spline_eq_canvas(
 
     let freqs = state.graphic_layout.frequencies();
     let num_bands = freqs.len().clamp(1, 64);
-    let col_w = plot_rect.width() / num_bands as f32;
+    let freq_min = freqs.first().copied().unwrap_or(20.0).max(1.0);
+    let freq_max = freqs
+        .iter()
+        .copied()
+        .fold(freq_min, f32::max)
+        .max(freq_min * 1.01);
+    let log_freq_min = freq_min.ln();
+    let log_freq_span = (freq_max.ln() - log_freq_min).max(0.001);
+    let x_for_freq = |freq: f32| {
+        let freq = freq.clamp(freq_min, freq_max);
+        let t = (freq.ln() - log_freq_min) / log_freq_span;
+        plot_rect.left() + t * plot_rect.width()
+    };
 
     // Keyboard editing: Tab focuses the graph, Left/Right choose a band,
     // Up/Down move its gain, Home resets it. Every change goes through the
@@ -171,10 +183,21 @@ pub(super) fn render_spline_eq_canvas(
     let pointer_pos = ui.input(|i| i.pointer.interact_pos());
 
     for i in 0..num_bands {
-        let center_x = plot_rect.left() + (i as f32 + 0.5) * col_w;
+        let freq_val = freqs.get(i).copied().unwrap_or(1000.0);
+        let center_x = x_for_freq(freq_val);
+        let prev_x = if i == 0 {
+            plot_rect.left()
+        } else {
+            (x_for_freq(freqs[i - 1]) + center_x) * 0.5
+        };
+        let next_x = if i + 1 == num_bands {
+            plot_rect.right()
+        } else {
+            (x_for_freq(freqs[i + 1]) + center_x) * 0.5
+        };
         let band_rect = Rect::from_min_max(
-            Pos2::new(center_x - col_w * 0.5, plot_rect.top()),
-            Pos2::new(center_x + col_w * 0.5, plot_rect.bottom()),
+            Pos2::new(prev_x, plot_rect.top()),
+            Pos2::new(next_x, plot_rect.bottom()),
         );
 
         // Interactive Drag / Click for this band
@@ -275,7 +298,7 @@ pub(super) fn render_spline_eq_canvas(
         }
     }
 
-    // Continuous Catmull-Rom Spline Curve passing through all nodes
+    // Accurate cascaded biquad response on a logarithmic frequency axis.
     let segments_per_band = if num_bands <= 15 {
         16
     } else if num_bands <= 32 {
@@ -283,9 +306,30 @@ pub(super) fn render_spline_eq_canvas(
     } else {
         4
     };
-    let spline_pts = catmull_rom_spline(&node_positions, segments_per_band);
+    let response_samples = (num_bands * segments_per_band).clamp(64, 512);
+    let mut graphic =
+        audio_session::engine::dsp::graphic_eq::GraphicEq::new(state.graphic_layout.clone());
+    let active_len = num_bands.min(state.graphic_gains.len());
+    let active_gains = state.graphic_gains[..active_len].to_vec();
+    graphic.set_state(
+        state.graphic_layout.clone(),
+        &active_gains,
+        state.preamp_db,
+        true,
+    );
+    let mut response_eq = graphic.compile(48_000.0);
+    response_eq.set_tone_enabled(state.tone_enabled);
+    response_eq.set_bass_tone(state.bass_shelf_db, state.bass_freq_hz, state.bass_q);
+    response_eq.set_treble_tone(state.treble_shelf_db, state.treble_freq_hz, state.treble_q);
+    let mut spline_pts = Vec::with_capacity(response_samples + 1);
+    for sample in 0..=response_samples {
+        let t = sample as f32 / response_samples as f32;
+        let freq = (log_freq_min + t * log_freq_span).exp();
+        let db = response_eq.frequency_response_db(freq);
+        spline_pts.push(Pos2::new(x_for_freq(freq), y_for_db(db)));
+    }
 
-    // Glowing acoustic energy fill between zero-dB line and the spline curve
+    // Glowing acoustic energy fill between zero-dB line and the response curve
     let zero_y = y_for_db(0.0);
     if spline_pts.len() >= 2 {
         let mut fill_mesh = egui::Mesh::default();
@@ -488,45 +532,4 @@ fn draw_vertical_gradient_line(
             Stroke::new(thickness, col),
         );
     }
-}
-
-fn catmull_rom_spline(points: &[Pos2], segments: usize) -> Vec<Pos2> {
-    if points.len() < 2 {
-        return points.to_vec();
-    }
-    let n = points.len();
-    let mut result = Vec::with_capacity(n * segments);
-
-    for i in 0..n - 1 {
-        let p0 = if i == 0 { points[0] } else { points[i - 1] };
-        let p1 = points[i];
-        let p2 = points[i + 1];
-        let p3 = if i + 2 < n {
-            points[i + 2]
-        } else {
-            points[i + 1]
-        };
-
-        for step in 0..segments {
-            let t = step as f32 / segments as f32;
-            let t2 = t * t;
-            let t3 = t2 * t;
-
-            let x = 0.5
-                * ((2.0 * p1.x)
-                    + (-p0.x + p2.x) * t
-                    + (2.0 * p0.x - 5.0 * p1.x + 4.0 * p2.x - p3.x) * t2
-                    + (-p0.x + 3.0 * p1.x - 3.0 * p2.x + p3.x) * t3);
-
-            let y = 0.5
-                * ((2.0 * p1.y)
-                    + (-p0.y + p2.y) * t
-                    + (2.0 * p0.y - 5.0 * p1.y + 4.0 * p2.y - p3.y) * t2
-                    + (-p0.y + 3.0 * p1.y - 3.0 * p2.y + p3.y) * t3);
-
-            result.push(Pos2::new(x, y));
-        }
-    }
-    result.push(*points.last().unwrap());
-    result
 }
