@@ -354,16 +354,16 @@ pub const INFO_EQ_PRESETS: InfoBoxContent = InfoBoxContent {
 pub const INFO_BASS_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Bass Shelf Filter",
     subtitle: "Independent Low-Frequency Punch",
-    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. Positive boost adds kick punch while a proportional low-mid cut reduces mud; output protection guards peaks. Slight dB changes remain effective.",
-    technical_note: "A +12 dB setting reaches +10 dB at 80 Hz and +6 dB at 100 Hz, is back to 0 dB at 150 Hz, and dips ≈1 dB around 200 Hz — the shelf's controlled overshoot, which is what reads as punch. Includes an automatic 22 Hz subsonic rumble cut during heavy boosts so sub-audible energy does not steal limiter headroom.",
+    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. Positive boost adds kick punch plus a proportional sub-weight shelf (roughly 45 Hz at the factory corner, tracking the bass frequency) and a small 160 Hz punch fill, while a proportional low-mid cut reduces mud; output protection guards peaks. Slight dB changes remain effective.",
+    technical_note: "At +12 dB the realized contour is about +16 dB at 40 Hz, +15 dB at 60 Hz, +12 dB at 80 Hz, +9 dB at the 100 Hz corner, +4 dB near 150 Hz, and −5 dB around 400 Hz, releasing to about −1.5 dB at 800 Hz — heavy weight and kick punch without 300–600 Hz thickness. The sub-weight companion carries 40% of the shelf move (capped at +8 dB), the punch fill 45% (capped at +6 dB), and a proportional clarity cut removes up to 6 dB of low-mid so the boost survives the output limiter instead of being turned back down. A 16 Hz subsonic rumble cut arms above +1 dB and also when a low EQ band boosts, so energy below the audible bass region does not steal limiter headroom. The rendered response curve shows the full realized shape.",
     recommendation: "Dial in +3 to +12 dB with Dynamic Bass limiting ON for clean, thumpy woofer punch without vocal suppression.",
 };
 
 pub const INFO_TREBLE_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Treble Shelf Filter",
     subtitle: "Independent High-Frequency Air & Detail",
-    description: "Independent shelving filter adjusting brilliance and air above the cutoff (default 10 kHz, Q 0.71; tunable 4–16 kHz), decoupled from Graphic/Parametric EQ bypass.",
-    technical_note: "Targets upper-treble harmonics well above the 2–7 kHz vocal sibilance band so vocals stay smooth while instruments and hi-hats sparkle.",
+    description: "Independent shelving filter adjusting brilliance and air above the cutoff (default 10 kHz, Q 0.71; tunable 4–16 kHz), decoupled from Graphic/Parametric EQ bypass. A proportional presence fill (4.5 kHz at the factory corner, tracking the treble frequency) makes small treble moves audible while the shelf supplies the requested upper-treble air.",
+    technical_note: "The presence fill carries 22% of the shelf move (capped at ±3 dB) in the 4–5 kHz clarity band, so small moves change both presence and air; the high shelf still handles 8–16 kHz sparkle. The rendered curve includes both, and only the requested shelf gain is shown in the numeric readout.",
     recommendation: "+1.5 to +6.0 dB adds crisp detail; lower frequency toward 6 kHz only if more mid-treble presence is needed.",
 };
 

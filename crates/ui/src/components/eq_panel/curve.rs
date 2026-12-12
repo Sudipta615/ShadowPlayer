@@ -61,13 +61,14 @@ pub(super) fn render_spline_eq_canvas(
         ),
     );
 
-    // Horizontal Reference dB Lines (+24, +12, 0, -12, -24 if extended; else +12, +6, 0, -6, -12)
-    let max_db = if state.extended_range {
-        24.0_f32
-    } else {
-        12.0_f32
-    };
-    let grid_dbs: &[f32] = if state.extended_range {
+    // Horizontal Reference dB Lines (+24, +12, 0, -12, -24 if extended; else +12, +6, 0, -6, -12).
+    // The realized contour can exceed the standard ±12 dB even when every
+    // slider is inside it — the Bass Shelf's companion adds weight below the
+    // shelf — so widen the plot whenever the curve (not just the controls)
+    // needs it. Otherwise the top of a heavy boost is silently clamped.
+    let wide = state.extended_range || state.needs_extended_range();
+    let max_db = if wide { 24.0_f32 } else { 12.0_f32 };
+    let grid_dbs: &[f32] = if wide {
         &[24.0, 12.0, 0.0, -12.0, -24.0]
     } else {
         &[12.0, 6.0, 0.0, -6.0, -12.0]

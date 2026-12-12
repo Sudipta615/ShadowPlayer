@@ -69,6 +69,52 @@ pub const DEFAULT_BASS_TONE_HZ: f32 = 100.0;
 /// slider whose readout disagrees with the curve.
 pub const DEFAULT_BASS_TONE_Q: f32 = 1.1;
 
+/// How much of the Bass Shelf's gain the sub-weight companion carries.
+///
+/// A 100 Hz low shelf is already −6 dB at 100 Hz relative to its plateau, so
+/// on speakers and headphones that roll off below 60 Hz a 1–2 dB move can
+/// disappear. Carrying a larger fraction of the same move an octave lower
+/// makes the control audible as *weight* rather than as a level change, while
+/// the main shelf still owns the requested shape.
+const BASS_WEIGHT_RATIO: f32 = 0.40;
+const BASS_WEIGHT_MAX_DB: f32 = 8.0;
+const BASS_WEIGHT_HZ: f32 = 45.0;
+
+/// How much of a positive Bass Shelf move the punch companion fills back in.
+///
+/// The shelf's transition deliberately dips around 200 Hz. That dip keeps the
+/// low-mid clean, but it can also make a heavy boost feel hollow on small
+/// speakers. A strong peaking lift just above the corner restores the
+/// upper-bass thump that the ear reads as *slam*, and it sits above the
+/// limiter's 150 Hz bass split, so output protection does not immediately turn
+/// it back down.
+const BASS_PUNCH_RATIO: f32 = 0.45;
+const BASS_PUNCH_MAX_DB: f32 = 6.0;
+const BASS_PUNCH_HZ: f32 = 160.0;
+
+/// How much low-mid the Bass Shelf takes away as it adds low end.
+///
+/// A boost that only adds energy cannot get louder on a hot master: the
+/// output limiter has to absorb it, which is exactly why a large shelf used to
+/// arrive as a small level change. Taking a proportional slice out of the
+/// 300–700 Hz region does two things at once — it makes the bass the dominant
+/// spectral change (the ear reads that as *more bass*), and it frees the peak
+/// budget the low band needs, so the limiter can let more of the shelf through
+/// instead of clamping it. The cut is broad and shallow relative to the boost
+/// so it clears mud without hollowing out vocals.
+const BASS_CLARITY_RATIO: f32 = 0.45;
+const BASS_CLARITY_MAX_DB: f32 = 6.0;
+
+/// How much of the Treble Shelf's gain the presence companion carries.
+///
+/// A 10 kHz high shelf is mostly "air": a 1–2 dB move there is easy to miss on
+/// most material. Putting a fraction of the same move in the 4–5 kHz presence
+/// region gives the control audible detail at small settings while the shelf
+/// still provides the requested upper-treble slope.
+const TREBLE_PRESENCE_RATIO: f32 = 0.22;
+const TREBLE_PRESENCE_MAX_DB: f32 = 3.0;
+const TREBLE_PRESENCE_HZ: f32 = 4_500.0;
+
 /// Length of the wet/dry crossfade applied when the whole EQ is enabled or
 /// bypassed.
 ///
@@ -93,10 +139,24 @@ fn bypass_step_for(sample_rate: f32) -> f32 {
 pub struct ParametricEq {
     bands: Vec<EqBand>,
     bass_band: EqBand,
+    /// Proportional sub-weight shelf below the bass region. A bass control
+    /// that stops at 100 Hz is a mid-bass control on most speakers; this
+    /// octave-down companion restores the *weight* that makes a small boost
+    /// read as deep bass rather than as a level change.
+    bass_weight_band: EqBand,
+    /// Proportional punch fill just above the bass region. This is the octave
+    /// small speakers and headphones actually move, so the first few dB of a
+    /// Bass Shelf move are audible instead of disappearing below the cone.
+    bass_punch_band: EqBand,
     /// Proportional low-mid cut applied when bass is boosted. A little less
     /// 300–500 Hz keeps a stronger low shelf punchy rather than merely
     /// louder and muddy; it needs no separate rendered control.
     mud_cut_band: EqBand,
+    /// Proportional presence band below the treble corner. A high shelf alone
+    /// lives in the 10 kHz "air" region, where a 1–2 dB move is barely
+    /// audible; this puts a fraction of the move into the 3–5 kHz presence
+    /// band that carries clarity and bite.
+    treble_presence_band: EqBand,
     treble_band: EqBand,
     sample_rate: f32,
     enabled: bool,
@@ -150,8 +210,15 @@ pub struct ParametricEq {
     /// Independent enable switch for the Bass & Treble tone stage (decoupled
     /// from the multi-band EQ bypass).
     tone_enabled: bool,
-    /// Gentle 22 Hz Butterworth HPF activated automatically on significant bass
+    /// Program bass boost (the larger of the Bass Shelf and boosted low EQ
+    /// bands) in dB, ≥ 0. Arms the subsonic protection without re-scanning
+    /// every band per sample.
+    program_bass_boost_db: f32,
+    /// Gentle 16 Hz Butterworth HPF activated automatically on significant bass
     /// boosts (> +1 dB) so sub-audible rumble doesn't steal limiter headroom.
+    /// The corner sits below the audible bass region: a 20 Hz low-shelf boost
+    /// must still reach its requested plateau instead of being trimmed by the
+    /// guard.
     subsonic_l: SvfFilter<f64>,
     subsonic_r: SvfFilter<f64>,
 }
@@ -162,13 +229,44 @@ fn new_mud_cut_band() -> EqBand {
     band
 }
 
+/// The three contour companions that turn the tone shelves into a bass and
+/// treble control that stays audible at small settings.
+///
+/// All three are disabled at 0 dB, so a flat tone stage remains a true
+/// pass-through and the EQ stays bit-perfect until the user moves a control.
+fn new_tone_aux_bands() -> (EqBand, EqBand, EqBand) {
+    let mut weight = EqBand::new();
+    weight.params = EqBandParams::lowshelf(BASS_WEIGHT_HZ, 0.0, SHELF_Q);
+
+    let mut punch = EqBand::new();
+    punch.params = EqBandParams::peaking(BASS_PUNCH_HZ, 0.0, 0.9);
+
+    let mut presence = EqBand::new();
+    presence.params = EqBandParams::peaking(TREBLE_PRESENCE_HZ, 0.0, 1.0);
+
+    (weight, punch, presence)
+}
+
+/// Scale a user-controlled gain into a companion contour band.
+///
+/// The clamp is what keeps a +24 dB shelf musical: past the cap the companion
+/// stops growing, so the main shelf keeps its requested shape instead of
+/// turning into an unbounded sub-bass boost.
+#[inline]
+fn contour_gain_db(gain_db: f32, ratio: f32, cap_db: f32) -> f32 {
+    if !gain_db.is_finite() {
+        return 0.0;
+    }
+    (gain_db * ratio).clamp(-cap_db, cap_db)
+}
+
 fn default_subsonic_hpf(sample_rate: f32) -> (SvfFilter<f64>, SvfFilter<f64>) {
     let sr = (sample_rate as f64).max(1000.0);
     let q = std::f64::consts::FRAC_1_SQRT_2;
     let mut l = SvfFilter::new(sr);
     let mut r = SvfFilter::new(sr);
-    l.set_params(22.0, q);
-    r.set_params(22.0, q);
+    l.set_params(16.0, q);
+    r.set_params(16.0, q);
     (l, r)
 }
 
@@ -244,6 +342,7 @@ impl ParametricEq {
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
         };
+        let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let mud_cut_band = new_mud_cut_band();
         let treble_band = EqBand {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
@@ -255,7 +354,10 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            bass_weight_band,
+            bass_punch_band,
             mud_cut_band,
+            treble_presence_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -277,6 +379,7 @@ impl ParametricEq {
             bypass_target: 0.0,
             bypass_step: bypass_step_for(sample_rate),
             tone_enabled: true,
+            program_bass_boost_db: 0.0,
             subsonic_l,
             subsonic_r,
         }
@@ -319,6 +422,7 @@ impl ParametricEq {
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
         };
+        let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let mud_cut_band = new_mud_cut_band();
         let treble_band = EqBand {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
@@ -330,7 +434,10 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            bass_weight_band,
+            bass_punch_band,
             mud_cut_band,
+            treble_presence_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -352,6 +459,7 @@ impl ParametricEq {
             bypass_target: 0.0,
             bypass_step: bypass_step_for(sample_rate),
             tone_enabled: true,
+            program_bass_boost_db: 0.0,
             subsonic_l,
             subsonic_r,
         }
@@ -405,6 +513,7 @@ impl ParametricEq {
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
         };
+        let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let mud_cut_band = new_mud_cut_band();
         let treble_band = EqBand {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
@@ -416,7 +525,10 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            bass_weight_band,
+            bass_punch_band,
             mud_cut_band,
+            treble_presence_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -438,6 +550,7 @@ impl ParametricEq {
             bypass_target: 0.0,
             bypass_step: bypass_step_for(sample_rate),
             tone_enabled: true,
+            program_bass_boost_db: 0.0,
             subsonic_l,
             subsonic_r,
         }
@@ -489,12 +602,16 @@ impl ParametricEq {
         let mud_cut_band = new_mud_cut_band();
         let mut treble_band = EqBand::new();
         treble_band.params = EqBandParams::highshelf(10000.0, 0.0, SHELF_Q);
+        let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let (subsonic_l, subsonic_r) = default_subsonic_hpf(sample_rate);
 
         Self {
             bands,
             bass_band,
+            bass_weight_band,
+            bass_punch_band,
             mud_cut_band,
+            treble_presence_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -516,6 +633,7 @@ impl ParametricEq {
             bypass_target: 0.0,
             bypass_step: bypass_step_for(sample_rate),
             tone_enabled: true,
+            program_bass_boost_db: 0.0,
             subsonic_l,
             subsonic_r,
         }
@@ -532,6 +650,9 @@ impl ParametricEq {
         }
         self.enabled = enabled;
         self.bypass_target = if enabled { 1.0 } else { 0.0 };
+        // The subsonic guard follows the *program*, not just the tone shelf:
+        // a graphic/parametric low band can boost the same rumble band.
+        self.refresh_bass_protection();
         if !self.has_processed {
             // Nothing has passed through this stage yet: a preset applied
             // before playback, or a generation built and enabled before its
@@ -789,7 +910,8 @@ impl ParametricEq {
         // is still fading in blends the dry input with the processed chain.
         let wet = self.advance_bypass();
         let tone_running = self.tone_is_processing();
-        if wet <= 0.0 && !tone_running {
+        let protector_running = self.program_bass_boost_db > 1.0;
+        if wet <= 0.0 && !tone_running && !protector_running {
             return (left, right);
         }
         let (dry_l, dry_r) = (left, right);
@@ -816,13 +938,17 @@ impl ParametricEq {
             }
         }
 
+        if protector_running {
+            l = self.subsonic_l.process(l, SvfMode::HighPass);
+            r = self.subsonic_r.process(r, SvfMode::HighPass);
+        }
+
         if tone_running {
-            if self.tone_enabled && self.bass_band.params.gain_db > 1.0 {
-                l = self.subsonic_l.process(l, SvfMode::HighPass);
-                r = self.subsonic_r.process(r, SvfMode::HighPass);
-            }
+            (l, r) = self.bass_weight_band.process_f64(l, r);
             (l, r) = self.bass_band.process_f64(l, r);
+            (l, r) = self.bass_punch_band.process_f64(l, r);
             (l, r) = self.mud_cut_band.process_f64(l, r);
+            (l, r) = self.treble_presence_band.process_f64(l, r);
             (l, r) = self.treble_band.process_f64(l, r);
         }
 
@@ -876,7 +1002,8 @@ impl ParametricEq {
     pub fn process_block_f64(&mut self, left: &mut [f64], right: &mut [f64]) {
         self.has_processed = true;
         let tone_running = self.tone_is_processing();
-        if !self.enabled && self.bypass_mix == 0.0 && !tone_running {
+        let protector_running = self.program_bass_boost_db > 1.0;
+        if !self.enabled && self.bypass_mix == 0.0 && !tone_running && !protector_running {
             return;
         }
         let n = left.len().min(right.len());
@@ -908,15 +1035,18 @@ impl ParametricEq {
                 band.process_block_f64(left, right);
             }
         }
-        if tone_running {
-            if self.tone_enabled && self.bass_band.params.gain_db > 1.0 {
-                for i in 0..n {
-                    left[i] = self.subsonic_l.process(left[i], SvfMode::HighPass);
-                    right[i] = self.subsonic_r.process(right[i], SvfMode::HighPass);
-                }
+        if protector_running {
+            for i in 0..n {
+                left[i] = self.subsonic_l.process(left[i], SvfMode::HighPass);
+                right[i] = self.subsonic_r.process(right[i], SvfMode::HighPass);
             }
+        }
+        if tone_running {
+            self.bass_weight_band.process_block_f64(left, right);
             self.bass_band.process_block_f64(left, right);
+            self.bass_punch_band.process_block_f64(left, right);
             self.mud_cut_band.process_block_f64(left, right);
+            self.treble_presence_band.process_block_f64(left, right);
             self.treble_band.process_block_f64(left, right);
         }
         for i in 0..n {
@@ -976,32 +1106,29 @@ impl ParametricEq {
                 }
             }
         }
-        if self.tone_enabled && self.bass_band.params.gain_db.abs() > 0.001 {
-            coeffs.push(self.compute_band_coeffs(
-                sr,
-                self.bass_band.params.filter_type.to_filter_type(),
-                self.bass_band.params.frequency,
-                self.bass_band.params.gain_db,
-                self.bass_band.params.q,
-            ));
-        }
-        if self.tone_enabled && self.mud_cut_band.params.enabled {
-            coeffs.push(self.compute_band_coeffs(
-                sr,
-                self.mud_cut_band.params.filter_type.to_filter_type(),
-                self.mud_cut_band.params.frequency,
-                self.mud_cut_band.params.gain_db,
-                self.mud_cut_band.params.q,
-            ));
-        }
-        if self.tone_enabled && self.treble_band.params.gain_db.abs() > 0.001 {
-            coeffs.push(self.compute_band_coeffs(
-                sr,
-                self.treble_band.params.filter_type.to_filter_type(),
-                self.treble_band.params.frequency,
-                self.treble_band.params.gain_db,
-                self.treble_band.params.q,
-            ));
+        if self.tone_enabled {
+            // The tone stage is a contour, not a single band: the main shelf
+            // and its proportional companions must all appear in the rendered
+            // response, or the canvas and the readout would understate what
+            // the audio path is doing.
+            for band in [
+                &self.bass_weight_band,
+                &self.bass_band,
+                &self.bass_punch_band,
+                &self.mud_cut_band,
+                &self.treble_presence_band,
+                &self.treble_band,
+            ] {
+                if band.params.enabled && band.params.gain_db.abs() > 0.001 {
+                    coeffs.push(self.compute_band_coeffs(
+                        sr,
+                        band.params.filter_type.to_filter_type(),
+                        band.params.frequency,
+                        band.params.gain_db,
+                        band.params.q,
+                    ));
+                }
+            }
         }
         coeffs
     }
@@ -1030,6 +1157,19 @@ impl ParametricEq {
         let mut magnitude = 1.0f64;
         for coeffs in active_coeffs {
             magnitude *= coeffs.evaluate_magnitude(freq, sr);
+        }
+        if self.program_bass_boost_db > 1.0 && (self.enabled || self.is_tone_active()) {
+            // The subsonic guard is part of the realized response: show its
+            // 16 Hz high-pass on the curve instead of drawing low bass the
+            // output will not actually deliver. It is intentionally absent
+            // from `active_band_coeffs`: the guard only cuts, so it must not
+            // lower the boost peak that auto headroom reserves.
+            let hpf = crate::dsp::biquad::BiquadCoeffs::<f64>::highpass(
+                sr,
+                16.0,
+                std::f32::consts::FRAC_1_SQRT_2,
+            );
+            magnitude *= hpf.evaluate_magnitude(freq, sr);
         }
         let curve_db = if magnitude > 1e-12 {
             20.0 * magnitude.log10()
@@ -1104,6 +1244,7 @@ impl ParametricEq {
         };
         apply_band_params(band, index, params);
         band.update_coefficients(self.sample_rate);
+        self.refresh_bass_protection();
         self.refresh_auto_headroom();
     }
 
@@ -1155,6 +1296,7 @@ impl ParametricEq {
             apply_band_params(band, index, params);
             band.update_coefficients(self.sample_rate);
         }
+        self.refresh_bass_protection();
         self.refresh_auto_headroom();
     }
 
@@ -1175,6 +1317,7 @@ impl ParametricEq {
             band.set_bandwidth_mode(mode);
             band
         });
+        self.refresh_bass_protection();
         self.refresh_auto_headroom();
     }
 
@@ -1203,29 +1346,125 @@ impl ParametricEq {
         self.treble_band.params.gain_db
     }
 
+    /// The low-frequency boost currently arming the subsonic guard.
+    ///
+    /// Test-only: the value is an internal program derivation, not a setting
+    /// a host can write. Exposing it in production would invite a second
+    /// source of truth for the guard.
+    #[cfg(test)]
+    pub(crate) fn program_bass_boost_db(&self) -> f32 {
+        self.program_bass_boost_db
+    }
+
     /// Re-derive the automatic low-mid cut from positive Bass Shelf gain.
     ///
     /// A bass boost should not simply lift the entire low-mid region. A
-    /// proportional cut around 3× the chosen bass corner keeps kick punch and
-    /// low-frequency weight while reducing the 300–500 Hz mud a large shelf
-    /// can expose. It scales with slight bass changes and never adds output
-    /// gain; output protection remains responsible for peaks.
+    /// proportional cut above the chosen bass corner, clamped to the
+    /// 300–600 Hz mud region, keeps kick punch and low-frequency weight while
+    /// reducing the thickness a large shelf can expose. It scales with slight
+    /// bass changes and never adds output gain; output protection remains
+    /// responsible for peaks.
+    ///
+    /// This is also what lets a heavy shelf survive the limiter: the cut
+    /// lowers the programme's peak in the region the ear uses to judge
+    /// loudness, so the low band can use the freed ceiling instead of being
+    /// turned down to protect a midrange peak.
     fn refresh_mud_cut(&mut self) {
         let positive_bass_db = if self.tone_enabled && self.bass_band.params.enabled {
             self.bass_band.params.gain_db.max(0.0)
         } else {
             0.0
         };
-        let cut_db = -(positive_bass_db * 0.25).min(3.0);
+        let cut_db = -(positive_bass_db * BASS_CLARITY_RATIO).min(BASS_CLARITY_MAX_DB);
         let enabled = positive_bass_db > 0.001 && cut_db.abs() > 0.001;
-        let mud_freq = (self.bass_band.params.frequency * 4.0).clamp(250.0, 500.0);
+        let mud_freq = (self.bass_band.params.frequency * 4.0).clamp(300.0, 600.0);
         let params = &mut self.mud_cut_band.params;
         params.frequency = mud_freq;
         params.gain_db = cut_db;
-        params.q = 1.4;
+        params.q = 1.0;
         params.filter_type = EqFilterType::Peaking;
         params.enabled = enabled;
         self.mud_cut_band.update_coefficients(self.sample_rate);
+    }
+
+    /// Derive the proportional contour companions and update every tone band.
+    ///
+    /// This is the single source of truth for the tone shape: the main shelf,
+    /// the sub-weight and punch fill for bass, the presence fill for treble,
+    /// and the automatic mud cut. Keeping it in one place is what stops the
+    /// rendered curve, the headroom estimate, and the audio path from drifting
+    /// apart after a gain, frequency, or Q change.
+    fn refresh_tone_contour(&mut self) {
+        let tone_on = self.tone_enabled;
+        let bass_db = self.bass_band.params.gain_db;
+        let treble_db = self.treble_band.params.gain_db;
+
+        self.bass_band.params.enabled = tone_on && bass_db.abs() > 0.001;
+        self.treble_band.params.enabled = tone_on && treble_db.abs() > 0.001;
+
+        let weight_db = contour_gain_db(bass_db, BASS_WEIGHT_RATIO, BASS_WEIGHT_MAX_DB);
+        let punch_db = contour_gain_db(bass_db, BASS_PUNCH_RATIO, BASS_PUNCH_MAX_DB);
+        let presence_db = contour_gain_db(treble_db, TREBLE_PRESENCE_RATIO, TREBLE_PRESENCE_MAX_DB);
+
+        // Track the shelf corners so moving Frequency changes the whole
+        // contour, not just the main band. The clamps keep the companions in
+        // their intended regions: sub weight below the bass shelf and presence
+        // below the treble shelf.
+        self.bass_weight_band.params.frequency =
+            (self.bass_band.params.frequency * 0.45).clamp(25.0, 80.0);
+        self.bass_punch_band.params.frequency =
+            (self.bass_band.params.frequency * 1.6).clamp(120.0, 240.0);
+        self.treble_presence_band.params.frequency =
+            (self.treble_band.params.frequency * 0.45).clamp(3_000.0, 6_500.0);
+
+        self.bass_weight_band.params.gain_db = weight_db;
+        self.bass_weight_band.params.enabled = tone_on && weight_db.abs() > 0.001;
+        self.bass_punch_band.params.gain_db = punch_db;
+        self.bass_punch_band.params.enabled = tone_on && punch_db.abs() > 0.001;
+        self.treble_presence_band.params.gain_db = presence_db;
+        self.treble_presence_band.params.enabled = tone_on && presence_db.abs() > 0.001;
+
+        self.bass_weight_band.update_coefficients(self.sample_rate);
+        self.bass_band.update_coefficients(self.sample_rate);
+        self.bass_punch_band.update_coefficients(self.sample_rate);
+        self.treble_presence_band
+            .update_coefficients(self.sample_rate);
+        self.treble_band.update_coefficients(self.sample_rate);
+
+        self.refresh_mud_cut();
+        self.refresh_bass_protection();
+    }
+
+    /// Re-scan the program for low-frequency boost that needs subsonic
+    /// protection.
+    ///
+    /// The tone shelf is only one source. A graphic or parametric low band can
+    /// put just as much energy into the subsonic region, and that rumble
+    /// steals limiter headroom from the bass the listener actually asked for.
+    /// Only bands that are enabled, are boosting, and sit low enough to feed
+    /// the subsonic region arm the guard; a 300 Hz mud cut must not.
+    fn refresh_bass_protection(&mut self) {
+        let mut boost_db = 0.0f32;
+        if self.tone_enabled && self.bass_band.params.enabled {
+            boost_db = boost_db.max(self.bass_band.params.gain_db.max(0.0));
+        }
+        if self.enabled {
+            for band in &self.bands {
+                let params = &band.params;
+                if !params.enabled || params.gain_db <= 0.0 {
+                    continue;
+                }
+                let feeds_sub = match params.filter_type {
+                    EqFilterType::LowShelf => params.frequency <= 250.0,
+                    EqFilterType::Peaking => params.frequency <= 160.0,
+                    _ => false,
+                };
+                if feeds_sub {
+                    boost_db = boost_db.max(params.gain_db);
+                }
+            }
+        }
+        self.program_bass_boost_db = boost_db;
     }
 
     /// Enable or disable the independent Tone stage (Bass & Treble shelves).
@@ -1234,11 +1473,7 @@ impl ParametricEq {
             return;
         }
         self.tone_enabled = enabled;
-        self.bass_band.params.enabled = enabled && self.bass_band.params.gain_db.abs() > 0.001;
-        self.treble_band.params.enabled = enabled && self.treble_band.params.gain_db.abs() > 0.001;
-        self.bass_band.update_coefficients(self.sample_rate);
-        self.treble_band.update_coefficients(self.sample_rate);
-        self.refresh_mud_cut();
+        self.refresh_tone_contour();
         self.refresh_auto_headroom();
     }
 
@@ -1253,6 +1488,9 @@ impl ParametricEq {
     pub fn is_tone_active(&self) -> bool {
         self.tone_enabled
             && (self.bass_band.params.gain_db.abs() > 0.001
+                || self.bass_weight_band.params.gain_db.abs() > 0.001
+                || self.bass_punch_band.params.gain_db.abs() > 0.001
+                || self.treble_presence_band.params.gain_db.abs() > 0.001
                 || self.treble_band.params.gain_db.abs() > 0.001)
     }
 
@@ -1260,8 +1498,11 @@ impl ParametricEq {
     #[inline]
     fn tone_is_processing(&self) -> bool {
         self.is_tone_active()
+            || !self.bass_weight_band.filter_left.is_settled()
             || !self.bass_band.filter_left.is_settled()
+            || !self.bass_punch_band.filter_left.is_settled()
             || !self.mud_cut_band.filter_left.is_settled()
+            || !self.treble_presence_band.filter_left.is_settled()
             || !self.treble_band.filter_left.is_settled()
     }
 
@@ -1300,10 +1541,7 @@ impl ParametricEq {
         if q.is_finite() {
             self.bass_band.params.q = q.clamp(0.3, 2.0);
         }
-        self.bass_band.params.enabled =
-            self.tone_enabled && self.bass_band.params.gain_db.abs() > 0.001;
-        self.bass_band.update_coefficients(self.sample_rate);
-        self.refresh_mud_cut();
+        self.refresh_tone_contour();
         self.refresh_auto_headroom();
     }
 
@@ -1318,9 +1556,7 @@ impl ParametricEq {
         if q.is_finite() {
             self.treble_band.params.q = q.clamp(0.3, 2.0);
         }
-        self.treble_band.params.enabled =
-            self.tone_enabled && self.treble_band.params.gain_db.abs() > 0.001;
-        self.treble_band.update_coefficients(self.sample_rate);
+        self.refresh_tone_contour();
         self.refresh_auto_headroom();
     }
 
@@ -1333,11 +1569,8 @@ impl ParametricEq {
             );
             return;
         }
-        let clamped = gain_db.clamp(-30.0, 30.0);
-        self.bass_band.params.gain_db = clamped;
-        self.bass_band.params.enabled = self.tone_enabled && clamped.abs() > 0.001;
-        self.bass_band.update_coefficients(self.sample_rate);
-        self.refresh_mud_cut();
+        self.bass_band.params.gain_db = gain_db.clamp(-30.0, 30.0);
+        self.refresh_tone_contour();
         self.refresh_auto_headroom();
     }
 
@@ -1350,10 +1583,8 @@ impl ParametricEq {
             );
             return;
         }
-        let clamped = gain_db.clamp(-30.0, 30.0);
-        self.treble_band.params.gain_db = clamped;
-        self.treble_band.params.enabled = self.tone_enabled && clamped.abs() > 0.001;
-        self.treble_band.update_coefficients(self.sample_rate);
+        self.treble_band.params.gain_db = gain_db.clamp(-30.0, 30.0);
+        self.refresh_tone_contour();
         self.refresh_auto_headroom();
     }
 
@@ -1381,6 +1612,10 @@ impl ParametricEq {
             band.set_bandwidth_mode(mode);
         }
         self.bass_band.set_bandwidth_mode(mode);
+        self.bass_weight_band.set_bandwidth_mode(mode);
+        self.bass_punch_band.set_bandwidth_mode(mode);
+        self.mud_cut_band.set_bandwidth_mode(mode);
+        self.treble_presence_band.set_bandwidth_mode(mode);
         self.treble_band.set_bandwidth_mode(mode);
         // The curve did not change, but the response did: a graphic EQ's
         // octave bands reach higher than their Q-equivalents, so the headroom
@@ -1403,7 +1638,10 @@ impl ParametricEq {
             band.update_coefficients(sample_rate);
         }
         self.bass_band.update_coefficients(sample_rate);
+        self.bass_weight_band.update_coefficients(sample_rate);
+        self.bass_punch_band.update_coefficients(sample_rate);
         self.mud_cut_band.update_coefficients(sample_rate);
+        self.treble_presence_band.update_coefficients(sample_rate);
         self.treble_band.update_coefficients(sample_rate);
         let (sub_l, sub_r) = default_subsonic_hpf(sample_rate);
         self.subsonic_l = sub_l;
@@ -1428,7 +1666,10 @@ impl ParametricEq {
             band.reset();
         }
         self.bass_band.reset();
+        self.bass_weight_band.reset();
+        self.bass_punch_band.reset();
         self.mud_cut_band.reset();
+        self.treble_presence_band.reset();
         self.treble_band.reset();
         self.subsonic_l.reset();
         self.subsonic_r.reset();
@@ -1642,7 +1883,7 @@ mod tests {
     #[test]
     fn bypass_fades_the_whole_stage_instead_of_stepping() {
         let mut eq = enabled_eq();
-        eq.set_band(0, EqBandParams::lowshelf(100.0, 12.0, SHELF_Q));
+        eq.set_band(0, EqBandParams::lowshelf(1_000.0, 12.0, SHELF_Q));
         let boosted = settled_gain(&mut eq);
         let target = 10f64.powf(12.0 / 20.0);
         assert!(
@@ -1705,7 +1946,7 @@ mod tests {
         preset.bands.push(config::EqBandConfig {
             enabled: true,
             filter_type: config::FilterType::LowShelf,
-            frequency: 100.0,
+            frequency: 1_000.0,
             gain_db: 6.0,
             q: 0.707,
         });
@@ -1904,11 +2145,16 @@ mod tests {
         assert_eq!(eq.treble_tone_params(), (8.5, 12_500.0, 0.9));
     }
 
-    /// A +12 dB factory bass shelf must land its boost on the kick and be
-    /// gone by the low-mid: the point of the 100 Hz / Q 1.10 default is that
-    /// heavy boosts add thump, not thickness. Measured through the real stage
-    /// (design → smoothing → subsonic guard), so a design-path change cannot
-    /// pass this on the analytic formula alone.
+    /// A +12 dB factory bass shelf must add serious weight, keep the kick
+    /// strong, and clear the low-mid: the point of the 100 Hz / Q 1.10 default
+    /// plus its contour companions is that heavy boosts add thump and sub
+    /// weight, not 300–500 Hz thickness. The companions are deliberately
+    /// strong (weight 40 %, punch 45 %, clarity cut 45 % of the shelf move):
+    /// a heavy shelf now realizes roughly +16 dB at 40 Hz, +15 dB at 60 Hz and
+    /// +12 dB at 80 Hz before output protection, instead of the ≈+4 dB at
+    /// 60 Hz a hot master used to let through. Measured through the real
+    /// stage (design → smoothing → subsonic guard), so a design-path change
+    /// cannot pass this on the analytic formula alone.
     #[test]
     fn the_factory_bass_shelf_boosts_punch_and_releases_the_low_mid() {
         let sr = 48_000.0f32;
@@ -1938,22 +2184,32 @@ mod tests {
         let at_100 = gain_at(100.0);
         let at_150 = gain_at(150.0);
         let at_200 = gain_at(200.0);
+        let at_400 = gain_at(400.0);
+        let at_800 = gain_at(800.0);
 
         assert!(
-            (9.0..=11.5).contains(&at_80),
-            "+12 dB shelf should reach about +10 dB at 80 Hz, got {at_80:.2}"
+            (11.0..=13.5).contains(&at_80),
+            "+12 dB shelf plus its weight/punch fill should reach about +12 dB at 80 Hz, got {at_80:.2}"
         );
         assert!(
-            (at_100 - 6.0).abs() < 1.0,
-            "+12 dB shelf should be about +6 dB at the 100 Hz corner, got {at_100:.2}"
+            (8.0..=9.8).contains(&at_100),
+            "+12 dB shelf should be about +9 dB at the 100 Hz corner, got {at_100:.2}"
         );
         assert!(
-            at_150.abs() < 1.0,
-            "the shelf must be out of the low-mid by 150 Hz, got {at_150:.2} dB"
+            (3.0..=5.5).contains(&at_150),
+            "150 Hz should get a real punch lift (about +4 dB), not a full shelf, got {at_150:.2} dB"
         );
         assert!(
-            (-2.5..0.5).contains(&at_200),
-            "200 Hz must not be thickened (allowed: the shelf's ≈−1 dB release), got {at_200:.2} dB"
+            (0.8..=2.8).contains(&at_200),
+            "200 Hz must stay modest rather than thickening, got {at_200:.2} dB"
+        );
+        assert!(
+            (-5.8..=-3.5).contains(&at_400),
+            "the automatic clarity cut must clear 400 Hz by roughly 5 dB, got {at_400:.2} dB"
+        );
+        assert!(
+            (-2.2..=-0.7).contains(&at_800),
+            "the contour must be mostly released by 800 Hz, got {at_800:.2} dB"
         );
     }
 
