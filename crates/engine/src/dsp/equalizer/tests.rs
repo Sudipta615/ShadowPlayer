@@ -489,3 +489,51 @@ fn block_processing_matches_sample_processing_with_eq_and_tone() {
         .fold(0.0f64, f64::max);
     assert!(max_error < 1e-9, "max_error={max_error}");
 }
+
+/// A slight positive Bass Shelf change is not swallowed: it adds low-end
+/// response while proportionally reducing low-mid buildup. The shaping is
+/// automatic; no extra rendered control is needed.
+#[test]
+fn slight_positive_bass_changes_add_punch_and_reduce_mud() {
+    let make = |bass_db: f32| {
+        let mut eq = ParametricEq::new(1, 48_000.0);
+        eq.set_enabled(false);
+        eq.set_tone_enabled(true);
+        eq.set_bass_tone(bass_db, 100.0, 1.1);
+        eq
+    };
+
+    let flat = make(0.0);
+    let slightly_boosted = make(0.1);
+    let punch_change =
+        slightly_boosted.frequency_response_db(80.0) - flat.frequency_response_db(80.0);
+    let mud_change =
+        slightly_boosted.frequency_response_db(300.0) - flat.frequency_response_db(300.0);
+
+    assert!(punch_change > 0.08, "punch_change={punch_change}");
+    assert!(mud_change < 0.0, "mud_change={mud_change}");
+    assert!(
+        mud_change.abs() < 0.05,
+        "a slight change should remain slight, mud_change={mud_change}"
+    );
+}
+
+/// Positive preamp, not just EQ bands, is included in automatic headroom.
+/// Small preamp changes reserve a small amount; larger changes reserve more;
+/// optional matching can restore level without sacrificing clipping safety.
+#[test]
+fn auto_headroom_tracks_positive_preamp_changes() {
+    let mut eq = ParametricEq::new(1, 48_000.0);
+    eq.set_enabled(true);
+    eq.set_auto_headroom(true);
+    eq.set_match_output_level(true);
+
+    eq.set_preamp_db(0.1);
+    let slight_headroom = eq.headroom_db();
+    assert!(slight_headroom < -0.09, "slight_headroom={slight_headroom}");
+    assert!(slight_headroom > -0.11, "slight_headroom={slight_headroom}");
+
+    eq.set_preamp_db(6.0);
+    assert!((eq.headroom_db() + 6.0).abs() < 0.02);
+    assert!((eq.preamp_db() - 6.0).abs() < 0.001);
+}

@@ -84,7 +84,7 @@ impl EqPreset {
             EqPreset::Electronic => Some([5.0, 4.0, 1.5, 0.0, -2.0, 1.5, 1.0, 2.5, 4.0, 4.5]),
             EqPreset::HipHop => Some([5.5, 4.5, 2.0, 1.0, -1.0, -1.0, 1.5, 1.0, 2.5, 3.0]),
             EqPreset::VocalBoost => Some([-2.0, -1.0, 0.0, 2.0, 4.0, 4.5, 3.5, 2.0, 0.5, -1.0]),
-            EqPreset::BassBoost => Some([6.0, 5.5, 4.0, 2.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            EqPreset::BassBoost => Some([4.0, 6.0, 4.0, 1.0, -1.5, -0.5, 0.0, 0.0, 0.0, 0.0]),
             EqPreset::TrebleBoost => Some([0.0, 0.0, 0.0, 0.0, 0.5, 1.5, 3.0, 4.5, 5.5, 6.0]),
             EqPreset::Custom => None,
         }

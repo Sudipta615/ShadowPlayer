@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Stronger, cleaner bass.** The Bass Boost preset now shapes kick/thump
+  punch while reducing low-mid buildup; positive Bass Shelf boosts add a
+  proportional low-mid cut around the chosen bass region. The cut responds
+  to slight dB changes as well as large ones, adds no output boost, and leaves
+  output protection responsible for peaks. EQ, Tone, preamp and rendered response curves all reflect the shaping. Auto Headroom now reserves
+  positive preamp as well as curve peaks and updates as Preamp changes;
+  optional Match Output Level can restore level while output protection guards
+  peaks.
 - **Cleaner equalizer.** The Tone cards are slimmer; info popups show a
   compact summary and wrapped recommendation; gain controls are hidden for
   filter types that ignore gain. Tunable Bass Shelf and Treble Shelf gain,

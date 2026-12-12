@@ -354,7 +354,7 @@ pub const INFO_EQ_PRESETS: InfoBoxContent = InfoBoxContent {
 pub const INFO_BASS_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Bass Shelf Filter",
     subtitle: "Independent Low-Frequency Punch",
-    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. The 100 Hz corner and 1.10 slope put a heavy boost on the kick while releasing the low-mid instead of thickening it.",
+    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. Positive boost adds kick punch while a proportional low-mid cut reduces mud; output protection guards peaks. Slight dB changes remain effective.",
     technical_note: "A +12 dB setting reaches +10 dB at 80 Hz and +6 dB at 100 Hz, is back to 0 dB at 150 Hz, and dips ≈1 dB around 200 Hz — the shelf's controlled overshoot, which is what reads as punch. Includes an automatic 22 Hz subsonic rumble cut during heavy boosts so sub-audible energy does not steal limiter headroom.",
     recommendation: "Dial in +3 to +12 dB with Dynamic Bass limiting ON for clean, thumpy woofer punch without vocal suppression.",
 };
@@ -394,8 +394,8 @@ pub const INFO_EXTENDED_RANGE: InfoBoxContent = InfoBoxContent {
 pub const INFO_AUTO_HEADROOM: InfoBoxContent = InfoBoxContent {
     title: "Static Auto Headroom",
     subtitle: "Pre-EQ Attenuation, Not a Compressor",
-    description: "Lowers the whole signal by the curve's peak boost so a positive EQ curve cannot clip the output stage.",
-    technical_note: "This is a static offset, not a dynamic processor: it recomputes the maximum combined boost across all active bands and applies exactly that much attenuation before the filters. A +6 dB bass boost with headroom on therefore produces 0 dB at the bass and -6 dB everywhere else; the boost shape is preserved, but absolute level is not. Flat curves are unity.",
+    description: "Lowers the whole signal by the curve and positive-preamp peak so a boosted EQ curve cannot clip the output stage.",
+    technical_note: "This is a static offset, not a dynamic processor: it recomputes the maximum combined curve boost plus positive preamp and applies exactly that much attenuation before the filters. A +6 dB bass boost with headroom on therefore produces 0 dB at the bass and -6 dB everywhere else; the boost shape is preserved, but absolute level is not. Flat curves are unity.",
     recommendation: "Leave OFF for the unattenuated sound of a boost, with the true-peak limiter as the safety net. Turn ON only when you want the preamp reserved automatically.",
 };
 

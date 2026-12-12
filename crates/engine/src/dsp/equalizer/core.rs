@@ -93,6 +93,10 @@ fn bypass_step_for(sample_rate: f32) -> f32 {
 pub struct ParametricEq {
     bands: Vec<EqBand>,
     bass_band: EqBand,
+    /// Proportional low-mid cut applied when bass is boosted. A little less
+    /// 300–500 Hz keeps a stronger low shelf punchy rather than merely
+    /// louder and muddy; it needs no separate rendered control.
+    mud_cut_band: EqBand,
     treble_band: EqBand,
     sample_rate: f32,
     enabled: bool,
@@ -150,6 +154,12 @@ pub struct ParametricEq {
     /// boosts (> +1 dB) so sub-audible rumble doesn't steal limiter headroom.
     subsonic_l: SvfFilter<f64>,
     subsonic_r: SvfFilter<f64>,
+}
+
+fn new_mud_cut_band() -> EqBand {
+    let mut band = EqBand::new();
+    band.params = EqBandParams::peaking(300.0, 0.0, 1.0);
+    band
 }
 
 fn default_subsonic_hpf(sample_rate: f32) -> (SvfFilter<f64>, SvfFilter<f64>) {
@@ -234,6 +244,7 @@ impl ParametricEq {
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
         };
+        let mud_cut_band = new_mud_cut_band();
         let treble_band = EqBand {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
             filter_left: SmoothedBiquad::new(),
@@ -244,6 +255,7 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            mud_cut_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -307,6 +319,7 @@ impl ParametricEq {
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
         };
+        let mud_cut_band = new_mud_cut_band();
         let treble_band = EqBand {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
             filter_left: SmoothedBiquad::new(),
@@ -317,6 +330,7 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            mud_cut_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -391,6 +405,7 @@ impl ParametricEq {
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
         };
+        let mud_cut_band = new_mud_cut_band();
         let treble_band = EqBand {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
             filter_left: SmoothedBiquad::new(),
@@ -401,6 +416,7 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            mud_cut_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -470,6 +486,7 @@ impl ParametricEq {
         let bands = (0..clamped_bands).map(|_| EqBand::new()).collect();
         let mut bass_band = EqBand::new();
         bass_band.params = EqBandParams::lowshelf(DEFAULT_BASS_TONE_HZ, 0.0, DEFAULT_BASS_TONE_Q);
+        let mud_cut_band = new_mud_cut_band();
         let mut treble_band = EqBand::new();
         treble_band.params = EqBandParams::highshelf(10000.0, 0.0, SHELF_Q);
         let (subsonic_l, subsonic_r) = default_subsonic_hpf(sample_rate);
@@ -477,6 +494,7 @@ impl ParametricEq {
         Self {
             bands,
             bass_band,
+            mud_cut_band,
             treble_band,
             sample_rate,
             enabled: false,
@@ -554,6 +572,9 @@ impl ParametricEq {
         // Target only. The applied gain ramps toward it, so a preamp change
         // is a fade rather than a click.
         self.preamp.set_gain_unclamped(db_to_linear(clamped));
+        if self.auto_headroom {
+            self.refresh_auto_headroom();
+        }
     }
 
     /// Set post-EQ gain in dB
@@ -729,7 +750,13 @@ impl ParametricEq {
             self.refresh_match_output();
             return;
         }
-        let boost = self.combined_max_gain_db(self.sample_rate);
+        let curve_boost = self.combined_max_gain_db(self.sample_rate);
+        let preamp_boost = if self.enabled || self.is_tone_active() {
+            self.preamp_db.max(0.0)
+        } else {
+            0.0
+        };
+        let boost = curve_boost + preamp_boost;
         let headroom = if boost > 0.0 { -boost } else { 0.0 };
         self.set_headroom_db(headroom);
         self.refresh_match_output();
@@ -795,6 +822,7 @@ impl ParametricEq {
                 r = self.subsonic_r.process(r, SvfMode::HighPass);
             }
             (l, r) = self.bass_band.process_f64(l, r);
+            (l, r) = self.mud_cut_band.process_f64(l, r);
             (l, r) = self.treble_band.process_f64(l, r);
         }
 
@@ -888,6 +916,7 @@ impl ParametricEq {
                 }
             }
             self.bass_band.process_block_f64(left, right);
+            self.mud_cut_band.process_block_f64(left, right);
             self.treble_band.process_block_f64(left, right);
         }
         for i in 0..n {
@@ -954,6 +983,15 @@ impl ParametricEq {
                 self.bass_band.params.frequency,
                 self.bass_band.params.gain_db,
                 self.bass_band.params.q,
+            ));
+        }
+        if self.tone_enabled && self.mud_cut_band.params.enabled {
+            coeffs.push(self.compute_band_coeffs(
+                sr,
+                self.mud_cut_band.params.filter_type.to_filter_type(),
+                self.mud_cut_band.params.frequency,
+                self.mud_cut_band.params.gain_db,
+                self.mud_cut_band.params.q,
             ));
         }
         if self.tone_enabled && self.treble_band.params.gain_db.abs() > 0.001 {
@@ -1165,6 +1203,31 @@ impl ParametricEq {
         self.treble_band.params.gain_db
     }
 
+    /// Re-derive the automatic low-mid cut from positive Bass Shelf gain.
+    ///
+    /// A bass boost should not simply lift the entire low-mid region. A
+    /// proportional cut around 3× the chosen bass corner keeps kick punch and
+    /// low-frequency weight while reducing the 300–500 Hz mud a large shelf
+    /// can expose. It scales with slight bass changes and never adds output
+    /// gain; output protection remains responsible for peaks.
+    fn refresh_mud_cut(&mut self) {
+        let positive_bass_db = if self.tone_enabled && self.bass_band.params.enabled {
+            self.bass_band.params.gain_db.max(0.0)
+        } else {
+            0.0
+        };
+        let cut_db = -(positive_bass_db * 0.25).min(3.0);
+        let enabled = positive_bass_db > 0.001 && cut_db.abs() > 0.001;
+        let mud_freq = (self.bass_band.params.frequency * 4.0).clamp(250.0, 500.0);
+        let params = &mut self.mud_cut_band.params;
+        params.frequency = mud_freq;
+        params.gain_db = cut_db;
+        params.q = 1.4;
+        params.filter_type = EqFilterType::Peaking;
+        params.enabled = enabled;
+        self.mud_cut_band.update_coefficients(self.sample_rate);
+    }
+
     /// Enable or disable the independent Tone stage (Bass & Treble shelves).
     pub fn set_tone_enabled(&mut self, enabled: bool) {
         if self.tone_enabled == enabled {
@@ -1175,6 +1238,7 @@ impl ParametricEq {
         self.treble_band.params.enabled = enabled && self.treble_band.params.gain_db.abs() > 0.001;
         self.bass_band.update_coefficients(self.sample_rate);
         self.treble_band.update_coefficients(self.sample_rate);
+        self.refresh_mud_cut();
         self.refresh_auto_headroom();
     }
 
@@ -1197,6 +1261,7 @@ impl ParametricEq {
     fn tone_is_processing(&self) -> bool {
         self.is_tone_active()
             || !self.bass_band.filter_left.is_settled()
+            || !self.mud_cut_band.filter_left.is_settled()
             || !self.treble_band.filter_left.is_settled()
     }
 
@@ -1238,6 +1303,7 @@ impl ParametricEq {
         self.bass_band.params.enabled =
             self.tone_enabled && self.bass_band.params.gain_db.abs() > 0.001;
         self.bass_band.update_coefficients(self.sample_rate);
+        self.refresh_mud_cut();
         self.refresh_auto_headroom();
     }
 
@@ -1271,6 +1337,7 @@ impl ParametricEq {
         self.bass_band.params.gain_db = clamped;
         self.bass_band.params.enabled = self.tone_enabled && clamped.abs() > 0.001;
         self.bass_band.update_coefficients(self.sample_rate);
+        self.refresh_mud_cut();
         self.refresh_auto_headroom();
     }
 
@@ -1336,6 +1403,7 @@ impl ParametricEq {
             band.update_coefficients(sample_rate);
         }
         self.bass_band.update_coefficients(sample_rate);
+        self.mud_cut_band.update_coefficients(sample_rate);
         self.treble_band.update_coefficients(sample_rate);
         let (sub_l, sub_r) = default_subsonic_hpf(sample_rate);
         self.subsonic_l = sub_l;
@@ -1360,6 +1428,7 @@ impl ParametricEq {
             band.reset();
         }
         self.bass_band.reset();
+        self.mud_cut_band.reset();
         self.treble_band.reset();
         self.subsonic_l.reset();
         self.subsonic_r.reset();
