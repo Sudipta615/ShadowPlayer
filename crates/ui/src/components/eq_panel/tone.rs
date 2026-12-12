@@ -1,10 +1,10 @@
 //! The Tone & Acoustics tab: bass/treble shelves, stereo width, and balance.
 
 use super::advanced::render_slim_slider_card;
-use super::controls::{custom_toggle_switch, render_footer_controls};
+use super::controls::render_footer_controls;
 use super::{EqPanelActions, EqPanelState, EqTab};
 use crate::theme::Theme;
-use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2};
+use eframe::egui::{self, Vec2};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Tab 2: Tone & Acoustics (Bass, Treble, Stereo Width, Balance + Extras)
@@ -40,39 +40,12 @@ pub(super) fn render_tone_acoustics_tab(
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
 
-        // ── Independent Tone Enable Header ────────────────────────────────────
-        egui::Frame::NONE
-            .fill(theme.bg_card_hover)
-            .stroke(Stroke::new(1.0, theme.border_card))
-            .corner_radius(CornerRadius::same(theme.radius_lg))
-            .inner_margin(Margin::symmetric(
-                theme.space_2xl as i8,
-                theme.space_md as i8,
-            ))
-            .show(ui, |ui| {
-                ui.set_width(avail_w - 28.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
-                    ui.label(
-                        egui::RichText::new(tr!("Tone Controls"))
-                            .font(crate::theme::font(13.5))
-                            .strong()
-                            .color(theme.text_primary),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if custom_toggle_switch(
-                            ui,
-                            &mut state.tone_enabled,
-                            &tr!("Tone Controls"),
-                            theme,
-                        ) {
-                            actions.tone_config_changed = true;
-                        }
-                    });
-                });
-            });
+        if ui.is_enabled() && !state.tone_enabled {
+            state.tone_enabled = true;
+            actions.tone_config_changed = true;
+        }
 
-        ui.add_enabled_ui(state.tone_enabled, |ui| {
+        ui.vertical(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_md);
 
             // Row 1: Bass & Treble Gain

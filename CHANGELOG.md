@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   invisibly reactivate the removed stage.
 - Rendered-but-ineffective Mid/Side card and its player/chain-preset fields.
 - **Bass Punch** one-click preset.
+- Separate **Tone Controls** gate; Tone shelves are available whenever EQ is on.
 - **Quick Tune / Studio Pro** dual view mode; all EQ settings are available
   in the single Studio view.
 - **A/B** audition slots and snapshots.
