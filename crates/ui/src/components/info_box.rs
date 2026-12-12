@@ -429,14 +429,6 @@ pub const INFO_AUTO_HEADROOM: InfoBoxContent = InfoBoxContent {
     recommendation: "Leave OFF for the unattenuated sound of a boost, with the true-peak limiter as the safety net. Turn ON only when you want the preamp reserved automatically.",
 };
 
-pub const INFO_MIDSIDE_EQ: InfoBoxContent = InfoBoxContent {
-    title: "Mid/Side Matrix Processing",
-    subtitle: "M/S Channel Decomposition",
-    description: "Would split stereo audio into Mid (center vocal/bass) and Side (wide reverb/ambiance) for independent shaping.",
-    technical_note: "Not available in this build. The engine feeds one shared curve to both mid and side; because the filter is linear, that commutes with the L/R↔M/S matrix and is identical to filtering L/R. Independent centre/side curves need a second EQ bank and are not implemented yet.",
-    recommendation: "No action needed — the EQ already processes the full stereo signal in L/R.",
-};
-
 pub const INFO_DITHER: InfoBoxContent = InfoBoxContent {
     title: "TPDF Triangular Dithering",
     subtitle: "Quantization Noise Shaping",

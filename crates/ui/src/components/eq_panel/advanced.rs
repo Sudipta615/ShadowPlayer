@@ -1,4 +1,4 @@
-//! The Advanced tab: extended range, headroom, mid/side, dithering, and the
+//! The Advanced tab: extended range, headroom, dithering, and the
 //! AutoEQ calibration entry point.
 
 use super::controls::{custom_toggle_switch, gradient_horizontal_slider, render_footer_controls};

@@ -260,7 +260,7 @@ fn apply_reset(state: &mut EqPanelState, actions: &mut EqPanelActions, tab: EqTa
             state.tone_enabled = true;
             state.bass_shelf_db = 0.0;
             state.bass_freq_hz = 100.0;
-            state.bass_q = 1.1;
+            state.bass_q = audio_session::engine::dsp::equalizer::DEFAULT_BASS_TONE_Q;
             actions.bass_shelf_changed = Some(0.0);
 
             state.treble_shelf_db = 0.0;

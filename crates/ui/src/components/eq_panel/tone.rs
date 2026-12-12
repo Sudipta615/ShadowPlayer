@@ -214,7 +214,7 @@ pub(super) fn render_tone_acoustics_tab(
                     &crate::components::info_box::INFO_BASS_SHELF,
                     &mut state.bass_q,
                     0.3..=2.0,
-                    1.1,
+                    audio_session::engine::dsp::equalizer::DEFAULT_BASS_TONE_Q,
                     "0.30",
                     "1.10",
                     "2.00",

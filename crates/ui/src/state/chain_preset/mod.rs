@@ -9,7 +9,7 @@
 //! A [`ChainPreset`] captures the whole signal path in one named object:
 //!
 //! - Equalizer: parametric bands, graphic sliders, preamp, auto headroom
-//! - Tone: bass/treble shelves, mid/side, stereo width, balance
+//! - Tone: bass/treble shelves, stereo width, balance
 //! - Dynamics: limiter and multiband compressor
 //! - Filters: crossfeed, room/headphone correction
 //! - Mix bus: bass management crossover, LFE, up/down mixing
