@@ -88,9 +88,9 @@ impl<'a> RightPanel<'a> {
         let clear_queue_reserved_h = if self.queue_tracks.is_empty() {
             0.0
         } else {
-            40.0
+            42.0 + self.theme.space_lg * 2.0
         };
-        let queue_max_h = (ui.available_height() - clear_queue_reserved_h).clamp(0.0, 520.0);
+        let queue_max_h = (ui.available_height() - clear_queue_reserved_h).max(0.0);
         let queue_drag_key = egui::Id::NULL.with("shadowplayer_queue_drag_source");
         let queue_drop_key = egui::Id::NULL.with("shadowplayer_queue_drop_target");
 
@@ -136,25 +136,8 @@ impl<'a> RightPanel<'a> {
 
                     let cy = rect.center().y;
 
-                    // Drag anywhere on a row to rearrange it. The close target
-                    // remains a separate, always-available click target.
-                    let del_rect = Rect::from_center_size(
-                        Pos2::new(rect.max.x - 12.0, cy),
-                        Vec2::new(24.0, 24.0),
-                    );
-                    let del_resp = ui.interact(
-                        del_rect,
-                        ui.scope_id().with(("queue_del", orig_idx)),
-                        Sense::click(),
-                    );
-                    del_resp.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            true,
-                            tr_args!("Remove {title} from the queue", "title" => &track.title),
-                        )
-                    });
-
+                    // Drag anywhere on a row to rearrange it; right-click opens
+                    // the context menu to remove the track.
                     if item_resp.drag_started() {
                         ctx.data_mut(|d| d.insert_temp(queue_drag_key, orig_idx));
                         ctx.data_mut(|d| d.remove_temp::<usize>(queue_drop_key));
@@ -183,9 +166,23 @@ impl<'a> RightPanel<'a> {
                         }
                     }
 
-                    if item_resp.clicked() && !del_resp.clicked() {
+                    if item_resp.clicked() {
                         action.play_queue_index = Some(orig_idx);
                     }
+
+                    item_resp.context_menu(|ui| {
+                        if ui
+                            .button(tr!("Remove"))
+                            .on_hover_text(
+                                tr_args!("Remove {title} from the queue", "title" => &track.title),
+                            )
+                            .clicked()
+                        {
+                            action.remove_queue_index = Some(orig_idx);
+                            action.play_queue_index = None;
+                            ui.close();
+                        }
+                    });
 
                     painter.text(
                         Pos2::new(rect.min.x + 4.0, cy),
@@ -221,12 +218,10 @@ impl<'a> RightPanel<'a> {
                         );
                     }
 
-                    // Stacked Title + Artist. The row reserves
-                    // room on the right for the duration or the
-                    // hover controls, so both labels elide before
-                    // they can run underneath either.
+                    // Stacked Title + Artist using the full row width now that
+                    // row removal lives in the right-click context menu.
                     let text_left = rect.min.x + 64.0;
-                    let text_w = (rect.max.x - 80.0 - text_left).max(0.0);
+                    let text_w = (rect.max.x - 10.0 - text_left).max(0.0);
                     let title_g = truncated_galley(
                         &painter,
                         &track.title,
@@ -251,24 +246,6 @@ impl<'a> RightPanel<'a> {
                         artist_g,
                         theme.text_muted,
                     );
-
-                    // Close is always visible and remains an independent click
-                    // target; it must not disappear while moving toward it.
-                    let del_hov = del_resp.hovered();
-                    let del_col = if del_hov {
-                        theme.accent_highlight
-                    } else {
-                        theme.text_muted
-                    };
-                    crate::components::icons::draw_window_close(
-                        ui,
-                        del_rect.shrink2(Vec2::new(2.0, 2.0)),
-                        del_col,
-                    );
-                    if del_resp.clicked() {
-                        action.remove_queue_index = Some(orig_idx);
-                        action.play_queue_index = None;
-                    }
                 }
             });
 

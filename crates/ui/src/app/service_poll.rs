@@ -222,6 +222,16 @@ impl ShadowPlayerApp {
     fn poll_audio_dsp_subsystems(&mut self, ctx: &egui::Context) {
         // Coordinator & Session events
         self.coordinator.poll_events();
+        if self.coordinator.take_history_dirty()
+            && matches!(
+                self.app_state.active_nav,
+                NavItem::RecentlyPlayed | NavItem::MostPlayed
+            )
+        {
+            self.library_state.invalidate_displayed();
+            self.refresh_view();
+            ctx.request_repaint();
+        }
         for event in self.coordinator.take_room_measurement_events() {
             self.room_measurement.apply_event(event);
         }

@@ -20,9 +20,9 @@ pub(super) fn render_spline_eq_canvas(
     let avail_h = ui.available_height();
     // The canvas is the visual anchor of the Graphic tab, not the whole tab.
     // A hard cap keeps the preamp and the tab strip above the fold when the
-    // window is tall, and stops the canvas from demanding height the user did
-    // not give the panel.
-    let canvas_h = (avail_h - 90.0).clamp(190.0, 280.0);
+    // window is tall, and stops the canvas from expanding indefinitely when the
+    // user grows the panel vertically (so the tab scrolls cleanly instead).
+    let canvas_h = (avail_h - 112.0).clamp(180.0, 250.0);
 
     let (canvas_rect, canvas_resp) =
         ui.allocate_exact_size(Vec2::new(avail_w, canvas_h), Sense::click_and_drag());
@@ -48,10 +48,11 @@ pub(super) fn render_spline_eq_canvas(
         egui::StrokeKind::Inside,
     );
 
-    let pad_left = 46.0;
+    let pad_left = 54.0;
     let pad_right = 16.0;
     let pad_top = 18.0;
     let pad_bottom = 24.0;
+    let band_inset_x = 18.0;
 
     let plot_rect = Rect::from_min_max(
         Pos2::new(canvas_rect.left() + pad_left, canvas_rect.top() + pad_top),
@@ -60,6 +61,8 @@ pub(super) fn render_spline_eq_canvas(
             canvas_rect.bottom() - pad_bottom,
         ),
     );
+    let band_left = plot_rect.left() + band_inset_x;
+    let band_right = (plot_rect.right() - band_inset_x).max(band_left + 1.0);
 
     // Horizontal Reference dB Lines (+24, +12, 0, -12, -24 if extended; else +12, +6, 0, -6, -12).
     // The realized contour can exceed the standard ±12 dB even when every
@@ -128,7 +131,7 @@ pub(super) fn render_spline_eq_canvas(
     let x_for_freq = |freq: f32| {
         let freq = freq.clamp(freq_min, freq_max);
         let t = (freq.ln() - log_freq_min) / log_freq_span;
-        plot_rect.left() + t * plot_rect.width()
+        band_left + t * (band_right - band_left)
     };
 
     // Keyboard editing: Tab focuses the graph, Left/Right choose a band,
@@ -293,82 +296,9 @@ pub(super) fn render_spline_eq_canvas(
         if let Some(pos) = pointer_pos {
             let hit_radius = if num_bands <= 15 { 14.0 } else { 8.0 };
             if (pos - node_pos).length() < hit_radius || band_rect.contains(pos) {
-                let freq_val = freqs.get(i).copied().unwrap_or(1000.0);
                 hovered_band = Some((i, freq_val, gain, node_pos));
             }
         }
-    }
-
-    // Accurate cascaded biquad response on a logarithmic frequency axis.
-    let segments_per_band = if num_bands <= 15 {
-        16
-    } else if num_bands <= 32 {
-        8
-    } else {
-        4
-    };
-    let response_samples = (num_bands * segments_per_band).clamp(64, 512);
-    let mut graphic =
-        audio_session::engine::dsp::graphic_eq::GraphicEq::new(state.graphic_layout.clone());
-    let active_len = num_bands.min(state.graphic_gains.len());
-    let active_gains = state.graphic_gains[..active_len].to_vec();
-    graphic.set_state(
-        state.graphic_layout.clone(),
-        &active_gains,
-        state.preamp_db,
-        true,
-    );
-    let mut response_eq = graphic.compile(48_000.0);
-    response_eq.set_tone_enabled(state.tone_enabled);
-    response_eq.set_bass_tone(state.bass_shelf_db, state.bass_freq_hz, state.bass_q);
-    response_eq.set_treble_tone(state.treble_shelf_db, state.treble_freq_hz, state.treble_q);
-    let mut spline_pts = Vec::with_capacity(response_samples + 1);
-    for sample in 0..=response_samples {
-        let t = sample as f32 / response_samples as f32;
-        let freq = (log_freq_min + t * log_freq_span).exp();
-        let db = response_eq.frequency_response_db(freq);
-        spline_pts.push(Pos2::new(x_for_freq(freq), y_for_db(db)));
-    }
-
-    // Glowing acoustic energy fill between zero-dB line and the response curve
-    let zero_y = y_for_db(0.0);
-    if spline_pts.len() >= 2 {
-        let mut fill_mesh = egui::Mesh::default();
-        let fill_color = theme.accent_highlight.gamma_multiply(0.12);
-        for w in spline_pts.windows(2) {
-            let p0 = w[0];
-            let p1 = w[1];
-            let b0 = Pos2::new(p0.x, zero_y.clamp(plot_rect.top(), plot_rect.bottom()));
-            let b1 = Pos2::new(p1.x, zero_y.clamp(plot_rect.top(), plot_rect.bottom()));
-            let idx = fill_mesh.vertices.len() as u32;
-            fill_mesh.vertices.push(egui::epaint::Vertex {
-                pos: b0,
-                uv: egui::epaint::WHITE_UV,
-                color: fill_color.gamma_multiply(0.2),
-            });
-            fill_mesh.vertices.push(egui::epaint::Vertex {
-                pos: p0,
-                uv: egui::epaint::WHITE_UV,
-                color: fill_color,
-            });
-            fill_mesh.vertices.push(egui::epaint::Vertex {
-                pos: p1,
-                uv: egui::epaint::WHITE_UV,
-                color: fill_color,
-            });
-            fill_mesh.vertices.push(egui::epaint::Vertex {
-                pos: b1,
-                uv: egui::epaint::WHITE_UV,
-                color: fill_color.gamma_multiply(0.2),
-            });
-            fill_mesh.add_triangle(idx, idx + 1, idx + 2);
-            fill_mesh.add_triangle(idx, idx + 2, idx + 3);
-        }
-        painter.add(egui::Shape::mesh(fill_mesh));
-    }
-
-    for w in spline_pts.windows(2) {
-        painter.line_segment([w[0], w[1]], Stroke::new(2.4, theme.accent_highlight));
     }
 
     // Draw Node Thumbs (white circular nodes with glow and border)
@@ -410,23 +340,25 @@ pub(super) fn render_spline_eq_canvas(
         }
     }
 
-    // Floating Gain Tooltip on hovered node
-    if let Some((_, freq, gain, pos)) = hovered_band {
+    // Floating Gain Tooltip on hovered node (value only, e.g. +1.5 dB)
+    if let Some((_, _, gain, pos)) = hovered_band {
         let tip_y = if pos.y > canvas_rect.top() + 35.0 {
             pos.y - 18.0
         } else {
             pos.y + 18.0
         };
-        let tip_pos = Pos2::new(pos.x, tip_y);
-        let tip_str = format!(
-            "{}: {:+.1} dB · Double-click: 0 dB",
-            format_exact_frequency(freq),
-            gain
-        );
+        let display_gain = if gain.abs() < 0.05 { 0.0 } else { gain };
+        let tip_str = format!("{:+.1} dB", display_gain);
 
         let font = crate::theme::font(11.0);
         let galley = painter.layout_no_wrap(tip_str, font, theme.text_primary);
-        let tip_rect = Rect::from_center_size(tip_pos, galley.size() + Vec2::new(10.0, 4.0));
+        let tip_size = galley.size() + Vec2::new(10.0, 4.0);
+        let half_w = tip_size.x * 0.5;
+        let tip_x = pos.x.clamp(
+            canvas_rect.left() + half_w + 4.0,
+            canvas_rect.right() - half_w - 4.0,
+        );
+        let tip_rect = Rect::from_center_size(Pos2::new(tip_x, tip_y), tip_size);
 
         painter.rect_filled(tip_rect, CornerRadius::same(theme.radius_sm), theme.bg_card);
         painter.rect_stroke(

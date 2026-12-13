@@ -438,6 +438,12 @@ impl PlaybackCoordinator {
             }
         }
         self.play_registered = true;
+        self.history_dirty = true;
+    }
+
+    /// Take and clear the history-dirty flag after a play was registered.
+    pub fn take_history_dirty(&mut self) -> bool {
+        std::mem::replace(&mut self.history_dirty, false)
     }
 
     pub(crate) fn preload_next(&self) {
@@ -489,6 +495,14 @@ impl PlaybackCoordinator {
         // worth a log line: it used to fail completely silently.
         if let Err(e) = self.queue_repo.save_queue(&ids) {
             warn!("Could not persist the queue ({} entries): {e}", ids.len());
+        }
+        self.persist_queue_cursor();
+    }
+
+    pub(crate) fn persist_queue_cursor(&self) {
+        let id = self.current_track.as_ref().map(|t| t.id);
+        if let Err(e) = self.queue_repo.save_queue_cursor(self.current_index, id) {
+            warn!("Could not persist the active queue track: {e}");
         }
     }
 }

@@ -36,6 +36,7 @@ impl PlaybackCoordinator {
             listen_secs: 0.0,
             last_position: 0.0,
             play_registered: false,
+            history_dirty: false,
             engine_notices: Vec::new(),
             engine_dead_reported: false,
             room_measurement_events: Vec::new(),
@@ -50,9 +51,21 @@ impl PlaybackCoordinator {
         if let Ok(loaded) = self.queue_repo.load_queue() {
             if !loaded.is_empty() {
                 info!("Restored {} tracks from saved queue", loaded.len());
+                let (saved_idx, saved_id) =
+                    self.queue_repo.load_queue_cursor().unwrap_or((None, None));
+                let idx = match (saved_idx, saved_id) {
+                    (Some(i), Some(id)) if loaded.get(i).is_some_and(|t| t.id == id) => i,
+                    (_, Some(id)) => loaded
+                        .iter()
+                        .position(|t| t.id == id)
+                        .or_else(|| saved_idx.filter(|&i| i < loaded.len()))
+                        .unwrap_or(0),
+                    (Some(i), None) if i < loaded.len() => i,
+                    _ => 0,
+                };
                 self.queue = loaded;
-                self.current_index = Some(0);
-                self.current_track = self.queue.first().cloned();
+                self.current_index = Some(idx);
+                self.current_track = self.queue.get(idx).cloned();
             }
         }
     }
@@ -132,6 +145,7 @@ impl PlaybackCoordinator {
         }
 
         self.current_track = Some(track.clone());
+        self.persist_queue_cursor();
         info!("Playing track: {} - {}", track.title, track.artist);
 
         self.begin_tracking();
@@ -146,6 +160,7 @@ impl PlaybackCoordinator {
             let track = self.queue[index].clone();
             self.current_index = Some(index);
             self.current_track = Some(track.clone());
+            self.persist_queue_cursor();
             self.begin_tracking();
             self.open_and_play_track(&track);
             self.preload_next();

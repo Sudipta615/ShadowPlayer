@@ -57,9 +57,10 @@ impl<'a> RightPanel<'a> {
             .color(self.theme.text_dim),
         );
             ui.add_space(4.0);
+            let editor_max_h = (ui.available_height() - 40.0).max(120.0);
             egui::ScrollArea::vertical()
                 .id_salt("lyrics_editor_scroll")
-                .max_height(420.0)
+                .max_height(editor_max_h)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.add(
@@ -81,7 +82,8 @@ impl<'a> RightPanel<'a> {
             if let Some(plain) = self.plain_lyrics {
                 egui::ScrollArea::vertical()
                     .id_salt("plain_lyrics_scroll")
-                    .max_height((ui.available_height() - 40.0).clamp(120.0, 520.0))
+                    .max_height((ui.available_height() - self.theme.space_sm).max(120.0))
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, self.theme.space_sm);
                         let clip = ui.clip_rect();
@@ -148,7 +150,6 @@ impl<'a> RightPanel<'a> {
             }
         } else {
             let active_idx = self.active_lyric_idx.unwrap_or(0);
-            let scroll_h = 360.0;
 
             // Sync offset: nudge every timestamp when this file's lyrics
             // run ahead of or behind the audio. Applies to the highlight
@@ -177,6 +178,7 @@ impl<'a> RightPanel<'a> {
             });
             ui.add_space(4.0);
 
+            let scroll_h = (ui.available_height() - self.theme.space_sm).max(120.0);
             egui::ScrollArea::vertical()
                 .id_salt("lyrics_scroll_area")
                 .max_height(scroll_h)

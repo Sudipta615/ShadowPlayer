@@ -42,7 +42,9 @@ impl ShadowPlayerApp {
                     && window_w >= crate::layout::RIGHT_PANEL_BREAKPOINT
                     && self.app_state.right_panel_visible;
                 let right_w = if show_right_panel {
-                    if window_w >= 1280.0 {
+                    if window_w >= 1440.0 {
+                        (window_w * 0.20).clamp(316.0, 380.0)
+                    } else if window_w >= 1280.0 {
                         300.0
                     } else {
                         272.0

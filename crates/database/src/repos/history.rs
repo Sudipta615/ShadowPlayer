@@ -132,8 +132,13 @@ impl HistoryRepo {
         self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT t.* FROM tracks t
+                 LEFT JOIN (
+                     SELECT track_id, MAX(rowid) AS last_row
+                     FROM play_history
+                     GROUP BY track_id
+                 ) h ON h.track_id = t.id
                  WHERE t.last_played_at IS NOT NULL AND t.last_played_at >= ?1
-                 ORDER BY t.last_played_at DESC
+                 ORDER BY t.last_played_at DESC, COALESCE(h.last_row, 0) DESC
                  LIMIT ?2;",
             )?;
             let iter = stmt.query_map(params![cutoff, limit as i64], map_track)?;
@@ -576,15 +581,35 @@ impl QueueRepo {
     pub fn save_queue(&self, track_ids: &[TrackId]) -> Result<()> {
         self.db.with_conn(|conn| {
             let tx = conn.transaction()?;
-            let current: Vec<TrackId> = {
-                let mut stmt =
-                    tx.prepare("SELECT track_id FROM saved_queue ORDER BY position ASC;")?;
+            let rows_with_pos: Vec<(i64, TrackId)> = {
+                let mut stmt = tx
+                    .prepare("SELECT position, track_id FROM saved_queue ORDER BY position ASC;")?;
                 let rows = stmt.query_map([], |row| {
-                    let raw: String = row.get(0)?;
-                    parse_id(&raw, "saved_queue.track_id")
+                    let pos: i64 = row.get(0)?;
+                    let raw: String = row.get(1)?;
+                    Ok((pos, parse_id(&raw, "saved_queue.track_id")?))
                 })?;
                 rows.collect::<Result<Vec<_>>>()?
             };
+
+            let is_dense = rows_with_pos
+                .iter()
+                .enumerate()
+                .all(|(i, (pos, _))| *pos == i as i64);
+
+            if !is_dense {
+                tx.execute("DELETE FROM saved_queue;", [])?;
+                for (i, id) in track_ids.iter().enumerate() {
+                    tx.execute(
+                        "INSERT INTO saved_queue (position, track_id) VALUES (?1, ?2);",
+                        params![i as i64, id.to_string()],
+                    )?;
+                }
+                tx.commit()?;
+                return Ok(());
+            }
+
+            let current: Vec<TrackId> = rows_with_pos.into_iter().map(|(_, id)| id).collect();
 
             // Longest common prefix and (non-overlapping) suffix.
             let mut prefix = 0usize;
@@ -660,7 +685,58 @@ impl QueueRepo {
     pub fn clear(&self) -> Result<()> {
         self.db.with_conn(|conn| {
             conn.execute("DELETE FROM saved_queue;", [])?;
+            conn.execute("DELETE FROM settings WHERE key = 'saved_queue_cursor';", [])?;
             Ok(())
+        })
+    }
+
+    /// Persist the active slot and track ID inside `saved_queue` so restarting
+    /// the app highlights and resumes the exact track that was playing.
+    pub fn save_queue_cursor(&self, index: Option<usize>, track_id: Option<TrackId>) -> Result<()> {
+        self.db.with_conn(|conn| {
+            match (index, track_id) {
+                (None, None) => {
+                    conn.execute("DELETE FROM settings WHERE key = 'saved_queue_cursor';", [])?;
+                }
+                _ => {
+                    let idx_str = index.map(|i| i.to_string()).unwrap_or_default();
+                    let id_str = track_id.map(|id| id.to_string()).unwrap_or_default();
+                    let payload = format!("{idx_str}|{id_str}");
+                    conn.execute(
+                        "INSERT INTO settings (key, value) VALUES ('saved_queue_cursor', ?1)
+                         ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+                        params![payload],
+                    )?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Load the persisted active queue slot and track ID, if any.
+    pub fn load_queue_cursor(&self) -> Result<(Option<usize>, Option<TrackId>)> {
+        use rusqlite::OptionalExtension;
+        self.db.with_read_conn(|conn| {
+            let raw: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM settings WHERE key = 'saved_queue_cursor';",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let Some(raw) = raw else {
+                return Ok((None, None));
+            };
+            let mut parts = raw.splitn(2, '|');
+            let idx = parts
+                .next()
+                .filter(|s| !s.is_empty())
+                .and_then(|s| s.parse::<usize>().ok());
+            let track_id = parts
+                .next()
+                .filter(|s| !s.is_empty())
+                .and_then(|s| parse_id(s, "saved_queue_cursor.track_id").ok());
+            Ok((idx, track_id))
         })
     }
 

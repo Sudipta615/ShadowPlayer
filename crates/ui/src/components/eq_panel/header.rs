@@ -89,9 +89,6 @@ pub(super) fn render_header(
             close_resp.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::Role::Button, true, tr!(Msg::S35EC68DAC50375CB))
             });
-            let _ = close_resp
-                .clone()
-                .on_hover_text(tr!(Msg::S35EC68DAC50375CB));
             let hover_t = ctx.animate_bool_with_time(
                 close_resp.id.with("eq_close_hover"),
                 close_resp.hovered(),

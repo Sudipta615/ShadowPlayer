@@ -95,6 +95,9 @@ pub struct PlaybackCoordinator {
     listen_secs: f32,
     last_position: f32,
     play_registered: bool,
+    /// Set whenever a play registers in the database so live views
+    /// (Recently Played / Most Played) know to refresh.
+    history_dirty: bool,
 
     /// Engine and audio-device problems worth showing the user, collected by
     /// [`PlaybackCoordinator::poll_events`] and drained by the shell. These

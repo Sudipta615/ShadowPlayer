@@ -2377,3 +2377,110 @@ fn full_chain_bass_boost_keeps_vocals_clear_and_unclipped() {
         "1 kHz vocal must not be crushed under +12 dB bass boost + stereo + bass enhancer (delta={vocal_delta_db:.2} dB)"
     );
 }
+
+#[test]
+fn tone_bass_shelf_progression_delivers_thump_without_mud_or_clipping() {
+    let sr = 48_000.0f32;
+    let sr_f64 = sr as f64;
+    let n = 96_000usize; // 2.0 s so slow yield settles cleanly
+    let start = 48_000usize;
+    let ceiling = 10.0_f32.powf(-0.1 / 20.0);
+
+    let run_shelf = |bass_db: f32| -> (f64, f64, f64, f32) {
+        let mut cfg = EngineConfig::default();
+        cfg.eq.enabled = false;
+        cfg.eq.tone.enabled = true;
+        cfg.eq.tone.bass_gain_db = bass_db;
+        cfg.limiter.enabled = true;
+        cfg.limiter.mode = config::LimiterMode::BassSafe;
+        cfg.limiter.ceiling_db = -0.1;
+        cfg.limiter.true_peak = true;
+
+        let mut graph = DspGraph::from_config(&cfg, sr);
+        graph.volume_mut().processor.set_gain(1.0);
+
+        let mut left = vec![0.0f32; n];
+        let mut right = vec![0.0f32; n];
+        for i in 0..n {
+            let t = i as f64 / sr_f64;
+            let s = (0.28 * (std::f64::consts::TAU * 55.0 * t).sin()
+                + 0.30 * (std::f64::consts::TAU * 85.0 * t).sin()
+                + 0.22 * (std::f64::consts::TAU * 330.0 * t).sin()
+                + 0.35 * (std::f64::consts::TAU * 1000.0 * t).sin()
+                + 0.14 * (std::f64::consts::TAU * 6000.0 * t).sin()) as f32;
+            left[i] = s;
+            right[i] = s;
+        }
+
+        for chunk in (0..n).step_by(512) {
+            let end = (chunk + 512).min(n);
+            graph.process_block(&mut left[chunk..end], &mut right[chunk..end]);
+            graph.process_final_limiter_block(&mut left[chunk..end], &mut right[chunk..end]);
+        }
+
+        let dft = |freq: f64| -> f64 {
+            let len = (n - start) as f64;
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for i in start..n {
+                let t = i as f64 / sr_f64;
+                let ph = std::f64::consts::TAU * freq * t;
+                re += left[i] as f64 * ph.cos();
+                im += left[i] as f64 * ph.sin();
+            }
+            (re * re + im * im).sqrt() * 2.0 / len
+        };
+
+        let mut peak = 0.0f32;
+        for i in start..n {
+            peak = peak.max(left[i].abs()).max(right[i].abs());
+        }
+
+        (dft(85.0), dft(330.0), dft(1000.0), peak)
+    };
+
+    let (b0, m0, v0, p0) = run_shelf(0.0);
+    let (b2, m2, v2, p2) = run_shelf(2.0);
+    let (b6, m6, v6, p6) = run_shelf(6.0);
+    let (b12, m12, v12, p12) = run_shelf(12.0);
+    let (b24, m24, v24, p24) = run_shelf(24.0);
+
+    for (db, peak) in [(0.0, p0), (2.0, p2), (6.0, p6), (12.0, p12), (24.0, p24)] {
+        assert!(
+            peak <= ceiling + 1e-4,
+            "shelf +{db} dB exceeded ceiling {ceiling:.5}: peak={peak:.5}"
+        );
+    }
+
+    let ratio_db = |b: f64, ref_b: f64, v: f64, ref_v: f64| -> f64 {
+        20.0 * ((b / v) / (ref_b / ref_v)).log10()
+    };
+    let thump_2 = ratio_db(b2, b0, v2, v0);
+    let thump_6 = ratio_db(b6, b0, v6, v0);
+    let thump_12 = ratio_db(b12, b0, v12, v0);
+    let thump_24 = ratio_db(b24, b0, v24, v0);
+
+    let mud_12 = 20.0 * ((m12 / v12) / (m0 / v0)).log10();
+    let mud_24 = 20.0 * ((m24 / v24) / (m0 / v0)).log10();
+
+    assert!(
+        thump_2 > 2.5,
+        "even a small +2 dB move must deliver clear thump (> +2.5 dB), got {thump_2:.2} dB"
+    );
+    assert!(
+        thump_6 > thump_2 + 1.0,
+        "+6 dB must clearly exceed +2 dB ({thump_6:.2} vs {thump_2:.2} dB)"
+    );
+    assert!(
+        thump_12 > thump_6 + 1.0,
+        "+12 dB must clearly exceed +6 dB ({thump_12:.2} vs {thump_6:.2} dB)"
+    );
+    assert!(
+        thump_24 > thump_12 + 2.0,
+        "+24 dB must clearly exceed +12 dB ({thump_24:.2} vs {thump_12:.2} dB)"
+    );
+    assert!(
+        mud_12 < -5.0 && mud_24 < -5.0,
+        "330 Hz mud relative to vocals must stay cleanly scooped (mud_12={mud_12:.2}, mud_24={mud_24:.2})"
+    );
+    let _ = (m2, m6);
+}

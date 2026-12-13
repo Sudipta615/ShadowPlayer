@@ -185,3 +185,71 @@ fn for_you_keeps_the_engine_ranking_and_hides_other_tracks() {
     apply_quick_filter(&mut tracks, &favorites, &[two_id], QuickFilter::ForYou);
     assert_eq!(titles(&tracks), ["two"]);
 }
+
+#[test]
+fn recently_played_keeps_recency_order_regardless_of_global_sort() {
+    let db = database::Database::in_memory().expect("in-memory DB");
+    let track_repo = database::TrackRepo::new(db.clone());
+    let history_repo = database::HistoryRepo::new(db.clone());
+    let playlist_repo = database::PlaylistRepo::new(db.clone());
+    let smart_repo = database::SmartPlaylistRepo::new(db.clone());
+    let album_repo = database::AlbumRepo::new(db.clone());
+    let artist_repo = database::ArtistRepo::new(db.clone());
+    let genre_repo = database::GenreRepo::new(db.clone());
+
+    let mut t1 = track("Alpha", "Artist A", "Album", false, 1.0);
+    t1.path = PathBuf::from("/music/alpha.flac");
+    let mut t77 = track("Zebra", "Artist Z", "Album", false, 1.0);
+    t77.path = PathBuf::from("/music/zebra.flac");
+    let mut now_secs = 1_700_000_000;
+    if let Ok(d) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        now_secs = d.as_secs() as i64;
+    }
+    t1.last_played_at = Some(now_secs - 120);
+    t77.last_played_at = Some(now_secs - 10);
+
+    track_repo.upsert(&t1).unwrap();
+    track_repo.upsert(&t77).unwrap();
+    history_repo.record_play(&t1.id, 30.0, false, true).unwrap();
+    history_repo
+        .record_play(&t77.id, 30.0, false, true)
+        .unwrap();
+
+    let mut state = LibraryState {
+        all_tracks: vec![t1.clone(), t77.clone()],
+        ..Default::default()
+    };
+
+    // Global sort is Artist Ascending ("Artist A" before "Artist Z"),
+    // yet Recently Played must put the most recently played track ("Zebra") first.
+    state.update_displayed_tracks(
+        &history_repo,
+        &playlist_repo,
+        &smart_repo,
+        &album_repo,
+        &artist_repo,
+        &genre_repo,
+        &track_repo,
+        crate::components::sidebar::NavItem::RecentlyPlayed,
+        "",
+        SortField::Artist,
+        SortOrder::Ascending,
+    );
+    assert_eq!(titles(&state.displayed_tracks), ["Zebra", "Alpha"]);
+
+    // Changing the global sort order must not reorder Recently Played either.
+    state.update_displayed_tracks(
+        &history_repo,
+        &playlist_repo,
+        &smart_repo,
+        &album_repo,
+        &artist_repo,
+        &genre_repo,
+        &track_repo,
+        crate::components::sidebar::NavItem::RecentlyPlayed,
+        "",
+        SortField::Title,
+        SortOrder::Ascending,
+    );
+    assert_eq!(titles(&state.displayed_tracks), ["Zebra", "Alpha"]);
+}

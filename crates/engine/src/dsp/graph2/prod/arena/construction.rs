@@ -530,6 +530,11 @@ impl GraphGeneration {
             limiter.limiter.enable_true_peak(config.limiter.true_peak);
         }
 
+        let bass_priority = gen_node!(self, node_id::EQ, Eq).eq.tone_bass_priority_db();
+        gen_node!(self, node_id::LIMITER, Limiter)
+            .limiter
+            .set_bass_priority_db(bass_priority);
+
         {
             let stereo = gen_node!(self, node_id::STEREO, Stereo);
             stereo.enhancer.set_enabled(config.stereo_enhancer.enabled);
@@ -927,6 +932,13 @@ impl DspGraph {
                 node.eq.set_bass_tone(bass_db, bass_freq, bass_q);
                 node.eq.set_treble_tone(treble_db, treble_freq, treble_q);
                 node.midside_enabled = midside;
+            }
+            let bass_priority = match &generation.nodes[node_id::EQ] {
+                GraphNode::Eq(node) => node.eq.tone_bass_priority_db(),
+                _ => 0.0,
+            };
+            if let GraphNode::Limiter(limiter) = &mut generation.nodes[node_id::LIMITER] {
+                limiter.limiter.set_bass_priority_db(bass_priority);
             }
         }
         // DAC profiles are selected by device + output rate, not by the

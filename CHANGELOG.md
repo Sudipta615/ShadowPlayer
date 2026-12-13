@@ -4,46 +4,51 @@ All notable changes to **ShadowPlayer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.36.0] - 2026-12-13
+
+*Released with audio-engine 1.17.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Added
+- **Queue cursor persistence.** `PlaybackCoordinator` and `QueueRepo` now
+  persist and restore the active queue index and track ID across restarts
+  instead of always snapping back to slot `0`.
+- **Queue context menu.** Tracks in the Queue drawer can be removed via
+  right-click → **Remove**, freeing full row width for titles and artists.
 
 ### Changed
-- **Tone controls that respond to small moves.** The Bass Shelf now carries a
-  proportional sub-weight shelf (≈45 Hz at the factory corner, 40% of the
-  shelf move) and a punch fill (≈160 Hz, 45%), plus a proportional clarity
-  cut in the 300–600 Hz low-mid (45%, up to −6 dB) that keeps heavy boosts
-  clean and lets more of the boost survive the output limiter; the Treble
-  Shelf carries a presence fill (≈4.5 kHz). All companions track their
-  shelf's corner frequency. At the +12 dB factory setting the realized
-  contour reaches roughly +16 dB at 40 Hz and +15 dB at 60 Hz before output
-  protection, and the Dynamic Bass limiter's bass budget was raised so a
-  heavy shelf on a hot master delivers audibly more bass (about +4.5 dB at
-  60 Hz through the full chain instead of ≈+3 dB) without generating
-  harmonics or ducking the mids. A 1–2 dB move stays audible on speakers and
-  headphones that roll off below the shelf corner instead of vanishing into
-  the transition. A flat tone stage remains a true pass-through; the
-  rendered response curve shows the full realized contour (widening past
-  the ±12 dB grid when a setting realizes more than that), and the numeric
-  readouts still report the shelf gain the user asked for. Boosted low
-  Graphic/Parametric bands now arm the same 16 Hz subsonic guard as the
-  Bass Shelf, and the curve displays that guard honestly.
-- **Stronger, cleaner bass.** The Bass Boost preset now shapes kick/thump
-  punch while reducing low-mid buildup; positive Bass Shelf boosts add a
-  proportional low-mid cut around the chosen bass region. The cut responds
-  to slight dB changes as well as large ones, adds no output boost, and leaves
-  output protection responsible for peaks. EQ, Tone, preamp and rendered response curves all reflect the shaping. Auto Headroom now reserves
-  positive preamp as well as curve peaks and updates as Preamp changes;
-  optional Match Output Level can restore level while output protection guards
-  peaks.
-- **Cleaner equalizer.** The Tone cards are slimmer; info popups show a
-  compact summary and wrapped recommendation; gain controls are hidden for
-  filter types that ignore gain. Tunable Bass Shelf and Treble Shelf gain,
-  corner frequency, Q/slope, shared preamp, auto-headroom and output-level
-  matching remain. EQ bypass disables every setting except the master switch.
-- **Accurate response curve.** The Graphic EQ canvas renders the realized
-  cascaded biquad, bass/treble, preamp response on a logarithmic frequency
-  axis instead of interpolating between slider nodes.
-- **Simpler queue.** Remove per-row up/down buttons in favor of drag-to-
-  rearrange. The close button is always visible and independently clickable.
+- **Thump-focused Bass Shelf & clean limiting.** Reworked the Tone Bass Shelf
+  into a progressive contour centered in the 85 Hz punch zone (with 48 Hz
+  sub-weight, a 330 Hz low-mid clarity scoop, and a 25 Hz subsonic guard) so
+  small moves are immediately tactile and high settings hit with clean punch on
+  hot-mastered tracks. `LookaheadLimiter::BassSafe` adds a 20 ms peak-hold
+  envelope and smoothly slewed upper-band ceiling yield when heavy Bass Shelf
+  boosts are active, keeping vocals unmuddied and distortion/IMD free.
+- **Equalizer & Tone ergonomics.** Set the EQ window default width to 700 px
+  and compacted the Tone tab slider cards with reduced padding and inline
+  readouts. Graphic EQ now places band selection and preset/save/import/export
+  controls into two side-by-side cards on one row, simplifies knob tooltips to
+  the dB value only, insets the 32 Hz bar clear of the left dB labels, removes
+  the floating response line, and caps vertical bar expansion with clean
+  scrolling. Fixed the duplicate hover tooltip on the EQ close button.
+- **Fullscreen layout & fixed-height Now Playing card.** Widened the right
+  Queue/Lyrics drawer and top search bar on wider/fullscreen windows and removed
+  hard height caps so Queue and Lyrics fill the available drawer height. Made
+  Title, Artist, and Album on the Now Playing card strictly single-line with a
+  smooth trailing-edge fade so the card height stays fixed across tracks.
+- **Recently Played ordering.** Excluded `Recently Played` from global Songs
+  table sorting so the most recently played track always appears at the top,
+  with `play_history` tie-breaking and live refresh when plays register.
+- **Tone controls that respond to small moves.** The Treble Shelf carries a
+  presence fill (≈4.5 kHz) tracking its corner frequency; a flat tone stage
+  remains a true pass-through. Boosted low Graphic/Parametric bands arm the
+  subsonic guard, and Auto Headroom / Match Output Level keep peak protection
+  honest.
+- **Cleaner equalizer.** Info popups show a compact summary and wrapped
+  recommendation; gain controls are hidden for filter types that ignore gain.
+  EQ bypass disables every setting except the master switch.
+- **Simpler queue.** Removed per-row up/down buttons in favor of
+  drag-to-rearrange.
 - Correct misleading EQ help, shelf copy, reset defaults, release metadata
   and dither copy. Legacy saved fields are accepted and dropped.
 

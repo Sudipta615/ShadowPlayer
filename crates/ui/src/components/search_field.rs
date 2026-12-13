@@ -11,7 +11,7 @@ use eframe::egui::{self, Align, Color32, Id, Layout, Margin, Sense, Stroke, Vec2
 /// Maximum width of a centred search field. Wider windows do not stretch the
 /// field into an unreadable band; narrower ones shrink it to the available
 /// width.
-pub const SEARCH_MAX_WIDTH: f32 = 520.0;
+pub const SEARCH_MAX_WIDTH: f32 = 760.0;
 
 /// Height of the field, including its frame and padding.
 pub const SEARCH_HEIGHT: f32 = 30.0;

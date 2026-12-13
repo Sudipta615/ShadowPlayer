@@ -940,6 +940,8 @@ impl DspPipeline {
 
     pub fn set_bass_shelf(&mut self, gain_db: f32) {
         self.eq.set_bass_shelf(gain_db);
+        self.limiter
+            .set_bass_priority_db(self.eq.tone_bass_priority_db());
     }
 
     pub fn set_treble_shelf(&mut self, gain_db: f32) {
@@ -952,6 +954,8 @@ impl DspPipeline {
             .set_bass_tone(tone.bass_gain_db, tone.bass_freq_hz, tone.bass_q);
         self.eq
             .set_treble_tone(tone.treble_gain_db, tone.treble_freq_hz, tone.treble_q);
+        self.limiter
+            .set_bass_priority_db(self.eq.tone_bass_priority_db());
     }
 
     pub fn set_eq_enabled(&mut self, enabled: bool) {

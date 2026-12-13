@@ -40,6 +40,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.36.0" date="2026-12-13">
+      <description>
+        <p>Thump-focused Bass Shelf contour with clean peak-hold BassSafe limiting, 700 px Equalizer studio with compact Tone cards and streamlined Graphic EQ, fullscreen Queue/Lyrics and search scaling, fixed-height Now Playing card, queue cursor persistence across restarts, and true Recently Played ordering.</p>
+      </description>
+    </release>
     <release version="0.35.0" date="2026-12-10">
       <description>
         <p>Bass Punch, improved EQ and BassSafe processing, optional output-level matching for auto headroom, cleaner bass, and stronger output protection.</p>

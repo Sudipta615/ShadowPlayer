@@ -17,9 +17,10 @@ pub(super) fn render_tone_acoustics_tab(
     theme: &Theme,
 ) {
     let avail_w = ui.available_width();
-    let two_col = avail_w >= 540.0;
+    let two_col = avail_w >= 500.0;
+    let col_gap = theme.space_md;
     let card_w = if two_col {
-        (avail_w - 12.0) * 0.5
+        (avail_w - col_gap) * 0.5
     } else {
         avail_w
     };
@@ -38,7 +39,7 @@ pub(super) fn render_tone_acoustics_tab(
     };
 
     ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
+        ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_sm);
 
         if ui.is_enabled() && !state.tone_enabled {
             state.tone_enabled = true;
@@ -46,11 +47,11 @@ pub(super) fn render_tone_acoustics_tab(
         }
 
         ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_md);
+            ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_sm);
 
             // Row 1: Bass & Treble Gain
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
+                ui.spacing_mut().item_spacing = Vec2::new(col_gap, 0.0);
 
                 // Card 1: Bass Shelf
                 render_slim_slider_card(
@@ -110,7 +111,7 @@ pub(super) fn render_tone_acoustics_tab(
             // Row 1b: Tunable Tone Corner Frequency & Q
             let mut tone_tuned = false;
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
+                ui.spacing_mut().item_spacing = Vec2::new(col_gap, 0.0);
                 render_slim_slider_card(
                     ui,
                     card_w,
@@ -163,7 +164,7 @@ pub(super) fn render_tone_acoustics_tab(
             }
 
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
+                ui.spacing_mut().item_spacing = Vec2::new(col_gap, 0.0);
                 render_slim_slider_card(
                     ui,
                     card_w,
@@ -221,7 +222,7 @@ pub(super) fn render_tone_acoustics_tab(
 
         // Row 2: Stereo Width & Balance
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
+            ui.spacing_mut().item_spacing = Vec2::new(col_gap, 0.0);
 
             // Card 3: Stereo Width (0% to 200%)
             render_slim_slider_card(

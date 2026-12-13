@@ -21,10 +21,17 @@ impl ShadowPlayerApp {
             let mut search_changed = false;
             ui.horizontal(|ui| {
                 let total_w = ui.available_width();
-                let search_w = total_w.min(500.0);
+                let actions_w = if show_right_panel {
+                    0.0
+                } else {
+                    34.0 * 2.0 + 8.0
+                };
+                let avail_search = (total_w - actions_w).max(120.0);
+                let search_w = (avail_search * 0.68)
+                    .clamp(540.0, crate::components::search_field::SEARCH_MAX_WIDTH)
+                    .min(avail_search);
 
                 if !show_right_panel {
-                    let actions_w = 34.0 * 2.0 + 8.0;
                     let search_pad = ((total_w - actions_w - search_w) * 0.5).max(0.0);
                     ui.add_space(search_pad);
                     ui.allocate_ui_with_layout(

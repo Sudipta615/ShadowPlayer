@@ -353,10 +353,10 @@ pub const INFO_EQ_PRESETS: InfoBoxContent = InfoBoxContent {
 
 pub const INFO_BASS_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Bass Shelf Filter",
-    subtitle: "Independent Low-Frequency Punch",
-    description: "Independent shelving filter boosting or attenuating the punch band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. Positive boost adds kick punch plus a proportional sub-weight shelf (roughly 45 Hz at the factory corner, tracking the bass frequency) and a small 160 Hz punch fill, while a proportional low-mid cut reduces mud; output protection guards peaks. Slight dB changes remain effective.",
-    technical_note: "At +12 dB the realized contour is about +16 dB at 40 Hz, +15 dB at 60 Hz, +12 dB at 80 Hz, +9 dB at the 100 Hz corner, +4 dB near 150 Hz, and −5 dB around 400 Hz, releasing to about −1.5 dB at 800 Hz — heavy weight and kick punch without 300–600 Hz thickness. The sub-weight companion carries 40% of the shelf move (capped at +8 dB), the punch fill 45% (capped at +6 dB), and a proportional clarity cut removes up to 6 dB of low-mid so the boost survives the output limiter instead of being turned back down. A 16 Hz subsonic rumble cut arms above +1 dB and also when a low EQ band boosts, so energy below the audible bass region does not steal limiter headroom. The rendered response curve shows the full realized shape.",
-    recommendation: "Dial in +3 to +12 dB with Dynamic Bass limiting ON for clean, thumpy woofer punch without vocal suppression.",
+    subtitle: "Independent Low-Frequency Thump & Weight",
+    description: "Independent shelving filter boosting or attenuating the bass band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. Positive boost drives a responsive 85 Hz chest-thump peak plus a sub-weight shelf (48 Hz at the factory corner) while scooping the 330 Hz mud region so even small moves deliver punch without mud or distortion.",
+    technical_note: "A progressive contour gives small 1–3 dB moves immediate physical thump (around +4 dB at 80 Hz for +2 dB) and scales up to ~+20 dB at 80 Hz at +12 dB, while a broad −1.6 to −8.5 dB clarity scoop around 330 Hz keeps vocals and snares clean. A 25 Hz subsonic guard strips wasteful infrasonic rumble, and Dynamic Bass limiting uses a 20 ms peak-hold envelope with fast 90 ms recovery and bass-priority headroom so heavy bass punches cleanly without clipping or vocal pumping.",
+    recommendation: "Dial in +2 to +12 dB (or up to +24 dB with Extended Range) with Dynamic Bass limiting ON for deep, clean chest thump.",
 };
 
 pub const INFO_TREBLE_SHELF: InfoBoxContent = InfoBoxContent {

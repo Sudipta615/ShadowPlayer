@@ -242,4 +242,45 @@ mod unit {
             "the playing track stays current after restoring the order"
         );
     }
+
+    #[test]
+    fn restarting_restores_the_active_track_and_index_instead_of_snapping_to_slot_zero() {
+        let config = EngineConfig::default();
+        let session =
+            Arc::new(AudioSession::with_sink(config.clone(), Box::new(NoopSink)).unwrap());
+        let db = Database::in_memory().unwrap();
+        let track_repo = TrackRepo::new(db.clone());
+
+        let tracks: Vec<Track> = (0..5)
+            .map(|i| sample_track(TrackId::new(), &format!("Track {i}")))
+            .collect();
+        for track in &tracks {
+            track_repo.upsert(track).unwrap();
+        }
+
+        let mut coord = PlaybackCoordinator::new(session, db.clone());
+        coord.play_track(tracks[2].clone(), Some(tracks.clone()));
+        coord.next();
+        assert_eq!(coord.current_index(), Some(3));
+        assert_eq!(coord.current_track().map(|t| t.id), Some(tracks[3].id));
+        drop(coord);
+
+        let session2 = Arc::new(AudioSession::with_sink(config, Box::new(NoopSink)).unwrap());
+        let mut restored = PlaybackCoordinator::new(session2, db.clone());
+        assert_eq!(restored.current_index(), Some(3));
+        assert_eq!(restored.current_track().map(|t| t.id), Some(tracks[3].id));
+
+        // Removing an earlier item shifts the persisted cursor cleanly as well.
+        restored.remove_from_queue(0);
+        drop(restored);
+
+        let config2 = EngineConfig::default();
+        let session3 = Arc::new(AudioSession::with_sink(config2, Box::new(NoopSink)).unwrap());
+        let restored_after_remove = PlaybackCoordinator::new(session3, db);
+        assert_eq!(restored_after_remove.current_index(), Some(2));
+        assert_eq!(
+            restored_after_remove.current_track().map(|t| t.id),
+            Some(tracks[3].id)
+        );
+    }
 }

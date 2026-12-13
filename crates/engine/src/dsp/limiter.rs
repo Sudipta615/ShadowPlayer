@@ -187,11 +187,14 @@ pub struct LookaheadLimiter {
     /// The bass limiter's gain is a function of **this envelope**, never of
     /// the sample. A gain computed per sample and applied to a 40 Hz waveform
     /// modulates within the cycle and therefore *is* a distortion generator;
-    /// a gain that follows a 4 ms envelope is piecewise constant across a
-    /// cycle at bass frequencies and contributes no harmonics at all. The
-    /// previous implementation multiplied the low band by `tanh(drive · x)`
-    /// instead, which is why "Dynamic Bass" measured 5 % THD at 45 Hz.
+    /// a gain that follows a 4 ms envelope with a 20 ms peak-hold is flat
+    /// across every cycle down to 25 Hz and contributes no harmonics at all.
     bass_low_env: f64,
+    /// Remaining peak-hold samples for `bass_low_env` (20 ms) before release
+    /// begins, eliminating steady-state bass ripple while allowing fast 90 ms
+    /// kick-transient recovery.
+    bass_low_hold_left: usize,
+    bass_low_hold_samples: usize,
     /// Peak envelope of the high band, same follower. Used to size the bass
     /// budget: the two bands have to sum under the ceiling, so the part of
     /// the ceiling the mids are using is not available to the bass.
@@ -207,6 +210,20 @@ pub struct LookaheadLimiter {
     /// slew holds the gain steadier across a bass cycle; the broadband
     /// lookahead stage catches the first cycle of a sudden transient.
     bass_gain_att_coeff: f64,
+    /// Active positive Bass Shelf priority boost (dB) reported by the EQ
+    /// stage, used only in `BassSafe` mode to grant boosted bass extra ceiling
+    /// room on hot masters without pumping.
+    bass_priority_db: f64,
+    /// Minimum linear high-band yield gain for heavy bass boosts.
+    bass_min_high_yield_linear: f64,
+    /// Minimum linear high-band yield gain when dense upper-band energy
+    /// (> 42 % of ceiling) competes with boosted bass.
+    bass_dense_min_high_yield_linear: f64,
+    /// Slowly slewed high-band yield multiplier (350 ms attack / 800 ms release)
+    /// so vocal levels never pump on kick hits.
+    bass_high_yield_gain: f64,
+    bass_high_yield_att_coeff: f64,
+    bass_high_yield_rel_coeff: f64,
 
     // ── Running peak metrics ──────────────────────────────────────────────
     /// Maximum true-peak observed since last `reset_peak_meters()`.
@@ -344,8 +361,11 @@ impl LookaheadLimiter {
         // waveform it scales. 150 ms of release lets a kick's envelope fall
         // back without pumping the sustained bass line underneath it.
         let bass_env_att_coeff = (-1.0_f64 / (0.004 * sr_f64)).exp();
-        let bass_env_rel_coeff = (-1.0_f64 / (0.150 * sr_f64)).exp();
+        let bass_env_rel_coeff = (-1.0_f64 / (0.090 * sr_f64)).exp();
+        let bass_low_hold_samples = ((0.020 * sr_f64).round() as usize).max(1);
         let bass_gain_att_coeff = (-1.0_f64 / (0.012 * sr_f64)).exp();
+        let bass_high_yield_att_coeff = (-1.0_f64 / (0.350 * sr_f64)).exp();
+        let bass_high_yield_rel_coeff = (-1.0_f64 / (0.800 * sr_f64)).exp();
 
         Self {
             ceiling_linear,
@@ -380,10 +400,18 @@ impl LookaheadLimiter {
             bass_xover_hp2: std::array::from_fn(|_| init_svf(xover_hz)),
             bass_low_gain: 1.0,
             bass_low_env: 0.0,
+            bass_low_hold_left: 0,
+            bass_low_hold_samples,
             bass_high_env: 0.0,
             bass_env_att_coeff,
             bass_env_rel_coeff,
             bass_gain_att_coeff,
+            bass_priority_db: 0.0,
+            bass_min_high_yield_linear: 1.0,
+            bass_dense_min_high_yield_linear: 1.0,
+            bass_high_yield_gain: 1.0,
+            bass_high_yield_att_coeff,
+            bass_high_yield_rel_coeff,
             max_true_peak: 0.0,
             max_sample_peak: 0.0,
             nan_substitutions: 0,
@@ -518,9 +546,31 @@ impl LookaheadLimiter {
             }
             self.bass_low_gain = 1.0;
             self.bass_low_env = 0.0;
+            self.bass_low_hold_left = 0;
             self.bass_high_env = 0.0;
+            self.bass_high_yield_gain = 1.0;
         }
         self.mode = mode;
+    }
+
+    /// Tell the `BassSafe` stage how much positive Bass Shelf boost the EQ is
+    /// currently applying, so heavy boosts on hot masters can trade a small,
+    /// non-pumping amount of upper-band headroom for deeper bass punch.
+    pub fn set_bass_priority_db(&mut self, gain_db: f32) {
+        let db = if gain_db.is_finite() {
+            gain_db.clamp(0.0, 30.0) as f64
+        } else {
+            0.0
+        };
+        self.bass_priority_db = db;
+        let max_yield_db = if db <= 12.0 {
+            0.0
+        } else {
+            ((db - 12.0) * 0.48).min(6.0)
+        };
+        self.bass_min_high_yield_linear = 10.0_f64.powf(-max_yield_db / 20.0);
+        let dense_yield_db = ((db - 2.0).max(0.0) * 0.42).min(7.5);
+        self.bass_dense_min_high_yield_linear = 10.0_f64.powf(-dense_yield_db / 20.0);
     }
 
     /// Current limiter/saturation mode.
@@ -1149,7 +1199,9 @@ impl LookaheadLimiter {
         }
         self.bass_low_gain = 1.0;
         self.bass_low_env = 0.0;
+        self.bass_low_hold_left = 0;
         self.bass_high_env = 0.0;
+        self.bass_high_yield_gain = 1.0;
         self.max_true_peak = 0.0;
         self.max_sample_peak = 0.0;
     }
@@ -1174,8 +1226,11 @@ impl LookaheadLimiter {
             f.set_params(150.0, q_bw);
         }
         self.bass_env_att_coeff = (-1.0_f64 / (0.004 * sr_f64)).exp();
-        self.bass_env_rel_coeff = (-1.0_f64 / (0.150 * sr_f64)).exp();
+        self.bass_env_rel_coeff = (-1.0_f64 / (0.090 * sr_f64)).exp();
+        self.bass_low_hold_samples = ((0.020 * sr_f64).round() as usize).max(1);
         self.bass_gain_att_coeff = (-1.0_f64 / (0.012 * sr_f64)).exp();
+        self.bass_high_yield_att_coeff = (-1.0_f64 / (0.350 * sr_f64)).exp();
+        self.bass_high_yield_rel_coeff = (-1.0_f64 / (0.800 * sr_f64)).exp();
         self.fast_release_coeff = (-1.0_f32 / (0.020 * sample_rate)).exp();
         self.slow_release_coeff = (-1.0_f32 / (0.250 * sample_rate)).exp();
         self.rms_coeff = 1.0 - (-1.0_f32 / (0.050 * sample_rate)).exp();
@@ -1373,12 +1428,18 @@ impl LookaheadLimiter {
             return;
         }
 
-        self.bass_low_env = Self::follow_envelope(
-            self.bass_low_env,
-            low_peak,
-            self.bass_env_att_coeff,
-            self.bass_env_rel_coeff,
-        );
+        if low_peak >= self.bass_low_env {
+            self.bass_low_env = crate::buffer::flush_denormal_f64(
+                low_peak + (self.bass_low_env - low_peak) * self.bass_env_att_coeff,
+            );
+            self.bass_low_hold_left = self.bass_low_hold_samples;
+        } else if self.bass_low_hold_left > 0 {
+            self.bass_low_hold_left -= 1;
+        } else {
+            self.bass_low_env = crate::buffer::flush_denormal_f64(
+                low_peak + (self.bass_low_env - low_peak) * self.bass_env_rel_coeff,
+            );
+        }
         self.bass_high_env = Self::follow_envelope(
             self.bass_high_env,
             high_peak,
@@ -1387,17 +1448,53 @@ impl LookaheadLimiter {
         );
 
         // The mids own whatever they are using; the bass may use the rest,
-        // but never less than 85 % of the ceiling before the clean-headroom
-        // reserve. The raw floor is what keeps the control monotone: a budget
-        // of exactly `c - high_env` would make a preamp increase *lower* the
-        // bass, because the louder mids would eat its room. Turning preamp up
-        // raises the mids and leaves the bass where it was; a quieter mix lets
-        // the bass use more of the ceiling. The final 7 % is reserved so
-        // ordinary bass correction does not invoke nonlinear output shaping.
-        const CLEAN_BUDGET_SCALE: f64 = 0.93;
-        let low_budget = ((c - self.bass_high_env).clamp(c * 0.85, c)) * CLEAN_BUDGET_SCALE;
+        // with an 85.5 % floor before the 6.5 % clean-headroom reserve. When the
+        // user requests heavy Bass Shelf boost (> +2 dB) on a hot master where
+        // dense upper-band energy (> 42 % of ceiling) competes with boosted
+        // bass, slowly yield excess upper-band density (350 ms / 800 ms slew,
+        // zero beat pumping) to free ceiling room for bass.
+        const CLEAN_BUDGET_SCALE: f64 = 0.935;
+        let pre_budget = ((c - self.bass_high_env).clamp(c * 0.855, c)) * CLEAN_BUDGET_SCALE;
 
-        let knee = low_budget * 0.75;
+        let target_high_yield =
+            if self.bass_priority_db > 2.0 && self.bass_low_env > pre_budget * 0.94 {
+                let need_ratio = (pre_budget * 0.94 / self.bass_low_env).clamp(0.0, 1.0);
+                let dense_floor = if self.bass_high_env > c * 0.42 {
+                    (c * 0.24 / self.bass_high_env).max(self.bass_dense_min_high_yield_linear)
+                } else {
+                    1.0
+                };
+                let min_yield = self.bass_min_high_yield_linear.min(dense_floor);
+                need_ratio.clamp(min_yield, 1.0)
+            } else {
+                1.0
+            };
+        let y_coeff = if target_high_yield < self.bass_high_yield_gain {
+            self.bass_high_yield_att_coeff
+        } else {
+            self.bass_high_yield_rel_coeff
+        };
+        self.bass_high_yield_gain = crate::buffer::flush_denormal_f64(
+            target_high_yield + (self.bass_high_yield_gain - target_high_yield) * y_coeff,
+        )
+        .clamp(0.25, 1.0);
+
+        let high_scaled_env = self.bass_high_env * self.bass_high_yield_gain;
+        let low_floor = if self.bass_priority_db > 2.0 && self.bass_high_yield_gain < 0.98 {
+            // Only expand low_budget as the upper band yields room, keeping
+            // low + high_scaled near the clean ceiling knee so THD stays < -50 dB.
+            (1.03 - high_scaled_env / c).clamp(0.855, 0.94) * c
+        } else {
+            c * 0.855
+        };
+        let low_budget = ((c - high_scaled_env).clamp(low_floor, c)) * CLEAN_BUDGET_SCALE;
+
+        let knee_frac = if self.bass_priority_db > 0.0 {
+            0.84
+        } else {
+            0.78
+        };
+        let knee = low_budget * knee_frac;
         let span = (low_budget - knee).max(1e-9);
         let desired = if self.bass_low_env > knee {
             let d = (self.bass_low_env - knee) / span;
@@ -1422,7 +1519,7 @@ impl LookaheadLimiter {
         self.bass_low_gain = crate::buffer::flush_denormal_f64(self.bass_low_gain).clamp(0.0, 1.0);
 
         for i in 0..ch {
-            samples[i] = low[i] * self.bass_low_gain + high[i];
+            samples[i] = low[i] * self.bass_low_gain + high[i] * self.bass_high_yield_gain;
         }
     }
 
@@ -2555,6 +2652,87 @@ mod tests {
         assert!(
             bass_under_preamp > -0.2,
             "raising the preamp must not take bass away, got {bass_under_preamp:.2} dB"
+        );
+    }
+
+    #[test]
+    fn bass_priority_yield_stays_distortion_and_imd_free() {
+        let sr = 48_000.0f32;
+        let sr_f64 = sr as f64;
+        let n = 96_000usize;
+        let start = 48_000usize;
+        let ceiling = 10.0f32.powf(-0.1 / 20.0) as f64;
+
+        let mut lim =
+            LookaheadLimiter::new_with_mode(sr, 5.0, 0.5, 100.0, -0.1, LimiterMode::BassSafe);
+        lim.set_bass_priority_db(24.0);
+
+        let mut out = Vec::with_capacity(n);
+        for i in 0..n {
+            let t = i as f64 / sr_f64;
+            let s = 2.5 * (std::f64::consts::TAU * 55.0 * t).sin()
+                + 0.45 * (std::f64::consts::TAU * 1000.0 * t).sin()
+                + 0.12 * (std::f64::consts::TAU * 6000.0 * t).sin();
+            let (l, _) = lim.process(s as f32, s as f32);
+            assert!(
+                (l as f64).abs() <= ceiling + 1e-3,
+                "output exceeded ceiling: {l}"
+            );
+            out.push(l);
+        }
+
+        let dft_mag = |freq: f64| -> f64 {
+            let len = (n - start) as f64;
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (idx, &x) in out[start..].iter().enumerate() {
+                let t = (start + idx) as f64 / sr_f64;
+                let ph = std::f64::consts::TAU * freq * t;
+                re += x as f64 * ph.cos();
+                im += x as f64 * ph.sin();
+            }
+            (re * re + im * im).sqrt() * 2.0 / len
+        };
+
+        let f_bass = dft_mag(55.0);
+        for h in [110.0, 165.0, 220.0] {
+            let hd = 20.0 * (dft_mag(h) / f_bass).log10();
+            assert!(
+                hd < -45.0,
+                "bass priority limiting on dense multi-tone must keep harmonics negligible: {h} Hz is at {hd:.1} dB"
+            );
+        }
+        let f_vocal = dft_mag(1000.0);
+        let imd = 20.0 * ((dft_mag(945.0) + dft_mag(1055.0)).max(1e-9) / f_vocal).log10();
+        assert!(
+            imd < -40.0,
+            "slow yield must keep vocal IMD negligible (< -40 dB), got {imd:.1} dB"
+        );
+
+        // Pure bass tone at +24 dB priority must remain distortion-free (< -55 dB THD).
+        lim.reset();
+        let mut pure = Vec::with_capacity(n);
+        for i in 0..n {
+            let t = i as f64 / sr_f64;
+            let s = (2.5 * (std::f64::consts::TAU * 55.0 * t).sin()) as f32;
+            pure.push(lim.process(s, s).0);
+        }
+        let pure_dft = |freq: f64| -> f64 {
+            let len = (n - start) as f64;
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (idx, &x) in pure[start..].iter().enumerate() {
+                let t = (start + idx) as f64 / sr_f64;
+                let ph = std::f64::consts::TAU * freq * t;
+                re += x as f64 * ph.cos();
+                im += x as f64 * ph.sin();
+            }
+            (re * re + im * im).sqrt() * 2.0 / len
+        };
+        let p_fund = pure_dft(55.0).max(1e-12);
+        let p_harm: f64 = (2..=8).map(|h| pure_dft(55.0 * h as f64).powi(2)).sum();
+        let p_thd = 20.0 * (p_harm.sqrt() / p_fund).log10();
+        assert!(
+            p_thd < -55.0,
+            "pure bass tone with +24 dB priority must stay < -55 dB THD, got {p_thd:.1} dB"
         );
     }
 }

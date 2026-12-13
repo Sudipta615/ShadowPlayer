@@ -352,17 +352,60 @@ fn render_slider_card_styled(
     slim: bool,
 ) {
     let horizontal_padding = if slim {
-        theme.space_lg
+        theme.space_md
     } else {
         theme.space_2xl
     } as i8;
-    let vertical_padding = if slim { theme.space_sm } else { theme.space_lg } as i8;
+    let vertical_padding = if slim { theme.space_xs } else { theme.space_lg } as i8;
     let inner_gap = if slim {
         theme.space_xxs
     } else {
         theme.space_xs
     };
-    let add_space = if slim { 1.0 } else { 2.0 };
+    let add_space = if slim { 0.0 } else { 2.0 };
+    let inner_w = (width - f32::from(horizontal_padding) * 2.0).max(80.0);
+
+    let paint_readout = |ui: &mut egui::Ui, val: &mut f32, notify: &mut dyn FnMut(f32)| {
+        let id = ui.make_persistent_id(title).with("slider_num_edit");
+        let is_editing = ui.data(|d| d.get_temp::<bool>(id.with("editing")).unwrap_or(false));
+        if is_editing {
+            let mut text = ui
+                .data(|d| d.get_temp::<String>(id.with("text")))
+                .unwrap_or_else(|| format!("{:.1}", *val));
+            let resp = ui.add(
+                egui::TextEdit::singleline(&mut text)
+                    .desired_width(50.0)
+                    .font(crate::theme::mono_font(if slim { 10.5 } else { 11.0 })),
+            );
+            if resp.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                if let Ok(parsed) = text.trim().parse::<f32>() {
+                    *val = parsed.clamp(*range.start(), *range.end());
+                    notify(*val);
+                }
+                ui.data_mut(|d| d.insert_temp(id.with("editing"), false));
+            } else {
+                ui.data_mut(|d| d.insert_temp(id.with("text"), text));
+            }
+        } else {
+            let resp = ui.add(
+                egui::Label::new(
+                    egui::RichText::new(format_val(*val))
+                        .font(crate::theme::font(if slim { 11.0 } else { 12.0 }))
+                        .color(theme.text_secondary),
+                )
+                .sense(Sense::click()),
+            );
+            if resp
+                .on_hover_text(tr!("Click to type exact numeric value"))
+                .clicked()
+            {
+                ui.data_mut(|d| {
+                    d.insert_temp(id.with("editing"), true);
+                    d.insert_temp(id.with("text"), format!("{:.1}", *val));
+                });
+            }
+        }
+    };
 
     egui::Frame::NONE
         .fill(theme.bg_card_hover)
@@ -370,37 +413,43 @@ fn render_slider_card_styled(
         .corner_radius(CornerRadius::same(theme.radius_lg))
         .inner_margin(Margin::symmetric(horizontal_padding, vertical_padding))
         .show(ui, |ui| {
-            ui.set_width(width - 28.0);
+            ui.set_width(inner_w);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(0.0, inner_gap);
 
-                // Row 1: Title + Clickable Info Icon
+                // Row 1: Title + Clickable Info Icon (+ inline readout on slim cards)
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
+                    ui.spacing_mut().item_spacing = Vec2::new(theme.space_xs, 0.0);
                     ui.label(
                         egui::RichText::new(title)
-                            .font(crate::theme::font(13.5))
+                            .font(crate::theme::font(if slim { 12.0 } else { 13.5 }))
                             .strong()
                             .color(theme.text_primary),
                     );
                     crate::components::info_box::render_info_icon_button(ui, title, info, theme);
+                    if slim {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            paint_readout(ui, value, &mut on_changed);
+                        });
+                    }
                 });
 
                 // Row 2: Range Labels (-12dB ... 0dB ... +12dB or -24dB ... 0dB ... +24dB)
+                let label_size = if slim { 9.5 } else { 10.5 };
                 ui.horizontal(|ui| {
                     ui.label(
                         egui::RichText::new(left_lbl)
-                            .font(crate::theme::font(10.5))
+                            .font(crate::theme::font(label_size))
                             .color(theme.text_muted),
                     );
                     let avail_mid = (ui.available_width() - 48.0).max(40.0);
                     ui.allocate_ui_with_layout(
-                        Vec2::new(avail_mid, 14.0),
+                        Vec2::new(avail_mid, if slim { 12.0 } else { 14.0 }),
                         egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
                         |ui| {
                             ui.label(
                                 egui::RichText::new(center_lbl)
-                                    .font(crate::theme::font(10.5))
+                                    .font(crate::theme::font(label_size))
                                     .color(theme.text_muted),
                             );
                         },
@@ -408,62 +457,27 @@ fn render_slider_card_styled(
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
                             egui::RichText::new(right_lbl)
-                                .font(crate::theme::font(10.5))
+                                .font(crate::theme::font(label_size))
                                 .color(theme.text_muted),
                         );
                     });
                 });
 
                 // Row 3: Gradient Slider
-                ui.add_space(add_space);
+                if add_space > 0.0 {
+                    ui.add_space(add_space);
+                }
                 if gradient_horizontal_slider(ui, value, range.clone(), default_val, theme) {
                     on_changed(*value);
                 }
 
-                // Row 4: Numeric Readout Centered Below Slider (Click to type exact value)
-                ui.add_space(1.0);
-                ui.vertical_centered(|ui| {
-                    let id = ui.make_persistent_id(title).with("slider_num_edit");
-                    let is_editing =
-                        ui.data(|d| d.get_temp::<bool>(id.with("editing")).unwrap_or(false));
-                    if is_editing {
-                        let mut text = ui
-                            .data(|d| d.get_temp::<String>(id.with("text")))
-                            .unwrap_or_else(|| format!("{:.1}", *value));
-                        let resp = ui.add(
-                            egui::TextEdit::singleline(&mut text)
-                                .desired_width(55.0)
-                                .font(crate::theme::mono_font(11.0)),
-                        );
-                        if resp.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                            if let Ok(parsed) = text.trim().parse::<f32>() {
-                                *value = parsed.clamp(*range.start(), *range.end());
-                                on_changed(*value);
-                            }
-                            ui.data_mut(|d| d.insert_temp(id.with("editing"), false));
-                        } else {
-                            ui.data_mut(|d| d.insert_temp(id.with("text"), text));
-                        }
-                    } else {
-                        let resp = ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(format_val(*value))
-                                    .font(crate::theme::font(12.0))
-                                    .color(theme.text_secondary),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        if resp
-                            .on_hover_text(tr!("Click to type exact numeric value"))
-                            .clicked()
-                        {
-                            ui.data_mut(|d| {
-                                d.insert_temp(id.with("editing"), true);
-                                d.insert_temp(id.with("text"), format!("{:.1}", *value));
-                            });
-                        }
-                    }
-                });
+                // Row 4: Numeric Readout Centered Below Slider on standard cards
+                if !slim {
+                    ui.add_space(1.0);
+                    ui.vertical_centered(|ui| {
+                        paint_readout(ui, value, &mut on_changed);
+                    });
+                }
             });
         });
 }

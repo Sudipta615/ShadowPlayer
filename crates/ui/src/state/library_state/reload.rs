@@ -4,6 +4,12 @@ use super::sort::apply_quick_filter;
 use super::*;
 
 impl LibraryState {
+    /// Force the next [`Self::update_displayed_tracks`] call to rebuild from
+    /// repositories even when the nav/search/sort key is unchanged.
+    pub fn invalidate_displayed(&mut self) {
+        self.displayed_key = None;
+    }
+
     /// Pre-aggregate album metadata and pick one track per album to stand in for cover art.
     fn rebuild_album_covers(&mut self) {
         self.album_analyzer = library::AlbumAnalyzer::analyze(&self.all_tracks);
@@ -145,10 +151,11 @@ impl LibraryState {
             let only_the_sort_changed =
                 same_list && (previous.2 != current_sort || previous.3 != sort_order);
             if only_the_sort_changed {
-                // Recently Added owns its running order: it is defined by
-                // recency. For You is ranked by the engine, so a column header
-                // must not reorder it either.
-                if active_nav != NavItem::RecentlyAdded && self.quick_filter != QuickFilter::ForYou
+                // Recently Added and Recently Played own their running order:
+                // they are defined by recency. For You is ranked by the engine,
+                // so a column header must not reorder it either.
+                if !matches!(active_nav, NavItem::RecentlyAdded | NavItem::RecentlyPlayed)
+                    && self.quick_filter != QuickFilter::ForYou
                 {
                     sort_tracks(&mut self.displayed_tracks, current_sort, sort_order);
                 }
@@ -250,9 +257,12 @@ impl LibraryState {
             self.quick_filter,
         );
 
-        // "Recently Added" defines itself by recency, so the user's global sort
-        // would fight the view. For You keeps the engine's ranking.
-        if active_nav != NavItem::RecentlyAdded && self.quick_filter != QuickFilter::ForYou {
+        // "Recently Added" and "Recently Played" define themselves by recency,
+        // so the user's global sort must not reorder them. For You keeps the
+        // engine's ranking.
+        if !matches!(active_nav, NavItem::RecentlyAdded | NavItem::RecentlyPlayed)
+            && self.quick_filter != QuickFilter::ForYou
+        {
             sort_tracks(&mut tracks, current_sort, sort_order);
         }
 

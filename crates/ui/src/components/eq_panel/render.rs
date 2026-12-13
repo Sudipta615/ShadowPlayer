@@ -37,7 +37,7 @@ pub fn show_eq_panel(
         920.0_f32.min((screen.width() - 20.0).max(min_size.x)),
         (screen.height() - 40.0).max(min_size.y),
     );
-    let default_w = 800.0_f32.min(max_size.x);
+    let default_w = 700.0_f32.min(max_size.x);
     let default_h = 580.0_f32.min(max_size.y);
     // Restore the size the user last dragged to. Clamp it to the current
     // screen so a monitor change cannot open the panel off-screen.

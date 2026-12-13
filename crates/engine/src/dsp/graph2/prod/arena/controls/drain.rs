@@ -223,6 +223,10 @@ impl DspGraph {
                 }
             }
         }
+        let bass_priority = self.eq().eq.tone_bass_priority_db();
+        self.limiter_mut()
+            .limiter
+            .set_bass_priority_db(bass_priority);
     }
 
     /// Number of swaps performed so far (audio-side monotonic counter).

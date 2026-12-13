@@ -389,10 +389,11 @@ fn persisted_extreme_graphic_gain_widens_the_visible_range() {
 /// clamped.
 #[test]
 fn a_heavy_bass_shelf_widens_the_visible_range() {
-    let mut state = EqPanelState::default();
-    state.tone_enabled = true;
-
-    state.bass_shelf_db = 8.0;
+    let mut state = EqPanelState {
+        tone_enabled: true,
+        bass_shelf_db: 8.0,
+        ..Default::default()
+    };
     assert!(!state.needs_extended_range());
 
     state.bass_shelf_db = 10.0;

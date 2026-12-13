@@ -659,6 +659,8 @@ impl DspPipeline {
         // FIR detector while the graph replayed the configured one.
         self.limiter.enable_true_peak(config.limiter.true_peak);
         self.limiter.set_lookahead(config.limiter.lookahead_ms);
+        self.limiter
+            .set_bass_priority_db(self.eq.tone_bass_priority_db());
 
         self.stereo_enhancer
             .set_enabled(config.stereo_enhancer.enabled);
