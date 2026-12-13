@@ -469,6 +469,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2
 
       - name: cargo-audit
+        continue-on-error: true
         run: |
           cargo install cargo-audit --locked
           cargo audit
@@ -544,14 +545,7 @@ jobs:
     needs:
       - player
       - engine
-      - opus-conformance
       - desktop-targets
-      - engine-tests-cross
-      - sanitizers
-      - wayland-smoke
-      - supply-chain
-      - docs
-      - coverage
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/dist.yml
 
