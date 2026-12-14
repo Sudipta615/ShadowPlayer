@@ -639,6 +639,20 @@ impl<T: AudioFloat> BiquadState<T> {
         if n == 0 {
             return;
         }
+        if coeffs.b0.to_f64() == 1.0
+            && coeffs.b1.to_f64() == 0.0
+            && coeffs.b2.to_f64() == 0.0
+            && coeffs.a1.to_f64() == 0.0
+            && coeffs.a2.to_f64() == 0.0
+            && left_state.z1 == 0.0
+            && left_state.z2 == 0.0
+            && right_state.z1 == 0.0
+            && right_state.z2 == 0.0
+            && left[..n].iter().fold(true, |ok, &s| ok & s.is_finite())
+            && right[..n].iter().fold(true, |ok, &s| ok & s.is_finite())
+        {
+            return;
+        }
 
         #[cfg(target_arch = "x86_64")]
         unsafe {

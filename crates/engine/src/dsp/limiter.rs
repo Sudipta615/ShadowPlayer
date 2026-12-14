@@ -1004,10 +1004,10 @@ impl LookaheadLimiter {
         self.delay_write_pos = (self.delay_write_pos + 1) & (delay_len - 1);
     }
 
-    /// Fast stereo path for `stereo_link >= 1.0` and non-split/non-saturate modes.
-    /// Kept semantically identical to `process_sample_multichannel`, while avoiding
-    /// per-sample `[f64; 8]` scratch copies, channel loops, and `TruePeakKernel`
-    /// lookups in the block processing loops.
+    /// Fast stereo path for `stereo_link >= 1.0` and non-saturate modes
+    /// (including `BassSafe`). Kept semantically identical to
+    /// `process_sample_multichannel`, while avoiding per-sample `[f64; 8]`
+    /// scratch copies, channel loops, and `TruePeakKernel` lookups.
     #[inline(always)]
     fn process_stereo_linked_f64(
         &mut self,
@@ -1016,18 +1016,22 @@ impl LookaheadLimiter {
         kernel: crate::dsp::true_peak::TruePeakKernel,
         safety_attack: f32,
     ) -> (f64, f64) {
-        let l = if left.is_finite() {
+        let mut l = if left.is_finite() {
             left
         } else {
             self.nan_substitutions = self.nan_substitutions.saturating_add(1);
             0.0
         };
-        let r = if right.is_finite() {
+        let mut r = if right.is_finite() {
             right
         } else {
             self.nan_substitutions = self.nan_substitutions.saturating_add(1);
             0.0
         };
+
+        if self.mode == LimiterMode::BassSafe {
+            self.apply_bass_safe_stereo(&mut l, &mut r);
+        }
 
         let sample_peak = (l.abs() as f32).max(r.abs() as f32);
         let input_peak = match self.true_peak_mode {
@@ -1077,8 +1081,13 @@ impl LookaheadLimiter {
 
         self.rms_history += self.rms_coeff * (input_peak - self.rms_history);
 
-        let desired_gain = if future_max_peak > self.ceiling_linear {
-            self.ceiling_linear / future_max_peak
+        let lookahead_ceiling = if self.mode == LimiterMode::BassSafe {
+            self.ceiling_linear * 1.22
+        } else {
+            self.ceiling_linear
+        };
+        let desired_gain = if future_max_peak > lookahead_ceiling {
+            lookahead_ceiling / future_max_peak
         } else {
             1.0
         };
@@ -1090,6 +1099,8 @@ impl LookaheadLimiter {
                 let crest = (input_peak - self.rms_history).max(0.0);
                 let blend = (crest * 3.0).clamp(0.0, 1.0);
                 self.fast_release_coeff * blend + self.slow_release_coeff * (1.0 - blend)
+            } else if self.mode == LimiterMode::BassSafe {
+                self.fast_release_coeff
             } else {
                 self.release_coeff
             };
@@ -1122,10 +1133,16 @@ impl LookaheadLimiter {
         }
         self.delay_write_pos = (self.delay_write_pos + 1) & (delay_len - 1);
 
-        (
-            (delayed_l * gain).clamp(-c, c),
-            (delayed_r * gain).clamp(-c, c),
-        )
+        let raw_l = delayed_l * gain;
+        let raw_r = delayed_r * gain;
+        if self.mode == LimiterMode::BassSafe {
+            (
+                Self::ceiling_knee_sample(raw_l, c),
+                Self::ceiling_knee_sample(raw_r, c),
+            )
+        } else {
+            (raw_l.clamp(-c, c), raw_r.clamp(-c, c))
+        }
     }
 
     /// Process a block of stereo frames in place. Hoists the enabled check
@@ -1136,9 +1153,7 @@ impl LookaheadLimiter {
             return;
         }
         let n = left.len().min(right.len());
-        if self.stereo_link.clamp(0.0, 1.0) >= 1.0
-            && !matches!(self.mode, LimiterMode::BassSafe | LimiterMode::Saturate)
-        {
+        if self.stereo_link.clamp(0.0, 1.0) >= 1.0 && self.mode != LimiterMode::Saturate {
             let kernel = crate::dsp::true_peak::TruePeakKernel::resolve();
             let safety_attack = if self.mode == LimiterMode::Safety {
                 (-1.0_f32 / (0.00005 * self.sample_rate)).exp()
@@ -1195,9 +1210,7 @@ impl LookaheadLimiter {
             return;
         }
         let n = left.len().min(right.len());
-        if self.stereo_link.clamp(0.0, 1.0) >= 1.0
-            && !matches!(self.mode, LimiterMode::BassSafe | LimiterMode::Saturate)
-        {
+        if self.stereo_link.clamp(0.0, 1.0) >= 1.0 && self.mode != LimiterMode::Saturate {
             let kernel = crate::dsp::true_peak::TruePeakKernel::resolve();
             let safety_attack = if self.mode == LimiterMode::Safety {
                 (-1.0_f32 / (0.00005 * self.sample_rate)).exp()
@@ -1568,6 +1581,21 @@ impl LookaheadLimiter {
     /// approach to the budget asymptote steeper, so more of a heavy boost
     /// survives.
     #[inline]
+    fn apply_bass_safe_stereo(&mut self, left: &mut f64, right: &mut f64) {
+        let (sub1_l, _, dry1_l, _) = self.bass_xover1[0].process_multimode(*left);
+        let (low_l, _, _, _) = self.bass_xover_lp2[0].process_multimode(sub1_l);
+        let (_, _, high_l, _) = self.bass_xover_hp2[0].process_multimode(dry1_l);
+
+        let (sub1_r, _, dry1_r, _) = self.bass_xover1[1].process_multimode(*right);
+        let (low_r, _, _, _) = self.bass_xover_lp2[1].process_multimode(sub1_r);
+        let (_, _, high_r, _) = self.bass_xover_hp2[1].process_multimode(dry1_r);
+
+        self.update_bass_safe_gains(low_l.abs().max(low_r.abs()), high_l.abs().max(high_r.abs()));
+        *left = low_l * self.bass_low_gain + high_l * self.bass_high_yield_gain;
+        *right = low_r * self.bass_low_gain + high_r * self.bass_high_yield_gain;
+    }
+
+    #[inline]
     fn apply_bass_safe_split(&mut self, samples: &mut [f64], ch: usize) {
         let mut low = [0.0f64; crate::buffer::MAX_CHANNELS];
         let mut high = [0.0f64; crate::buffer::MAX_CHANNELS];
@@ -1584,6 +1612,15 @@ impl LookaheadLimiter {
             high_peak = high_peak.max(h.abs());
         }
 
+        self.update_bass_safe_gains(low_peak, high_peak);
+
+        for i in 0..ch {
+            samples[i] = low[i] * self.bass_low_gain + high[i] * self.bass_high_yield_gain;
+        }
+    }
+
+    #[inline]
+    fn update_bass_safe_gains(&mut self, low_peak: f64, high_peak: f64) {
         let c = self.ceiling_linear as f64;
         if c <= 0.0 {
             return;
@@ -1678,10 +1715,6 @@ impl LookaheadLimiter {
         };
         self.bass_low_gain = desired + (self.bass_low_gain - desired) * coeff;
         self.bass_low_gain = crate::buffer::flush_denormal_f64(self.bass_low_gain).clamp(0.0, 1.0);
-
-        for i in 0..ch {
-            samples[i] = low[i] * self.bass_low_gain + high[i] * self.bass_high_yield_gain;
-        }
     }
 
     /// Asymmetric one-pole peak follower: snap up on `attack`, decay on

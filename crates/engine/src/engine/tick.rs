@@ -67,7 +67,7 @@ impl AudioEngine {
     /// final state is published.
     pub fn tick_blocking(&mut self, max_wait: std::time::Duration) {
         let initial_cmd = self.cmd_rx.recv_timeout(max_wait).ok();
-        self.tick_with_initial_command(initial_cmd);
+        self.tick_with_initial_command(initial_cmd, max_wait);
     }
 
     /// Calculate the recommended tick pacing wait duration based on stream state
@@ -117,10 +117,14 @@ impl AudioEngine {
     }
 
     pub fn tick(&mut self) {
-        self.tick_with_initial_command(None);
+        self.tick_with_initial_command(None, Duration::ZERO);
     }
 
-    fn tick_with_initial_command(&mut self, initial_cmd: Option<EngineCommand>) {
+    fn tick_with_initial_command(
+        &mut self,
+        initial_cmd: Option<EngineCommand>,
+        wait_budget: Duration,
+    ) {
         thread_local! {
             static FTZ_INIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         }
@@ -142,9 +146,14 @@ impl AudioEngine {
             }
 
             // Watchdog: detect if the engine thread was starved for too long
-            const TICK_DEADLINE: Duration = Duration::from_millis(50);
-            if elapsed > TICK_DEADLINE && initial_state == PlaybackState::Playing {
-                warn!("Audio dropout: tick delayed by {:.1}ms (deadline 50ms). CPU may be over-utilized.", elapsed.as_secs_f32() * 1000.0);
+            // beyond the deliberate blocking wait budget.
+            let tick_deadline = wait_budget + Duration::from_millis(50);
+            if elapsed > tick_deadline && initial_state == PlaybackState::Playing {
+                warn!(
+                    "Audio dropout: tick delayed by {:.1}ms (deadline {:.0}ms). CPU may be over-utilized.",
+                    elapsed.as_secs_f32() * 1000.0,
+                    tick_deadline.as_secs_f32() * 1000.0
+                );
                 self.write_playback_info(|pb| pb.cpu_overloads += 1);
                 self.telemetry.deadline_miss_window += 1;
             }
