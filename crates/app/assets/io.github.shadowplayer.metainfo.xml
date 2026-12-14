@@ -40,6 +40,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.36.2" date="2026-12-14">
+      <description>
+        <p>Further background and foreground CPU optimizations: 4-way SIMD true-peak FIR evaluation and per-block kernel hoisting, fast stereo block limiter path (including BassSafe), block-batched resampler and limiter processing, adaptive engine tick pacing, zero-allocation biquad identity bypass, Arc-shared lyrics cache, zero-clone MPRIS rate reads, and throttled UI/visualizer repaint rates.</p>
+      </description>
+    </release>
     <release version="0.36.1" date="2026-12-14">
       <description>
         <p>Major CPU usage optimization across foreground, background/minimized, and paused states: removed per-frame audio device enumeration, eliminated continuous artwork-cache repaint loops, throttled unfocused/minimized rendering, switched Linux MPRIS updates to event-driven Condvar wakeups, and reduced idle engine snapshot cloning and hotplug polling.</p>

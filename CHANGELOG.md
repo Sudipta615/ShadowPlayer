@@ -4,6 +4,39 @@ All notable changes to **ShadowPlayer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.2] - 2026-12-14
+
+*Released with audio-engine 1.17.2. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Changed
+- **Background playback and foreground UI CPU optimization.**
+  - Updated `audio-engine` (`1.17.2`):
+    - Unrolled `TruePeakMeter`'s 4× polyphase FIR inner loop across four independent
+      accumulators (AVX2/FMA and scalar) and hoisted prototype/SIMD capability lookup
+      to block level via `TruePeakKernel`.
+    - Added a fast stereo block limiter path (covering `Transparent`, `Safety`,
+      `Mastering`, `ClipperLimiter`, and `BassSafe`) in `LookaheadLimiter::process_block`
+      / `process_block_f64`.
+    - Exposed block-level `GenericResampler::feed_block_f32` / `read_block_f32`,
+      increased `decode_single_stream`'s `BATCH_FRAMES` to 512, routed resampled output
+      through `process_final_limiter_block`, and gated `clock.advance_source` +
+      `playback_info.rcu` updates behind `processed_frames > 0`.
+    - Added a fast SIMD-friendly `is_finite()` pre-scan in `contain_non_finite_planes`
+      and skipped redundant post-node scans on inactive `Graph2` stages.
+    - Short-circuited `BiquadState::process_stereo_block` on zeroed identity bands.
+    - Adapted `AudioEngine::recommended_tick_wait()` during active playback up to 25 ms
+      based on ring headroom (~40 ticks/s instead of ~180–200 ticks/s), adjusted the
+      tick watchdog deadline to include the deliberate `wait_budget`, and gated
+      `SpatialPersistence::maybe_save` to ticks with commands or generation changes.
+  - Added zero-clone `bit_perfect()`, `bit_perfect_cause()`, and `speed()` telemetry
+    accessors on `EngineHandle` / `AudioSession`, and increased `shadow-engine-events`
+    forwarder idle wakeup interval to 500 ms.
+  - Stored cached lyrics behind `Arc<[SyncedLyricLine]>` / `Option<Arc<str>>`
+    (`LyricsService::get_lyrics_shared`), switched `handle_mpris` to `session.speed()`,
+    and tuned `UNFOCUSED_FRAME` (1000 ms), `ACTIVE_FRAME` (150 ms), and
+    `VisualizerWidget` shimmer repaints (66 ms / ~15 fps).
+
 ## [0.36.1] - 2026-12-14
 
 *Released with audio-engine 1.17.1. The player and the engine are versioned
