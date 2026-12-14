@@ -4,6 +4,39 @@ All notable changes to **ShadowPlayer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.1] - 2026-12-14
+
+*Released with audio-engine 1.17.1. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Changed
+- **Foreground, background, and idle CPU optimization.**
+  - Cached Zone Manager and Help (`This Build`) output device lists instead of
+    probing ALSA/PipeWire/WirePlumber devices on every UI frame.
+  - Stopped `ShadowPlayerApp` from running full widget layout while minimized,
+    throttled unfocused playback repaints to 250 ms and minimized playback to
+    1000 ms, and gated `VisualizerWidget` and `MiniPlayer` repaint requests on
+    viewport visibility/focus.
+  - Removed unused per-frame `meters_snapshot()` polling, gated
+    `refresh_clap_summary()` to active Settings/CLAP views, deduplicated
+    `MprisSnapshot` publishing and artwork URI checks, cached
+    `SHADOWPLAYER_EVAL_INFO_NAME`, avoided unnecessary Settings `settings_dirty`
+    writes on idle frames, and added an O(1) tail check in
+    `ArtworkService::touch()`.
+  - Switched the Linux `mpris-bridge` D-Bus worker from a 200 ms polling clone
+    loop to `Condvar`-woken updates.
+  - Updated `audio-engine` (`1.17.1`) to skip `PlaybackInfo` cloning in
+    `update_endpoint_telemetry()` when no extra endpoints are configured and
+    increased `DeviceMonitor` hotplug polling intervals from 1.5 s to 10 s
+    (playing) / 30 s (paused/stopped).
+
+### Fixed
+- **Paused 90% CPU busy-repaint loop.** Removed the redundant `ensure_loaded()`
+  + unconditional `request_repaint()` in `render_player_card` (which fired on
+  every frame whenever cached track artwork was present) and skipped redundant
+  same-frame repaints in `songs_table::art_for` when artwork finished decoding
+  within budget.
+
 ## [0.36.0] - 2026-12-13
 
 *Released with audio-engine 1.17.0. The player and the engine are versioned
