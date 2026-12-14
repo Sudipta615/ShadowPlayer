@@ -15,6 +15,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::Arc;
 
 use domain::ids::TrackId;
 use domain::models::{SyncedLyricLine, Track};
@@ -54,15 +55,15 @@ impl LyricsSource {
 }
 
 struct LyricsEntry {
-    synced: Vec<SyncedLyricLine>,
-    plain: Option<String>,
+    synced: Arc<[SyncedLyricLine]>,
+    plain: Option<Arc<str>>,
     source: LyricsSource,
 }
 
 impl LyricsEntry {
     fn missing() -> Self {
         Self {
-            synced: Vec::new(),
+            synced: Arc::from([]),
             plain: None,
             source: LyricsSource::None,
         }
@@ -73,14 +74,14 @@ impl LyricsEntry {
         let (is_synced, lines) = interpret_lyrics_text(&text);
         if is_synced {
             Self {
-                synced: lines,
-                plain: Some(text),
+                synced: Arc::from(lines),
+                plain: Some(Arc::from(text)),
                 source: synced_source,
             }
         } else {
             Self {
-                synced: Vec::new(),
-                plain: Some(text),
+                synced: Arc::from([]),
+                plain: Some(Arc::from(text)),
                 source: LyricsSource::PlainText,
             }
         }
@@ -150,13 +151,13 @@ impl LyricsService {
         if let Some((is_synced, lines, raw)) = find_sidecar_lyrics(&track.path) {
             let entry = match raw {
                 Some(text) if is_synced => LyricsEntry {
-                    synced: lines,
-                    plain: Some(text),
+                    synced: Arc::from(lines),
+                    plain: Some(Arc::from(text)),
                     source: LyricsSource::Sidecar,
                 },
                 Some(text) => LyricsEntry {
-                    synced: Vec::new(),
-                    plain: Some(text),
+                    synced: Arc::from([]),
+                    plain: Some(Arc::from(text)),
                     source: LyricsSource::PlainText,
                 },
                 None => LyricsEntry::missing(),
@@ -217,10 +218,28 @@ impl LyricsService {
         }
     }
 
+    /// Retrieve active synced lines and plain text lyrics as cheap `Arc` handles.
+    pub fn get_lyrics_shared(
+        &self,
+        track_id: &TrackId,
+    ) -> (Arc<[SyncedLyricLine]>, Option<Arc<str>>) {
+        if let Some(entry) = self.cache.get(track_id) {
+            (
+                Arc::clone(&entry.synced),
+                entry.plain.as_ref().map(Arc::clone),
+            )
+        } else {
+            (Arc::from([]), None)
+        }
+    }
+
     /// Retrieve active synced lines and plain text lyrics for track.
     pub fn get_lyrics(&self, track_id: &TrackId) -> (Vec<SyncedLyricLine>, Option<String>) {
         if let Some(entry) = self.cache.get(track_id) {
-            (entry.synced.clone(), entry.plain.clone())
+            (
+                entry.synced.to_vec(),
+                entry.plain.as_deref().map(str::to_owned),
+            )
         } else {
             (Vec::new(), None)
         }
@@ -255,7 +274,7 @@ impl LyricsService {
     pub fn raw_text(&self, track_id: &TrackId) -> String {
         self.cache
             .get(track_id)
-            .and_then(|entry| entry.plain.clone())
+            .and_then(|entry| entry.plain.as_deref().map(str::to_owned))
             .unwrap_or_default()
     }
 

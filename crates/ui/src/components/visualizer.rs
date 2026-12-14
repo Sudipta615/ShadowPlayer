@@ -149,7 +149,7 @@ impl<'a> VisualizerWidget<'a> {
 
         if animate {
             ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(33));
+                .request_repaint_after(std::time::Duration::from_millis(66));
         }
 
         (

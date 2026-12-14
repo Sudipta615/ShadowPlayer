@@ -461,8 +461,8 @@ impl eframe::App for ShadowPlayerApp {
 
         let (active_lyrics, plain_lyrics) = current_track
             .as_ref()
-            .map(|t| self.lyrics_service.get_lyrics(&t.id))
-            .unwrap_or_default();
+            .map(|t| self.lyrics_service.get_lyrics_shared(&t.id))
+            .unwrap_or_else(|| (std::sync::Arc::from([]), None));
         // The user's sync offset belongs to one track: reset it when the
         // track changes, then shift the lookup position by it (positive
         // offset = lines show later = compare against an earlier playhead).

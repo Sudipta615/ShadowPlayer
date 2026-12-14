@@ -45,8 +45,7 @@ impl ShadowPlayerApp {
         let track_id = track.map(|t| t.id);
         let playing = self.session.is_playing();
         let position_secs = self.session.position_secs_compensated() as f64;
-        let rate =
-            crate::services::transport::clamp_mpris_rate(self.session.playback_info().speed as f64);
+        let rate = crate::services::transport::clamp_mpris_rate(self.session.speed() as f64);
         let repeat_mode = self.coordinator.repeat_mode();
         let shuffle = self.coordinator.is_shuffle();
         let key = MprisPublishKey {

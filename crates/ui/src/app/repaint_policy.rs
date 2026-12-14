@@ -10,15 +10,17 @@
 
 use std::time::Duration;
 
-/// The frame rate playback and scanning need (30 fps, with headroom under the
-/// 60 fps cap; the transport position does not change faster than this).
-pub const ACTIVE_FRAME: Duration = Duration::from_millis(33);
+/// The frame rate playback and scanning need when no animated visualizer is
+/// driving faster repaints (150ms keeps elapsed timers and progress smooth while
+/// avoiding continuous 30 fps full-window redraws).
+pub const ACTIVE_FRAME: Duration = Duration::from_millis(150);
 /// While the window is minimized nothing is visible: keep the timers that
 /// matter correct and stop drawing.
 pub const MINIMIZED_FRAME: Duration = Duration::from_millis(1000);
 /// While the window is unfocused (in the background behind another app),
-/// throttle playback/progress updates so background CPU stays near zero.
-pub const UNFOCUSED_FRAME: Duration = Duration::from_millis(250);
+/// throttle playback/progress updates to once per second so background CPU
+/// stays near zero.
+pub const UNFOCUSED_FRAME: Duration = Duration::from_millis(1000);
 /// A progress bar moves slowly; a quarter second is plenty.
 pub const SLOW_PROGRESS: Duration = Duration::from_millis(250);
 /// Waiting on a picker or an animation that is settling.
