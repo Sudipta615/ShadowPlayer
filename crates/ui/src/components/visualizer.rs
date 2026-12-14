@@ -93,12 +93,19 @@ impl<'a> VisualizerWidget<'a> {
         // strips read as one family rather than two competing palettes.
         let rest_colour = self.theme.text_dim.gamma_multiply(0.5);
 
-        // Motion runs only while audio is playing, and never when the listener
-        // asked for reduced motion. It modulates the envelope by a few percent
-        // so the strip feels live between track changes; a frozen strip is
-        // still the honest rendering, which is why this is the only frame-rate
-        // cost and it is capped at 60 fps.
-        let animate = self.is_playing && !self.theme.reduce_motion;
+        // Motion runs only while audio is playing, the window is visible and
+        // focused, and the listener has not asked for reduced motion. It
+        // modulates the envelope by a few percent so the strip feels live
+        // between track changes; a frozen strip is still the honest rendering,
+        // which is why this is the only frame-rate cost and it is capped at
+        // 60 fps.
+        let (minimized, focused) = ui.ctx().input(|i| {
+            (
+                i.viewport().minimized == Some(true),
+                i.viewport().focused != Some(false),
+            )
+        });
+        let animate = self.is_playing && !self.theme.reduce_motion && !minimized && focused;
         let time = if animate {
             ui.ctx().input(|i| i.time)
         } else {

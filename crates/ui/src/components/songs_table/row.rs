@@ -422,12 +422,10 @@ pub(crate) fn art_for(
     if needs_artwork {
         if *budget > 0 {
             *budget -= 1;
-            if artwork.ensure_loaded(ctx, track) {
-                // One frame may only decode a bounded number of covers.
-                // Schedule the next frame for the remaining artwork instead
-                // of leaving later rows blank until unrelated input arrives.
-                ctx.request_repaint();
-            }
+            // `get_texture` below picks up the newly uploaded cover on this
+            // frame, so no follow-up repaint is needed unless more visible
+            // rows hit the per-frame budget limit.
+            artwork.ensure_loaded(ctx, track);
         } else {
             // Re-render when this frame's artwork budget is spent; the next
             // frame can decode the tracks that were not attempted yet.

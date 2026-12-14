@@ -66,10 +66,6 @@ pub fn render_main_playback_view(
 ) -> MainViewAction {
     let mut view_action = MainViewAction::default();
 
-    if let Some(t) = current_track {
-        artwork_service.ensure_loaded(ui.ctx(), t);
-    }
-
     // Grouped search: artists, albums and playlists are first-class results
     // rather than silently discarded while only tracks reach the table.
     if !app_state.search_query.trim().is_empty() {

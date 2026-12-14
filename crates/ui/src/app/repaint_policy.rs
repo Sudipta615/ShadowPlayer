@@ -15,7 +15,10 @@ use std::time::Duration;
 pub const ACTIVE_FRAME: Duration = Duration::from_millis(33);
 /// While the window is minimized nothing is visible: keep the timers that
 /// matter correct and stop drawing.
-pub const MINIMIZED_FRAME: Duration = Duration::from_millis(500);
+pub const MINIMIZED_FRAME: Duration = Duration::from_millis(1000);
+/// While the window is unfocused (in the background behind another app),
+/// throttle playback/progress updates so background CPU stays near zero.
+pub const UNFOCUSED_FRAME: Duration = Duration::from_millis(250);
 /// A progress bar moves slowly; a quarter second is plenty.
 pub const SLOW_PROGRESS: Duration = Duration::from_millis(250);
 /// Waiting on a picker or an animation that is settling.
@@ -30,6 +33,8 @@ pub struct RepaintSignals {
     pub playing: bool,
     /// The window is minimized.
     pub minimized: bool,
+    /// The window is unfocused (behind another window or on another workspace).
+    pub unfocused: bool,
     /// A library scan is running.
     pub scanning: bool,
     /// A loudness analysis batch is running.
@@ -76,6 +81,18 @@ pub fn wake_after(signals: RepaintSignals) -> Option<Duration> {
             || signals.loudness_running
             || signals.import_active)
             .then_some(MINIMIZED_FRAME);
+    }
+    if signals.unfocused {
+        if signals.playing || signals.scanning || signals.loudness_running {
+            return Some(UNFOCUSED_FRAME);
+        }
+        if signals.import_active || signals.toasts_visible || signals.background_read_pending {
+            return Some(UNFOCUSED_FRAME);
+        }
+        if signals.sleep_timer_armed || signals.watch_pending || signals.scan_queued {
+            return Some(IDLE_TICK);
+        }
+        return None;
     }
     if signals.playing || signals.scanning {
         return Some(ACTIVE_FRAME);
@@ -192,6 +209,27 @@ mod tests {
             ..signals()
         });
         assert_eq!(delay, Some(MINIMIZED_FRAME));
+    }
+
+    #[test]
+    fn an_unfocused_playback_window_is_throttled() {
+        let delay = wake_after(RepaintSignals {
+            unfocused: true,
+            playing: true,
+            ..signals()
+        });
+        assert_eq!(delay, Some(UNFOCUSED_FRAME));
+    }
+
+    #[test]
+    fn an_unfocused_idle_window_requests_no_frames() {
+        assert_eq!(
+            wake_after(RepaintSignals {
+                unfocused: true,
+                ..signals()
+            }),
+            None
+        );
     }
 
     #[test]

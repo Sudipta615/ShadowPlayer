@@ -168,7 +168,7 @@ pub(super) fn render_feature_matrix(ui: &mut egui::Ui, theme: &Theme) {
 /// about a *build*; a manual that lists the backends the running binary
 /// actually compiled in is a fact about *this* binary. The difference is the
 /// difference between a promise and a report.
-pub(super) fn render_this_build_tab(ui: &mut egui::Ui, _state: &mut HelpState, theme: &Theme) {
+pub(super) fn render_this_build_tab(ui: &mut egui::Ui, state: &mut HelpState, theme: &Theme) {
     manual_card(ui, theme, |ui| {
         card_title(
             ui,
@@ -222,24 +222,30 @@ pub(super) fn render_this_build_tab(ui: &mut egui::Ui, _state: &mut HelpState, t
                     .color(theme.text_dim),
             );
         } else {
-            let mut rows: Vec<(String, String)> = Vec::new();
-            for backend in &backends {
-                let devices = audio_session::engine::output::devices::available_devices(*backend);
-                let detail = if devices.is_empty() {
-                    "no devices reported".to_string()
-                } else {
-                    // A count, and the names — the value column wraps, so a
-                    // long list is readable rather than a line that runs off
-                    // the card.
-                    let names: Vec<String> = devices.iter().map(|d| d.name.clone()).collect();
-                    format!("{} device(s): {}", devices.len(), names.join(", "))
-                };
-                rows.push((
-                    crate::components::backend_options::backend_label(*backend),
-                    detail,
-                ));
-            }
-            build_facts_table(ui, &rows, theme);
+            let rows = state.cached_backend_devices.get_or_insert_with(|| {
+                backends
+                    .iter()
+                    .map(|backend| {
+                        let devices =
+                            audio_session::engine::output::devices::available_devices(*backend);
+                        let detail = if devices.is_empty() {
+                            "no devices reported".to_string()
+                        } else {
+                            // A count, and the names — the value column wraps, so a
+                            // long list is readable rather than a line that runs off
+                            // the card.
+                            let names: Vec<String> =
+                                devices.iter().map(|d| d.name.clone()).collect();
+                            format!("{} device(s): {}", devices.len(), names.join(", "))
+                        };
+                        (
+                            crate::components::backend_options::backend_label(*backend),
+                            detail,
+                        )
+                    })
+                    .collect()
+            });
+            build_facts_table(ui, rows, theme);
         }
 
         // The exclusive backends are the ones that make the audiophile claim

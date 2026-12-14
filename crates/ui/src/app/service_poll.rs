@@ -316,7 +316,13 @@ impl ShadowPlayerApp {
         // - a library probe that has answered is acted on: one plugin in the
         //   file loads itself, several wait for the user to choose.
         self.dsp_state.poll_clap_state_capture(&self.session);
-        self.dsp_state.refresh_clap_summary(&self.session);
+        if self.dsp_state.clap_rack.is_open
+            || self.app_state.active_nav == NavItem::Settings
+            || self.clap_refresh_frames > 0
+            || self.dsp_state.clap_rack.probe_path.is_some()
+        {
+            self.dsp_state.refresh_clap_summary(&self.session);
+        }
         self.autoload_probed_clap_plugin();
         if self.clap_refresh_frames > 0 {
             self.clap_refresh_frames -= 1;
@@ -339,6 +345,8 @@ impl ShadowPlayerApp {
             // thumbnails. Retry failed lookups and refresh previously decoded
             // folder/fallback artwork against the updated cache.
             self.artwork_service.invalidate_all();
+            self.mpris_art_cache = None;
+            self.mpris_last_key = None;
             // The library changed, so the smart playlists may have new
             // answers. Under the library-change policy that is the trigger;
             // under the manual policy it changes nothing. The note comes
@@ -422,6 +430,8 @@ impl ShadowPlayerApp {
             for track_id in &saved_art_tracks {
                 self.artwork_service.invalidate_track(track_id);
             }
+            self.mpris_art_cache = None;
+            self.mpris_last_key = None;
             self.reload_library();
             ctx.request_repaint();
         }
@@ -488,9 +498,16 @@ impl ShadowPlayerApp {
         // 3. Reactive Repaints. The policy is a pure function so the idle case
         // is a test: no active signal means no wake-up at all (0% idle CPU).
         let is_playing = self.session.is_playing();
+        let (minimized, unfocused) = ctx.input(|i| {
+            (
+                i.viewport().minimized == Some(true),
+                i.viewport().focused == Some(false),
+            )
+        });
         let signals = RepaintSignals {
             playing: is_playing,
-            minimized: ctx.input(|i| i.viewport().minimized == Some(true)),
+            minimized,
+            unfocused,
             scanning: self.scanner_service.is_scanning(),
             loudness_running: self.loudness_service.is_running(),
             import_active: self.import_service.is_active(),

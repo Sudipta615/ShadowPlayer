@@ -451,7 +451,22 @@ impl ShadowPlayerApp {
             self.settings_dirty = true;
         }
 
-        let available_devices = self.session.available_devices();
+        let available_devices = if self.app_state.zone_manager_modal.is_open {
+            let needs_refresh = !self.app_state.zone_manager_modal.was_open
+                || self
+                    .app_state
+                    .zone_manager_modal
+                    .devices_cached_at
+                    .is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(5));
+            if needs_refresh {
+                self.app_state.zone_manager_modal.cached_devices = self.session.available_devices();
+                self.app_state.zone_manager_modal.devices_cached_at =
+                    Some(std::time::Instant::now());
+            }
+            std::mem::take(&mut self.app_state.zone_manager_modal.cached_devices)
+        } else {
+            Vec::new()
+        };
         let zone_actions = crate::modals::show_zone_manager_modal(
             ctx,
             &mut self.app_state.zone_manager_modal,
@@ -459,6 +474,9 @@ impl ShadowPlayerApp {
             &available_devices,
             &self.theme,
         );
+        if self.app_state.zone_manager_modal.is_open {
+            self.app_state.zone_manager_modal.cached_devices = available_devices;
+        }
         for action in zone_actions {
             self.handle_zone_action(action);
         }

@@ -135,8 +135,10 @@ impl ShadowPlayerApp {
                 if self.theme.is_light != prev_light {
                     self.settings_dirty = true;
                 }
-                // Settings view can mutate settings_tab directly
-                self.settings_dirty = true;
+                // Settings view can mutate settings_tab directly on user input
+                if ctx.input(|i| !i.raw.events.is_empty()) {
+                    self.settings_dirty = true;
+                }
                 let allow_multiple = self.dsp_state.settings_tab.allow_multiple_instances;
                 if allow_multiple != self.multi_instance_allowed {
                     self.multi_instance_allowed = allow_multiple;

@@ -43,14 +43,15 @@ pub fn render_info_icon_button(
     let key_id = egui::Id::NULL.with(ACTIVE_INFO_BOX_KEY);
 
     let current_open: Option<u64> = ui.ctx().data(|d| d.get_temp(key_id));
-    let eval_match = if let Ok(target) = std::env::var("SHADOWPLAYER_EVAL_INFO_NAME") {
-        content
-            .title
-            .to_lowercase()
-            .contains(&target.to_lowercase())
-    } else {
-        false
-    };
+    static EVAL_INFO_NAME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let eval_match = EVAL_INFO_NAME
+        .get_or_init(|| {
+            std::env::var("SHADOWPLAYER_EVAL_INFO_NAME")
+                .ok()
+                .map(|s| s.to_lowercase())
+        })
+        .as_ref()
+        .is_some_and(|target| content.title.to_lowercase().contains(target));
     let is_open = current_open == Some(popup_id.value()) || eval_match;
 
     // Allocate 16x16 interactive area

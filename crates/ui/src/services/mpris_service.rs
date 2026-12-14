@@ -141,6 +141,8 @@ pub struct MprisService {
     #[cfg(target_os = "linux")]
     #[allow(dead_code)]
     inner: Option<linux::ServerHandle>,
+    #[cfg(target_os = "linux")]
+    bridge_signal: linux::BridgeSignal,
 
     /// Windows SMTC / macOS Now Playing controls, created once the first
     /// window handle is available.
@@ -174,7 +176,14 @@ impl MprisService {
         let repaint = Arc::new(Mutex::new(None));
 
         #[cfg(target_os = "linux")]
-        let inner = match linux::spawn(tx, Arc::clone(&snapshot), Arc::clone(&repaint)) {
+        let bridge_signal = Arc::new((Mutex::new(0u64), std::sync::Condvar::new()));
+        #[cfg(target_os = "linux")]
+        let inner = match linux::spawn(
+            tx,
+            Arc::clone(&snapshot),
+            Arc::clone(&repaint),
+            Arc::clone(&bridge_signal),
+        ) {
             Ok(handle) => Some(handle),
             Err(e) => {
                 log::warn!("MPRIS2 desktop integration unavailable: {e}");
@@ -201,6 +210,8 @@ impl MprisService {
             active,
             #[cfg(target_os = "linux")]
             inner,
+            #[cfg(target_os = "linux")]
+            bridge_signal,
             #[cfg(any(target_os = "windows", target_os = "macos"))]
             media: None,
             #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -397,6 +408,11 @@ impl MprisService {
 
         if let Ok(mut s) = self.snapshot.lock() {
             *s = snap;
+        }
+        #[cfg(target_os = "linux")]
+        if let Ok(mut seq) = self.bridge_signal.0.lock() {
+            *seq = seq.wrapping_add(1);
+            self.bridge_signal.1.notify_one();
         }
     }
 }

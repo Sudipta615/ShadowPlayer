@@ -110,6 +110,9 @@ impl ArtworkService {
 
     /// Mark a track as most-recently-used so it survives LRU eviction.
     pub fn touch(&mut self, track_id: &TrackId) {
+        if self.order.back() == Some(track_id) {
+            return;
+        }
         if let Some(pos) = self.order.iter().position(|id| id == track_id) {
             self.order.remove(pos);
             self.order.push_back(*track_id);

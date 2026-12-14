@@ -139,7 +139,7 @@ impl AudioEngine {
         };
         let clock = AudioClock::new(DEFAULT_SAMPLE_RATE);
         #[cfg(feature = "audio-output")]
-        let device_monitor = DeviceMonitor::new(config.output_backend, Duration::from_millis(1500));
+        let device_monitor = DeviceMonitor::new(config.output_backend, Duration::from_secs(5));
 
         let mut engine = Self {
             output_buffer,

@@ -653,6 +653,13 @@ impl AudioEngine {
 
     #[cfg(feature = "audio-output")]
     pub(crate) fn update_endpoint_telemetry(&self) {
+        let dropped = self.endpoint_dropped_frames();
+        if self.endpoints.is_empty() {
+            let current = self.playback_info.load();
+            if current.endpoints.is_empty() && current.endpoint_dropped_frames == dropped {
+                return;
+            }
+        }
         let endpoints = self
             .endpoints
             .iter()
@@ -673,7 +680,6 @@ impl AudioEngine {
                 }
             })
             .collect::<Vec<_>>();
-        let dropped = self.endpoint_dropped_frames();
         // This runs on every tick, so the Vec is taken rather than cloned: a
         // `FnMut` closure cannot move its capture, which is why the assignment
         // used to be `endpoints.clone()` — a second full copy of a vector that
@@ -969,6 +975,11 @@ impl AudioEngine {
     /// Periodically poll the audio subsystem for endpoint hotplug events.
     #[cfg(feature = "audio-output")]
     pub(crate) fn poll_device_monitor(&mut self) {
+        let interval = match self.current_state() {
+            PlaybackState::Playing | PlaybackState::Buffering => Duration::from_secs(10),
+            PlaybackState::Paused | PlaybackState::Stopped => Duration::from_secs(30),
+        };
+        self.device_monitor.set_poll_interval(interval);
         if let Some(delta) = self.device_monitor.poll(false) {
             for dev in &delta.connected {
                 info!("Audio output device connected: {}", dev);

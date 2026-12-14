@@ -27,6 +27,10 @@ pub struct ZoneManagerModalState {
     /// Whether the modal was open last frame; parks focus in the
     /// active tab's first text field on the first frame only.
     pub was_open: bool,
+    /// Cached output device list refreshed when the modal opens or every few
+    /// seconds while open, avoiding per-frame ALSA/PipeWire enumeration.
+    pub cached_devices: Vec<String>,
+    pub devices_cached_at: Option<std::time::Instant>,
 }
 
 impl Default for ZoneManagerModalState {
@@ -44,6 +48,8 @@ impl Default for ZoneManagerModalState {
             rule_val: "DSD".to_string(),
             rule_priority: 10,
             was_open: false,
+            cached_devices: Vec::new(),
+            devices_cached_at: None,
         }
     }
 }

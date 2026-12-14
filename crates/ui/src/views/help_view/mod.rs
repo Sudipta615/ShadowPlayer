@@ -56,6 +56,10 @@ pub struct HelpState {
     pub demo_crossfade_curve: usize, // 0 = Constant Power, 1 = Linear, 2 = S-Curve
     pub demo_duck_threshold: f32,
     pub demo_duck_depth: f32,
+
+    /// Cached `(backend_label, device_summary)` rows for the `This Build` tab
+    /// so viewing Help does not enumerate audio devices every frame.
+    pub cached_backend_devices: Option<Vec<(String, String)>>,
 }
 
 impl Default for HelpState {
@@ -78,6 +82,7 @@ impl Default for HelpState {
             demo_crossfade_curve: 0,
             demo_duck_threshold: -18.0,
             demo_duck_depth: 12.0,
+            cached_backend_devices: None,
         }
     }
 }

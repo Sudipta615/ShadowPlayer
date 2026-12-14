@@ -56,6 +56,11 @@ impl DeviceMonitor {
         }
     }
 
+    /// Update the hotplug polling interval.
+    pub fn set_poll_interval(&mut self, poll_interval: Duration) {
+        self.poll_interval = poll_interval;
+    }
+
     /// List currently known output devices.
     pub fn current_devices(&self) -> &[String] {
         &self.known_devices

@@ -217,6 +217,24 @@ pub struct ShadowPlayerApp {
     normal_window_size: (f32, f32),
     /// Whether the viewport commands for mini mode have been sent.
     mini_applied: bool,
+    /// Cached `file://` artwork URI for the last track published to MPRIS/control,
+    /// avoiding a filesystem `stat()` and URI percent-encoding every frame.
+    mpris_art_cache: Option<(domain::ids::TrackId, Option<String>)>,
+    /// Deduplication key for `MprisSnapshot` publication.
+    mpris_last_key: Option<MprisPublishKey>,
+    /// Whether the egui context has been attached to MPRIS/control services.
+    desktop_ctx_attached: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct MprisPublishKey {
+    track_id: Option<domain::ids::TrackId>,
+    playing: bool,
+    volume_milli: u32,
+    pos_quarter_secs: u32,
+    repeat_mode: u8,
+    shuffle: bool,
+    rate_hundredths: u16,
 }
 
 /// How many frames the app keeps asking for the CLAP rack view after startup.
@@ -367,6 +385,9 @@ impl ShadowPlayerApp {
             window_size: (1280.0, 800.0),
             normal_window_size: (1280.0, 800.0),
             mini_applied: false,
+            mpris_art_cache: None,
+            mpris_last_key: None,
+            desktop_ctx_attached: false,
         };
 
         // Load all persistent settings (normal, theme, EQ, DSP)
@@ -403,6 +424,14 @@ impl eframe::App for ShadowPlayerApp {
         // 6. Global Keyboard Shortcuts
         self.handle_global_shortcuts(&ctx);
 
+        // When the window is minimized nothing is visible on screen, so skip
+        // telemetry/artwork/widget layout until restored. Service polling and
+        // reactive transport updates above have already run.
+        if !eval_holds_persistence() && ctx.input(|i| i.viewport().minimized == Some(true)) {
+            self.persist_settings_if_dirty();
+            return;
+        }
+
         // 7. Polled Authoritative Telemetry
         let current_track = self.coordinator.current_track().cloned();
         let dur_secs = if self.session.duration_secs() > 0.0 {
@@ -420,7 +449,7 @@ impl eframe::App for ShadowPlayerApp {
             bit_perfect: self.session.bit_perfect(),
             bit_perfect_cause: self.session.bit_perfect_cause().map(|c| format!("{:?}", c)),
             spectrum: audio_session::engine::dsp::AnalyzerSnapshot::default(),
-            meters: Some(self.session.meters_snapshot()),
+            meters: None,
         };
 
         // Cache lyrics for the current track. Artwork for visible rows is loaded

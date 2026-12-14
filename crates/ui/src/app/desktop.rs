@@ -31,48 +31,91 @@ impl ShadowPlayerApp {
     /// Bridge for the desktop and loopback controllers: drain transport
     /// requests and publish the current player state to both surfaces.
     pub(super) fn handle_mpris(&mut self, ctx: &egui::Context) {
-        let track = self.coordinator.current_track().cloned();
-        let art_url = track.as_ref().and_then(|t| {
-            let p = self
-                .artwork_service
-                .manager()
-                .get_cached_thumbnail_path(&t.id);
-            if p.exists() {
-                Some(crate::services::mpris_service::artwork_file_url(&p))
-            } else {
-                None
+        if !self.desktop_ctx_attached {
+            if let Some(control) = &self.control_service {
+                control.attach_context(ctx);
             }
-        });
-        let snapshot = MprisSnapshot {
-            loaded: track.is_some(),
-            playing: self.session.is_playing(),
-            title: track.as_ref().map(|t| t.title.clone()).unwrap_or_default(),
-            artist: track.as_ref().map(|t| t.artist.clone()).unwrap_or_default(),
-            album: track.as_ref().map(|t| t.album.clone()).unwrap_or_default(),
-            length_secs: track
-                .as_ref()
-                .map(|t| t.duration_secs as f64)
-                .unwrap_or(0.0),
-            position_secs: self.session.position_secs_compensated() as f64,
-            volume: self.app_state.volume,
-            loop_status: crate::services::transport::loop_status_mpris(
-                self.coordinator.repeat_mode(),
-            )
-            .to_string(),
-            shuffle: self.coordinator.is_shuffle(),
-            rate: crate::services::transport::clamp_mpris_rate(
-                self.session.playback_info().speed as f64,
-            ),
-            art_url,
+            if self.mpris_service.is_active() {
+                self.mpris_service.attach_context(ctx);
+            }
+            self.desktop_ctx_attached = true;
+        }
+
+        let track = self.coordinator.current_track();
+        let track_id = track.map(|t| t.id);
+        let playing = self.session.is_playing();
+        let position_secs = self.session.position_secs_compensated() as f64;
+        let rate =
+            crate::services::transport::clamp_mpris_rate(self.session.playback_info().speed as f64);
+        let repeat_mode = self.coordinator.repeat_mode();
+        let shuffle = self.coordinator.is_shuffle();
+        let key = MprisPublishKey {
+            track_id,
+            playing,
+            volume_milli: (self.app_state.volume.clamp(0.0, 1.0) * 1000.0).round() as u32,
+            pos_quarter_secs: (position_secs.max(0.0) * 4.0).round() as u32,
+            repeat_mode: repeat_mode as u8,
+            shuffle,
+            rate_hundredths: (rate * 100.0).round() as u16,
         };
-        self.mpris_service.publish(snapshot.clone());
-        if let Some(control) = &self.control_service {
-            control.attach_context(ctx);
-            control.publish(snapshot);
+
+        if self.mpris_last_key != Some(key) {
+            let art_url = match track {
+                Some(t) => {
+                    if let Some((cached_id, cached_url)) = &self.mpris_art_cache {
+                        if *cached_id == t.id {
+                            cached_url.clone()
+                        } else {
+                            let p = self
+                                .artwork_service
+                                .manager()
+                                .get_cached_thumbnail_path(&t.id);
+                            let url = if p.exists() {
+                                Some(crate::services::mpris_service::artwork_file_url(&p))
+                            } else {
+                                None
+                            };
+                            self.mpris_art_cache = Some((t.id, url.clone()));
+                            url
+                        }
+                    } else {
+                        let p = self
+                            .artwork_service
+                            .manager()
+                            .get_cached_thumbnail_path(&t.id);
+                        let url = if p.exists() {
+                            Some(crate::services::mpris_service::artwork_file_url(&p))
+                        } else {
+                            None
+                        };
+                        self.mpris_art_cache = Some((t.id, url.clone()));
+                        url
+                    }
+                }
+                None => None,
+            };
+            let snapshot = MprisSnapshot {
+                loaded: track.is_some(),
+                playing,
+                title: track.map(|t| t.title.clone()).unwrap_or_default(),
+                artist: track.map(|t| t.artist.clone()).unwrap_or_default(),
+                album: track.map(|t| t.album.clone()).unwrap_or_default(),
+                length_secs: track.map(|t| t.duration_secs as f64).unwrap_or(0.0),
+                position_secs,
+                volume: self.app_state.volume,
+                loop_status: crate::services::transport::loop_status_mpris(repeat_mode).to_string(),
+                shuffle,
+                rate,
+                art_url,
+            };
+            self.mpris_service.publish(snapshot.clone());
+            if let Some(control) = &self.control_service {
+                control.publish(snapshot);
+            }
+            self.mpris_last_key = Some(key);
         }
 
         if self.mpris_service.is_active() {
-            self.mpris_service.attach_context(ctx);
             while let Some(cmd) = self.mpris_service.try_recv() {
                 self.apply_transport_command(ctx, cmd);
             }

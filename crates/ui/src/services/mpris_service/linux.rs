@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -12,6 +12,9 @@ use super::{MprisCommand, MprisSnapshot};
 
 /// Shared slot for the UI's `egui::Context`, used to wake the event loop.
 type RepaintSlot = Arc<Mutex<Option<egui::Context>>>;
+/// Sequence counter + condvar used to wake the MPRIS bridge only when the UI
+/// publishes a changed snapshot or shuts down.
+pub type BridgeSignal = Arc<(Mutex<u64>, Condvar)>;
 
 const BUS_NAME: &str = "org.mpris.MediaPlayer2.shadowplayer";
 const OBJECT_PATH: &str = "/org/mpris/MediaPlayer2";
@@ -21,12 +24,17 @@ const PROPS_IFACE: &str = "org.freedesktop.DBus.Properties";
 /// Keeps the MPRIS worker thread alive; shutting it down joins the thread.
 pub struct ServerHandle {
     stop: Arc<AtomicBool>,
+    signal: BridgeSignal,
     worker: Option<JoinHandle<()>>,
 }
 
 impl ServerHandle {
     pub fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Release);
+        if let Ok(mut seq) = self.signal.0.lock() {
+            *seq = seq.wrapping_add(1);
+            self.signal.1.notify_all();
+        }
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -44,6 +52,7 @@ pub fn spawn(
     tx: Sender<MprisCommand>,
     snapshot: Arc<Mutex<MprisSnapshot>>,
     repaint: RepaintSlot,
+    signal: BridgeSignal,
 ) -> Result<ServerHandle, String> {
     let builder = zbus::connection::Builder::session()
         .name(BUS_NAME)
@@ -66,6 +75,7 @@ pub fn spawn(
 
     let stop = Arc::new(AtomicBool::new(false));
     let stop_worker = Arc::clone(&stop);
+    let worker_signal = Arc::clone(&signal);
 
     let worker = std::thread::Builder::new()
         .name("mpris-bridge".to_string())
@@ -73,8 +83,35 @@ pub fn spawn(
             log::info!("MPRIS2 service active as {BUS_NAME}");
             let mut prev = MprisSnapshot::default();
             let mut first = true;
+            let mut last_seq = 0u64;
 
             while !stop_worker.load(Ordering::Acquire) {
+                let mut should_check = first;
+                if !should_check {
+                    if let Ok(mut seq) = worker_signal.0.lock() {
+                        while !stop_worker.load(Ordering::Acquire) && *seq == last_seq {
+                            let (guard, timeout) = worker_signal
+                                .1
+                                .wait_timeout(seq, Duration::from_secs(1))
+                                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                            seq = guard;
+                            if timeout.timed_out() {
+                                break;
+                            }
+                        }
+                        if *seq != last_seq {
+                            last_seq = *seq;
+                            should_check = true;
+                        }
+                    } else {
+                        std::thread::sleep(Duration::from_millis(200));
+                        should_check = true;
+                    }
+                }
+                if !should_check || stop_worker.load(Ordering::Acquire) {
+                    continue;
+                }
+
                 let cur = snapshot.lock().map(|s| s.clone()).unwrap_or_default();
 
                 let mut changed: HashMap<String, Variant<'static>> = HashMap::new();
@@ -107,8 +144,6 @@ pub fn spawn(
                     prev = cur;
                     first = false;
                 }
-
-                std::thread::sleep(Duration::from_millis(200));
             }
 
             log::info!("MPRIS2 service stopped");
@@ -117,6 +152,7 @@ pub fn spawn(
 
     Ok(ServerHandle {
         stop,
+        signal,
         worker: Some(worker),
     })
 }

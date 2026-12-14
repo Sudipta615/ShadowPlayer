@@ -281,8 +281,20 @@ impl MiniPlayer<'_> {
         );
 
         if self.is_playing {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(100));
+            let (minimized, focused) = ui.ctx().input(|i| {
+                (
+                    i.viewport().minimized == Some(true),
+                    i.viewport().focused != Some(false),
+                )
+            });
+            if !minimized {
+                let delay = if focused {
+                    std::time::Duration::from_millis(100)
+                } else {
+                    std::time::Duration::from_millis(250)
+                };
+                ui.ctx().request_repaint_after(delay);
+            }
         }
 
         events
