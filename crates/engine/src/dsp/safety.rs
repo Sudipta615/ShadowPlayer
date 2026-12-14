@@ -165,6 +165,15 @@ where
         return 0;
     }
 
+    // Fast branchless scan: normal finite audio never enters the per-sample
+    // containment loop, allowing LLVM to auto-vectorize the check.
+    if planes
+        .iter()
+        .all(|plane| plane.iter().fold(true, |ok, &s| ok & s.is_finite()))
+    {
+        return 0;
+    }
+
     let mut non_finite_count = 0usize;
 
     for (c, plane) in planes.iter_mut().enumerate() {
@@ -232,6 +241,15 @@ where
     F: FnMut(NonFiniteIncident),
 {
     if policy == NonFinitePolicy::Ignore || planes.is_empty() {
+        return 0;
+    }
+
+    // Fast branchless scan: normal finite audio never enters the per-sample
+    // containment loop, allowing LLVM to auto-vectorize the check.
+    if planes
+        .iter()
+        .all(|plane| plane.iter().fold(true, |ok, &s| ok & s.is_finite()))
+    {
         return 0;
     }
 

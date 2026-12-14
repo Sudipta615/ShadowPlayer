@@ -108,7 +108,7 @@ impl AudioSession {
             .name("shadow-engine-events".into())
             .spawn(move || {
                 while fw_running.load(Ordering::Relaxed) {
-                    let ticker = crossbeam::channel::after(Duration::from_millis(150));
+                    let ticker = crossbeam::channel::after(Duration::from_millis(500));
                     crossbeam::channel::select! {
                         recv(engine_event_rx) -> msg => match msg {
                             Ok(ev) => {

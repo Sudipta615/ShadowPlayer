@@ -1004,15 +1004,159 @@ impl LookaheadLimiter {
         self.delay_write_pos = (self.delay_write_pos + 1) & (delay_len - 1);
     }
 
+    /// Fast stereo path for `stereo_link >= 1.0` and non-split/non-saturate modes.
+    /// Kept semantically identical to `process_sample_multichannel`, while avoiding
+    /// per-sample `[f64; 8]` scratch copies, channel loops, and `TruePeakKernel`
+    /// lookups in the block processing loops.
+    #[inline(always)]
+    fn process_stereo_linked_f64(
+        &mut self,
+        left: f64,
+        right: f64,
+        kernel: crate::dsp::true_peak::TruePeakKernel,
+        safety_attack: f32,
+    ) -> (f64, f64) {
+        let l = if left.is_finite() {
+            left
+        } else {
+            self.nan_substitutions = self.nan_substitutions.saturating_add(1);
+            0.0
+        };
+        let r = if right.is_finite() {
+            right
+        } else {
+            self.nan_substitutions = self.nan_substitutions.saturating_add(1);
+            0.0
+        };
+
+        let sample_peak = (l.abs() as f32).max(r.abs() as f32);
+        let input_peak = match self.true_peak_mode {
+            TruePeakMode::SamplePeak => sample_peak,
+            TruePeakMode::Fir4x => {
+                let p0 = self.fir_meters[0].process_sample_with_kernel(l, kernel) as f32;
+                let p1 = self.fir_meters[1].process_sample_with_kernel(r, kernel) as f32;
+                let p = p0.max(p1);
+                self.max_true_peak = self.max_true_peak.max(p);
+                p
+            }
+        };
+        self.max_sample_peak = self.max_sample_peak.max(sample_peak);
+
+        let cur_idx = self.sample_counter;
+        self.sample_counter = self.sample_counter.wrapping_add(1);
+
+        while let Some(&(_, val)) = self.monotonic_deque.back() {
+            if val <= input_peak {
+                self.monotonic_deque.pop_back();
+            } else {
+                break;
+            }
+        }
+        if self.monotonic_deque.len() < self.monotonic_deque.capacity() {
+            self.monotonic_deque.push_back((cur_idx, input_peak));
+        } else {
+            self.deque_resets = self.deque_resets.saturating_add(1);
+            self.monotonic_deque.clear();
+            self.monotonic_deque.push_back((cur_idx, input_peak));
+        }
+
+        let window_start = cur_idx.saturating_sub(self.lookahead_samples);
+        while let Some(&(idx, _)) = self.monotonic_deque.front() {
+            if idx < window_start {
+                self.monotonic_deque.pop_front();
+            } else {
+                break;
+            }
+        }
+
+        let future_max_peak = self
+            .monotonic_deque
+            .front()
+            .map(|&(_, v)| v)
+            .unwrap_or(input_peak);
+
+        self.rms_history += self.rms_coeff * (input_peak - self.rms_history);
+
+        let desired_gain = if future_max_peak > self.ceiling_linear {
+            self.ceiling_linear / future_max_peak
+        } else {
+            1.0
+        };
+
+        if desired_gain < self.current_gain {
+            self.current_gain = desired_gain + (self.current_gain - desired_gain) * safety_attack;
+        } else {
+            let eff_release = if self.mode == LimiterMode::Mastering {
+                let crest = (input_peak - self.rms_history).max(0.0);
+                let blend = (crest * 3.0).clamp(0.0, 1.0);
+                self.fast_release_coeff * blend + self.slow_release_coeff * (1.0 - blend)
+            } else {
+                self.release_coeff
+            };
+            self.current_gain = desired_gain + (self.current_gain - desired_gain) * eff_release;
+        }
+        self.current_gain = crate::buffer::flush_denormal(self.current_gain).clamp(0.0, 1.0);
+
+        let delay_len = self.delay_lines[0].len();
+        let read_pos =
+            (self.delay_write_pos + delay_len - self.audio_delay_samples()) & (delay_len - 1);
+        let c = self.ceiling_linear as f64;
+        let gain = self.current_gain as f64;
+
+        let delayed_l = self.delay_lines[0][read_pos];
+        let delayed_r = self.delay_lines[1][read_pos];
+        if self.mode == LimiterMode::ClipperLimiter {
+            let clip = |s: f64| {
+                let abs_s = s.abs();
+                if abs_s > c {
+                    s.signum() * (c + ((abs_s - c) * 0.5).tanh() * (c * 0.2))
+                } else {
+                    s
+                }
+            };
+            self.delay_lines[0][self.delay_write_pos] = clip(l);
+            self.delay_lines[1][self.delay_write_pos] = clip(r);
+        } else {
+            self.delay_lines[0][self.delay_write_pos] = l;
+            self.delay_lines[1][self.delay_write_pos] = r;
+        }
+        self.delay_write_pos = (self.delay_write_pos + 1) & (delay_len - 1);
+
+        (
+            (delayed_l * gain).clamp(-c, c),
+            (delayed_r * gain).clamp(-c, c),
+        )
+    }
+
     /// Process a block of stereo frames in place. Hoists the enabled check
-    /// out of the per-frame loop; the lookahead/delay state is still
-    /// advanced per sample.
+    /// and true-peak kernel lookup out of the per-frame loop.
     #[inline]
     pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
         if !self.enabled {
             return;
         }
         let n = left.len().min(right.len());
+        if self.stereo_link.clamp(0.0, 1.0) >= 1.0
+            && !matches!(self.mode, LimiterMode::BassSafe | LimiterMode::Saturate)
+        {
+            let kernel = crate::dsp::true_peak::TruePeakKernel::resolve();
+            let safety_attack = if self.mode == LimiterMode::Safety {
+                (-1.0_f32 / (0.00005 * self.sample_rate)).exp()
+            } else {
+                self.attack_coeff
+            };
+            for i in 0..n {
+                let (ol, or_) = self.process_stereo_linked_f64(
+                    left[i] as f64,
+                    right[i] as f64,
+                    kernel,
+                    safety_attack,
+                );
+                left[i] = ol as f32;
+                right[i] = or_ as f32;
+            }
+            return;
+        }
         for i in 0..n {
             let (ol, or_) = self.process_f64(left[i] as f64, right[i] as f64);
             left[i] = ol as f32;
@@ -1044,13 +1188,30 @@ impl LookaheadLimiter {
     }
 
     /// Process a block of stereo frames in native f64 precision. Hoists the
-    /// enabled check out of the per-frame loop.
+    /// enabled check and true-peak kernel lookup out of the per-frame loop.
     #[inline]
     pub fn process_block_f64(&mut self, left: &mut [f64], right: &mut [f64]) {
         if !self.enabled {
             return;
         }
         let n = left.len().min(right.len());
+        if self.stereo_link.clamp(0.0, 1.0) >= 1.0
+            && !matches!(self.mode, LimiterMode::BassSafe | LimiterMode::Saturate)
+        {
+            let kernel = crate::dsp::true_peak::TruePeakKernel::resolve();
+            let safety_attack = if self.mode == LimiterMode::Safety {
+                (-1.0_f32 / (0.00005 * self.sample_rate)).exp()
+            } else {
+                self.attack_coeff
+            };
+            for i in 0..n {
+                let (ol, or_) =
+                    self.process_stereo_linked_f64(left[i], right[i], kernel, safety_attack);
+                left[i] = ol;
+                right[i] = or_;
+            }
+            return;
+        }
         for i in 0..n {
             let (ol, or_) = self.process_f64(left[i], right[i]);
             left[i] = ol;

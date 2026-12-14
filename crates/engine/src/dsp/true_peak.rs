@@ -195,6 +195,14 @@ impl TruePeakMeter {
     /// the stream. The substitution is counted so the control thread can
     /// report it.
     pub fn process_sample(&mut self, sample: f64) -> f64 {
+        let kernel = TruePeakKernel::resolve();
+        self.process_sample_with_kernel(sample, kernel)
+    }
+
+    /// Process one sample using a pre-resolved polyphase kernel (avoids
+    /// per-sample `OnceLock` and CPU-feature lookups in block paths).
+    #[inline]
+    pub fn process_sample_with_kernel(&mut self, sample: f64, kernel: TruePeakKernel) -> f64 {
         let sample = if sample.is_finite() {
             sample
         } else {
@@ -204,10 +212,12 @@ impl TruePeakMeter {
         self.buf[self.pos] = sample;
         self.buf[self.pos + BRANCH_TAPS] = sample;
         let start = self.pos + 1;
-        self.pos = (self.pos + 1) % BRANCH_TAPS;
+        self.pos += 1;
+        if self.pos >= BRANCH_TAPS {
+            self.pos = 0;
+        }
 
-        let proto = prototype_coefficients();
-        let branch_max = polyphase_max_abs(&self.buf, start, proto);
+        let branch_max = polyphase_max_abs_with_kernel(&self.buf, start, kernel);
         let mut max_abs = sample.abs().max(branch_max);
         max_abs = flush_denormal_f64(max_abs);
         // An overflow inside the polyphase dot product is the same failure
@@ -226,8 +236,9 @@ impl TruePeakMeter {
     #[inline]
     pub fn process_block(&mut self, samples: &[f64], out: &mut [f64]) {
         let n = samples.len().min(out.len());
+        let kernel = TruePeakKernel::resolve();
         for i in 0..n {
-            out[i] = self.process_sample(samples[i]);
+            out[i] = self.process_sample_with_kernel(samples[i], kernel);
         }
     }
 
@@ -235,8 +246,9 @@ impl TruePeakMeter {
     #[inline]
     pub fn process_block_f32(&mut self, samples: &[f32], out: &mut [f32]) {
         let n = samples.len().min(out.len());
+        let kernel = TruePeakKernel::resolve();
         for i in 0..n {
-            out[i] = self.process_sample(samples[i] as f64) as f32;
+            out[i] = self.process_sample_with_kernel(samples[i] as f64, kernel) as f32;
         }
     }
 
@@ -288,55 +300,122 @@ impl TruePeakMeter {
     }
 }
 
+/// Pre-resolved prototype table and SIMD capability for block true-peak evaluation.
+#[derive(Debug, Clone, Copy)]
+pub struct TruePeakKernel {
+    proto: &'static [f64],
+    #[cfg(target_arch = "x86_64")]
+    avx2_fma: bool,
+}
+
+impl TruePeakKernel {
+    /// Resolve the cached coefficient table and CPU SIMD support once per block.
+    #[inline]
+    pub fn resolve() -> Self {
+        Self {
+            proto: prototype_coefficients(),
+            #[cfg(target_arch = "x86_64")]
+            avx2_fma: is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma"),
+        }
+    }
+}
+
 #[inline]
-fn polyphase_max_abs(buf: &[f64], start: usize, proto: &[f64]) -> f64 {
+fn polyphase_max_abs_with_kernel(buf: &[f64], start: usize, kernel: TruePeakKernel) -> f64 {
     #[cfg(target_arch = "x86_64")]
     {
-        if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
-            // Safety: guarded by runtime feature detection
-            return unsafe { polyphase_max_abs_avx2_fma(buf, start, proto) };
+        if kernel.avx2_fma {
+            // Safety: guarded by runtime feature detection in TruePeakKernel::resolve()
+            return unsafe { polyphase_max_abs_avx2_fma(buf, start, kernel.proto) };
         }
     }
 
     #[cfg(target_arch = "aarch64")]
     {
-        return unsafe { polyphase_max_abs_neon(buf, start, proto) };
+        return unsafe { polyphase_max_abs_neon(buf, start, kernel.proto) };
     }
 
-    polyphase_max_abs_scalar(buf, start, proto)
+    polyphase_max_abs_scalar(buf, start, kernel.proto)
 }
 
 #[inline]
 fn polyphase_max_abs_scalar(buf: &[f64], start: usize, proto: &[f64]) -> f64 {
-    let mut acc0 = 0.0_f64;
-    let mut acc1 = 0.0_f64;
-    let mut acc2 = 0.0_f64;
-    let mut acc3 = 0.0_f64;
+    const { assert!(BRANCH_TAPS.is_multiple_of(4)) };
+    let mut acc0_0 = 0.0_f64;
+    let mut acc0_1 = 0.0_f64;
+    let mut acc0_2 = 0.0_f64;
+    let mut acc0_3 = 0.0_f64;
+    let mut acc1_0 = 0.0_f64;
+    let mut acc1_1 = 0.0_f64;
+    let mut acc1_2 = 0.0_f64;
+    let mut acc1_3 = 0.0_f64;
 
-    for tap in 0..BRANCH_TAPS {
-        let s = buf[start + BRANCH_TAPS - 1 - tap];
-        let base = tap * FIR_BRANCHES;
-        acc0 += s * proto[base];
-        acc1 += s * proto[base + 1];
-        acc2 += s * proto[base + 2];
-        acc3 += s * proto[base + 3];
+    let mut tap = 0usize;
+    let mut buf_idx = start + BRANCH_TAPS - 1;
+    while tap < BRANCH_TAPS {
+        let s0 = buf[buf_idx];
+        let s1 = buf[buf_idx - 1];
+        let b0 = tap * FIR_BRANCHES;
+        let b1 = (tap + 1) * FIR_BRANCHES;
+        acc0_0 += s0 * proto[b0];
+        acc0_1 += s0 * proto[b0 + 1];
+        acc0_2 += s0 * proto[b0 + 2];
+        acc0_3 += s0 * proto[b0 + 3];
+        acc1_0 += s1 * proto[b1];
+        acc1_1 += s1 * proto[b1 + 1];
+        acc1_2 += s1 * proto[b1 + 2];
+        acc1_3 += s1 * proto[b1 + 3];
+        tap += 2;
+        buf_idx -= 2;
     }
 
-    acc0.abs().max(acc1.abs()).max(acc2.abs().max(acc3.abs()))
+    (acc0_0 + acc1_0)
+        .abs()
+        .max((acc0_1 + acc1_1).abs())
+        .max((acc0_2 + acc1_2).abs().max((acc0_3 + acc1_3).abs()))
 }
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2,fma")]
 unsafe fn polyphase_max_abs_avx2_fma(buf: &[f64], start: usize, proto: &[f64]) -> f64 {
     use std::arch::x86_64::*;
-    let mut acc = _mm256_setzero_pd();
+    const { assert!(BRANCH_TAPS.is_multiple_of(4)) };
+    debug_assert!(start + BRANCH_TAPS <= buf.len());
+    debug_assert!(proto.len() >= TRUE_PEAK_FIR_TAPS);
+
+    // Four independent AVX2 accumulators break the 100-tap serial FMA
+    // dependency chain across dual FMA ports while remaining exact in f64.
+    let mut acc0 = _mm256_setzero_pd();
+    let mut acc1 = _mm256_setzero_pd();
+    let mut acc2 = _mm256_setzero_pd();
+    let mut acc3 = _mm256_setzero_pd();
     let sign_mask = _mm256_set1_pd(-0.0);
-    for tap in 0..BRANCH_TAPS {
-        let s = buf[start + BRANCH_TAPS - 1 - tap];
-        let s_vec = _mm256_set1_pd(s);
-        let c_vec = _mm256_loadu_pd(proto.as_ptr().add(tap * FIR_BRANCHES));
-        acc = _mm256_fmadd_pd(s_vec, c_vec, acc);
+
+    let proto_ptr = proto.as_ptr();
+    let buf_ptr = buf.as_ptr();
+    let mut tap = 0usize;
+    let mut buf_idx = start + BRANCH_TAPS - 1;
+    while tap < BRANCH_TAPS {
+        let s0 = _mm256_set1_pd(*buf_ptr.add(buf_idx));
+        let s1 = _mm256_set1_pd(*buf_ptr.add(buf_idx - 1));
+        let s2 = _mm256_set1_pd(*buf_ptr.add(buf_idx - 2));
+        let s3 = _mm256_set1_pd(*buf_ptr.add(buf_idx - 3));
+        let p = proto_ptr.add(tap * FIR_BRANCHES);
+        let c0 = _mm256_loadu_pd(p);
+        let c1 = _mm256_loadu_pd(p.add(FIR_BRANCHES));
+        let c2 = _mm256_loadu_pd(p.add(FIR_BRANCHES * 2));
+        let c3 = _mm256_loadu_pd(p.add(FIR_BRANCHES * 3));
+        acc0 = _mm256_fmadd_pd(s0, c0, acc0);
+        acc1 = _mm256_fmadd_pd(s1, c1, acc1);
+        acc2 = _mm256_fmadd_pd(s2, c2, acc2);
+        acc3 = _mm256_fmadd_pd(s3, c3, acc3);
+        tap += 4;
+        buf_idx -= 4;
     }
+
+    let acc01 = _mm256_add_pd(acc0, acc1);
+    let acc23 = _mm256_add_pd(acc2, acc3);
+    let acc = _mm256_add_pd(acc01, acc23);
     let abs_acc = _mm256_andnot_pd(sign_mask, acc);
     let mut out = [0.0f64; 4];
     _mm256_storeu_pd(out.as_mut_ptr(), abs_acc);

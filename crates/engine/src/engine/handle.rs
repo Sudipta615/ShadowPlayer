@@ -1391,6 +1391,21 @@ impl EngineHandle {
         self.playback_info.load().speed
     }
 
+    /// Whether the engine currently confirms bit-perfect output without cloning `PlaybackInfo`.
+    pub fn bit_perfect(&self) -> bool {
+        self.playback_info.load().bit_perfect
+    }
+
+    /// Non-bit-perfect cause (if any) without cloning `PlaybackInfo`.
+    pub fn bit_perfect_cause(&self) -> Option<crate::diagnostics::BitPerfectCause> {
+        let info = self.playback_info.load();
+        if info.bit_perfect {
+            None
+        } else {
+            info.engine_stats.as_ref().and_then(|s| s.bit_perfect_cause)
+        }
+    }
+
     /// Clone the output event receiver for standalone asynchronous device-event listening.
     /// Only available when the `audio-output` feature is enabled.
     #[cfg(feature = "audio-output")]

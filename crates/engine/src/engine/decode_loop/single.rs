@@ -352,7 +352,7 @@ impl AudioEngine {
         // ring fills we stop mid-chunk and resume from the cached frame
         // index next tick; already-produced output frames that could not
         // be flushed are preserved in `pending_output_frames` (in order).
-        const BATCH_FRAMES: usize = 128;
+        const BATCH_FRAMES: usize = 512;
         let mut plane_l = [0.0f32; BATCH_FRAMES];
         let mut plane_r = [0.0f32; BATCH_FRAMES];
         let mut batch = [0.0f32; BATCH_FRAMES * 2];
@@ -645,21 +645,23 @@ impl AudioEngine {
                 }
             } else {
                 // 3b. Feed the processed block through the resampler, then
-                //     drain all newly produced output frames.
+                //     drain all newly produced output frames in blocks through
+                //     the output-domain safety limiter.
                 #[cfg(feature = "resample")]
                 if let Some(ref mut r) = resampler {
-                    for j in 0..n {
-                        if self.config.precision_mode == config::PrecisionMode::Quality {
-                            r.feed_f64(plane_l[j] as f64, plane_r[j] as f64);
-                        } else {
-                            r.feed_f32(plane_l[j], plane_r[j]);
+                    r.feed_block_f32(&plane_l[..n], &plane_r[..n]);
+                    let mut out_l = [0.0f32; BATCH_FRAMES];
+                    let mut out_r = [0.0f32; BATCH_FRAMES];
+                    loop {
+                        let m = r.read_block_f32(&mut out_l, &mut out_r);
+                        if m == 0 {
+                            break;
                         }
-                    }
-                    while let Some((out_l, out_r)) = r.read_f32() {
-                        // Final safety stage: enforce the ceiling on the
-                        // output-domain (resampled) samples.
-                        let (l, r) = self.graph.process_final_limiter(out_l, out_r);
-                        self.push_pending_back((l, r));
+                        self.graph
+                            .process_final_limiter_block(&mut out_l[..m], &mut out_r[..m]);
+                        for k in 0..m {
+                            self.push_pending_back((out_l[k], out_r[k]));
+                        }
                     }
                 }
 
@@ -708,9 +710,18 @@ impl AudioEngine {
             // Whole chunk processed — drain any resampler tail.
             #[cfg(feature = "resample")]
             if let Some(ref mut r) = resampler {
-                while let Some((out_l, out_r)) = r.read_f32() {
-                    let (l, r) = self.graph.process_final_limiter(out_l, out_r);
-                    self.push_pending_back((l, r));
+                let mut out_l = [0.0f32; BATCH_FRAMES];
+                let mut out_r = [0.0f32; BATCH_FRAMES];
+                loop {
+                    let m = r.read_block_f32(&mut out_l, &mut out_r);
+                    if m == 0 {
+                        break;
+                    }
+                    self.graph
+                        .process_final_limiter_block(&mut out_l[..m], &mut out_r[..m]);
+                    for k in 0..m {
+                        self.push_pending_back((out_l[k], out_r[k]));
+                    }
                 }
                 // Bulk drain remaining pending frames.
                 loop {
@@ -740,22 +751,24 @@ impl AudioEngine {
             }
         }
 
-        // Advance the sample-accurate clock by the source frames consumed
-        // this tick. Position is then computed exactly as `frames / rate`;
-        // at speed != 1.0 the frame counter simply accumulates faster, so
-        // the reported track position stays consistent with the audio.
-        self.clock.advance_source(processed_frames);
+        if processed_frames > 0 {
+            // Advance the sample-accurate clock by the source frames consumed
+            // this tick. Position is then computed exactly as `frames / rate`;
+            // at speed != 1.0 the frame counter simply accumulates faster, so
+            // the reported track position stays consistent with the audio.
+            self.clock.advance_source(processed_frames);
 
-        let pos = self.clock.position_secs();
-        let (latency_ms, compensated) = self.latency_compensation(pos);
-        self.playback_info.rcu(|old| {
-            Arc::new(PlaybackInfo {
-                position_secs: pos,
-                position_secs_compensated: compensated,
-                latency_ms,
-                ..old.as_ref().clone()
-            })
-        });
+            let pos = self.clock.position_secs();
+            let (latency_ms, compensated) = self.latency_compensation(pos);
+            self.playback_info.rcu(|old| {
+                Arc::new(PlaybackInfo {
+                    position_secs: pos,
+                    position_secs_compensated: compensated,
+                    latency_ms,
+                    ..old.as_ref().clone()
+                })
+            });
+        }
     }
 
     /// Native-DSD path: pack one raw DSD chunk into the negotiated wire

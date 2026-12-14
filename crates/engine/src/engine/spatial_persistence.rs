@@ -167,6 +167,11 @@ impl SpatialPersistence {
         true
     }
 
+    /// True before the first snapshot baseline has been captured.
+    pub(crate) fn needs_initial_check(&self) -> bool {
+        self.path.is_some() && self.last_saved.is_none()
+    }
+
     /// Write the current spatial state when it differs from the last save.
     /// Runs once per engine tick after queued graph controls are applied.
     pub fn maybe_save(&mut self, graph: &Graph2Engine) {

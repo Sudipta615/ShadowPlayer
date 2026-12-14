@@ -80,10 +80,17 @@ impl AudioEngine {
         match self.current_state() {
             PlaybackState::Playing => {
                 let avail = self.output_buffer.available();
-                if avail < 8192 {
+                if avail < 4096 {
                     Duration::from_millis(1)
+                } else if avail < 8192 {
+                    Duration::from_millis(4)
                 } else {
-                    Duration::from_millis(5)
+                    let buffered_ms =
+                        (avail as u64).saturating_mul(1000) / self.output_sample_rate.max(1) as u64;
+                    // Sleep up to 25ms when the ring holds ample cushion, dropping
+                    // steady-state wakeups from ~200/s to ~40/s while staying
+                    // well inside the 50ms dropout watchdog.
+                    Duration::from_millis((buffered_ms / 16).clamp(5, 25))
                 }
             }
             PlaybackState::Buffering => Duration::from_millis(2),
@@ -162,7 +169,9 @@ impl AudioEngine {
         // A swap adopted on the audio thread between ticks is picked up here, so
         // a control-plane observer reading `EngineHandle::graph_generation`
         // never sees a value the graph itself does not hold.
+        let prev_gen = self.playback_info.load().graph_generation;
         self.publish_graph_generation();
+        let gen_changed = prev_gen != self.graph_generation();
         // Publish the settings read-back whenever a command actually landed.
         // The main telemetry cadence below is gated at two seconds, which
         // would leave a UI showing a toggle's old value for up to two seconds
@@ -174,9 +183,12 @@ impl AudioEngine {
             self.publish_settings();
             self.persist_dsp_state();
         }
-        // Persist the active spatial scene when it changed (writes
-        // once per change; the steady path is a plain field compare).
-        self.spatial_persistence.maybe_save(&self.graph);
+        // Persist the active spatial scene when it changed (only snapshot on
+        // ticks that processed commands or swapped graph generations, or once
+        // on initial startup when no baseline exists yet).
+        if processed_commands > 0 || gen_changed || self.spatial_persistence.needs_initial_check() {
+            self.spatial_persistence.maybe_save(&self.graph);
+        }
         #[cfg(feature = "audio-output")]
         self.poll_device_monitor();
         self.drain_capture();

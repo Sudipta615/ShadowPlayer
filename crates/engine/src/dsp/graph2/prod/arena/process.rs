@@ -6,6 +6,7 @@
 //! precision promotion, the transport-bypass contracts, and plane
 //! orchestration, then hand the planes to the plan runner.
 
+use super::node::DspNode;
 use super::plan::{PlanId, StepScope};
 use super::*;
 
@@ -18,13 +19,29 @@ impl DspGraph {
         planes: &mut [&mut [f32]],
         policy: crate::dsp::safety::NonFinitePolicy,
     ) {
+        let check_nf = policy != crate::dsp::safety::NonFinitePolicy::Ignore;
+        let mut sanitized_input = false;
         let plan = generation.plans.plan(id);
         for step in &plan.steps {
             let node = &mut generation.nodes[step.node.0];
+            let active = node.is_active();
+            if check_nf && !sanitized_input && !active {
+                // Contain any non-finite samples already present in the input
+                // block once, without re-scanning after every bypassed node.
+                crate::dsp::safety::contain_non_finite_planes(
+                    planes,
+                    policy,
+                    Some(step.node.0 as u32),
+                    None,
+                    0,
+                    |_| {},
+                );
+                sanitized_input = true;
+            }
             match step.scope {
                 StepScope::AllChannels => {
                     node.process_block_f32(planes);
-                    if policy != crate::dsp::safety::NonFinitePolicy::Ignore {
+                    if check_nf && active {
                         crate::dsp::safety::contain_non_finite_planes(
                             planes,
                             policy,
@@ -33,6 +50,7 @@ impl DspGraph {
                             0,
                             |_| {},
                         );
+                        sanitized_input = true;
                     }
                 }
                 StepScope::FrontPair => {
@@ -40,7 +58,7 @@ impl DspGraph {
                     let (r, _) = rest.split_at_mut(1);
                     let mut pair = [&mut l[0][..], &mut r[0][..]];
                     node.process_block_f32(&mut pair);
-                    if policy != crate::dsp::safety::NonFinitePolicy::Ignore {
+                    if check_nf && active {
                         crate::dsp::safety::contain_non_finite_planes(
                             &mut pair,
                             policy,
@@ -49,6 +67,7 @@ impl DspGraph {
                             0,
                             |_| {},
                         );
+                        sanitized_input = true;
                     }
                 }
             }
@@ -118,13 +137,27 @@ impl DspGraph {
     #[inline]
     fn run_plan_f64(&mut self, id: PlanId, planes: &mut [&mut [f64]]) {
         let policy = self.non_finite_policy;
+        let check_nf = policy != crate::dsp::safety::NonFinitePolicy::Ignore;
+        let mut sanitized_input = false;
         let plan = self.active.plans.plan(id);
         for step in &plan.steps {
             let node = &mut self.active.nodes[step.node.0];
+            let active = node.is_active();
+            if check_nf && !sanitized_input && !active {
+                crate::dsp::safety::contain_non_finite_planes_f64(
+                    planes,
+                    policy,
+                    Some(step.node.0 as u32),
+                    None,
+                    0,
+                    |_| {},
+                );
+                sanitized_input = true;
+            }
             match step.scope {
                 StepScope::AllChannels => {
                     node.process_block_f64(planes);
-                    if policy != crate::dsp::safety::NonFinitePolicy::Ignore {
+                    if check_nf && active {
                         crate::dsp::safety::contain_non_finite_planes_f64(
                             planes,
                             policy,
@@ -133,6 +166,7 @@ impl DspGraph {
                             0,
                             |_| {},
                         );
+                        sanitized_input = true;
                     }
                 }
                 StepScope::FrontPair => {
@@ -140,7 +174,7 @@ impl DspGraph {
                     let (r, _) = rest.split_at_mut(1);
                     let mut pair = [&mut l[0][..], &mut r[0][..]];
                     node.process_block_f64(&mut pair);
-                    if policy != crate::dsp::safety::NonFinitePolicy::Ignore {
+                    if check_nf && active {
                         crate::dsp::safety::contain_non_finite_planes_f64(
                             &mut pair,
                             policy,
@@ -149,6 +183,7 @@ impl DspGraph {
                             0,
                             |_| {},
                         );
+                        sanitized_input = true;
                     }
                 }
             }

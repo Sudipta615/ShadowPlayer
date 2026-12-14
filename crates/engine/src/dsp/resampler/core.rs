@@ -1416,6 +1416,19 @@ impl GenericResampler {
     }
 
     #[inline]
+    pub fn feed_block_f32(&mut self, left: &[f32], right: &[f32]) {
+        match self {
+            Self::F32(r) => r.feed_block(left, right),
+            Self::F64(r) => {
+                let n = left.len().min(right.len());
+                for i in 0..n {
+                    r.feed(left[i] as f64, right[i] as f64);
+                }
+            }
+        }
+    }
+
+    #[inline]
     pub fn read(&mut self) -> Option<(f32, f32)> {
         self.read_f32()
     }
@@ -1425,6 +1438,26 @@ impl GenericResampler {
         match self {
             Self::F32(r) => r.read(),
             Self::F64(r) => r.read().map(|(l, r)| (l as f32, r as f32)),
+        }
+    }
+
+    #[inline]
+    pub fn read_block_f32(&mut self, out_l: &mut [f32], out_r: &mut [f32]) -> usize {
+        match self {
+            Self::F32(r) => r.read_block(out_l, out_r),
+            Self::F64(r) => {
+                let max_read = out_l.len().min(out_r.len());
+                let mut count = 0;
+                while count < max_read {
+                    let Some((l, rv)) = r.read() else {
+                        break;
+                    };
+                    out_l[count] = l as f32;
+                    out_r[count] = rv as f32;
+                    count += 1;
+                }
+                count
+            }
         }
     }
 

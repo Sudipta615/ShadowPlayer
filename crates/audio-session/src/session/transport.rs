@@ -217,16 +217,16 @@ impl AudioSession {
     }
 
     #[inline]
+    pub fn speed(&self) -> f32 {
+        self.handle.speed()
+    }
+
+    #[inline]
     pub fn bit_perfect(&self) -> bool {
-        self.handle.playback_info().bit_perfect
+        self.handle.bit_perfect()
     }
 
     pub fn bit_perfect_cause(&self) -> Option<BitPerfectCause> {
-        let info = self.handle.playback_info();
-        if info.bit_perfect {
-            None
-        } else {
-            info.engine_stats.as_ref().and_then(|s| s.bit_perfect_cause)
-        }
+        self.handle.bit_perfect_cause()
     }
 }
