@@ -44,6 +44,9 @@ pub struct EqNode {
     /// is orders of magnitude below the biquad work itself.
     dynamic_scratch_l: Vec<f64>,
     dynamic_scratch_r: Vec<f64>,
+    /// f64 promotion bank for the dynamic layer on a >2-channel f32 block
+    /// (one plane per channel, preallocated at construction).
+    dynamic_scratch_planes: Vec<Vec<f64>>,
 }
 
 impl EqNode {
@@ -56,6 +59,9 @@ impl EqNode {
             dynamic_band_count: 0,
             dynamic_scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
             dynamic_scratch_r: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            dynamic_scratch_planes: (0..crate::buffer::MAX_CHANNELS)
+                .map(|_| vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES])
+                .collect(),
         }
     }
 
@@ -143,13 +149,51 @@ impl EqNode {
             right[i] = sr[i] as f32;
         }
     }
+
+    /// Multichannel twin of [`Self::apply_dynamic_f32`]: promote every
+    /// plane into the preallocated bank, run the linked-gain dynamic
+    /// layer over all channels, demote back.
+    fn apply_dynamic_planes_f32(&mut self, planes: &mut [&mut [f32]], channels: usize, n: usize) {
+        debug_assert!(n <= crate::buffer::MAX_AUDIO_BLOCK_FRAMES);
+        let n = n.min(crate::buffer::MAX_AUDIO_BLOCK_FRAMES);
+        if n == 0 {
+            return;
+        }
+        let mut bank = std::mem::take(&mut self.dynamic_scratch_planes);
+        for (ch, plane) in planes.iter().enumerate().take(channels) {
+            for i in 0..n {
+                bank[ch][i] = f64::from(plane[i]);
+            }
+        }
+        {
+            let mut views: [&mut [f64]; crate::buffer::MAX_CHANNELS] =
+                std::array::from_fn(|_| &mut [][..0]);
+            let mut rest = bank.iter_mut();
+            for view in views.iter_mut() {
+                match rest.next() {
+                    Some(plane) => {
+                        let end = n.min(plane.len());
+                        *view = &mut plane[..end];
+                    }
+                    None => break,
+                }
+            }
+            self.dynamic.process_planes_block(&mut views[..channels]);
+        }
+        for (ch, plane) in planes.iter_mut().enumerate().take(channels) {
+            for i in 0..n {
+                plane[i] = bank[ch][i] as f32;
+            }
+        }
+        self.dynamic_scratch_planes = bank;
+    }
 }
 
 impl DspNode for EqNode {
     fn capability(&self) -> DspStageCapability {
         DspStageCapability {
             name: "eq",
-            channel_support: StageChannelSupport::StereoOnly,
+            channel_support: StageChannelSupport::AllChannels,
             position: "post-mix",
             stateful: true,
             realtime_safe: true,
@@ -174,7 +218,44 @@ impl DspNode for EqNode {
     }
 
     fn process_block_f32(&mut self, planes: &mut [&mut [f32]]) {
-        if planes.len() < 2 {
+        let channels = planes.len();
+        if channels == 0 {
+            return;
+        }
+        if channels > 2 {
+            let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+            // Corrective layer first (see the type-level docs for why).
+            if self.dynamic.is_enabled() {
+                self.apply_dynamic_planes_f32(planes, channels, n);
+            }
+            if self.midside_enabled {
+                // Mid/side is defined on the front pair only: encode in
+                // place, run the planar EQ over every channel, decode.
+                // (Mirrors the reference pipeline's multichannel path.)
+                for i in 0..n {
+                    let l = planes[0][i];
+                    let r = planes[1][i];
+                    planes[0][i] = (l + r) * 0.5;
+                    planes[1][i] = (l - r) * 0.5;
+                }
+                self.eq.process_planes_block(&mut planes[..channels]);
+                for i in 0..n {
+                    let mid = planes[0][i];
+                    let side = planes[1][i];
+                    planes[0][i] = mid + side;
+                    planes[1][i] = mid - side;
+                }
+            } else {
+                self.eq.process_planes_block(&mut planes[..channels]);
+            }
+            return;
+        }
+        if channels < 2 {
+            if self.dynamic.is_enabled() {
+                let n = planes[0].len();
+                self.apply_dynamic_planes_f32(planes, channels, n);
+            }
+            self.eq.process_planes_block(planes);
             return;
         }
         let (front, rest) = planes.split_at_mut(1);
@@ -201,7 +282,32 @@ impl DspNode for EqNode {
     }
 
     fn process_block_f64(&mut self, planes: &mut [&mut [f64]]) {
-        if planes.len() < 2 {
+        let channels = planes.len();
+        if channels == 0 {
+            return;
+        }
+        if channels != 2 {
+            if self.dynamic.is_enabled() {
+                self.dynamic.process_planes_block(planes);
+            }
+            if self.midside_enabled && channels > 2 {
+                let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+                for i in 0..n {
+                    let l = planes[0][i];
+                    let r = planes[1][i];
+                    planes[0][i] = (l + r) * 0.5;
+                    planes[1][i] = (l - r) * 0.5;
+                }
+                self.eq.process_planes_block_f64(planes);
+                for i in 0..n {
+                    let mid = planes[0][i];
+                    let side = planes[1][i];
+                    planes[0][i] = mid + side;
+                    planes[1][i] = mid - side;
+                }
+            } else {
+                self.eq.process_planes_block_f64(planes);
+            }
             return;
         }
         let (front, rest) = planes.split_at_mut(1);

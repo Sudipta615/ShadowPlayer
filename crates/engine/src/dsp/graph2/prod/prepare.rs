@@ -207,19 +207,33 @@ impl GraphPreparationEstimate {
 pub fn estimate_graph_preparation(mix_slots: usize) -> GraphPreparationEstimate {
     // The node arena: eighteen inline node slots.
     //
-    // The per-node heap each heavyweight node will own (convolution banks, IR
-    // sets, spatial scenes, plugin instances) is *not* included, because at
-    // prepare time those nodes are empty — they allocate when an IR, scene or
-    // plugin is loaded.
+    // Most per-node heap (IR sets, spatial scenes, plugin instances) is
+    // *not* included, because at prepare time those nodes are empty — they
+    // allocate when an IR, scene or plugin is loaded. The one exception is
+    // the convolution node's engine bank: its partitioned-convolution
+    // workspaces (and, since the multichannel expansion, one extra engine
+    // per channel beyond the front pair) are preallocated at node
+    // construction, before anything is loaded, so a generation really does
+    // retain them from the moment it is built. That bank is measured from
+    // a freshly built prototype engine — the same method `scratch_bytes`
+    // uses for the shell scratch — and cached, because the figure is the
+    // sum of dozens of buffer capacities a formula would have to duplicate
+    // field by field. The IR partitions themselves still allocate on load
+    // and stay in `headroom_required` territory.
     //
-    // That exclusion is safe only because the *caller* adds the assets it is
-    // about to load before it loads them. Reconciling the discrepancy
-    // afterwards is a report, not a reservation: the memory is already
-    // committed by the time `commit_actual` runs, so a too-small estimate
-    // cannot be refused — only noticed. `GraphPreparationEstimate::headroom_required`
-    // is the budget a caller must add on top of this figure.
+    // The remaining exclusion is safe only because the *caller* adds the
+    // assets it is about to load before it loads them. Reconciling the
+    // discrepancy afterwards is a report, not a reservation: the memory is
+    // already committed by the time `commit_actual` runs, so a too-small
+    // estimate cannot be refused — only noticed.
+    // `GraphPreparationEstimate::headroom_required` is the budget a caller
+    // must add on top of this figure.
     let node_shell = crate::dsp::graph2::prod::arena::node_count()
         * std::mem::size_of::<crate::dsp::graph2::prod::arena::GraphNode>();
+    static CONVOLUTION_BANK_BYTES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let convolution_bank = *CONVOLUTION_BANK_BYTES.get_or_init(|| {
+        crate::dsp::convolution::ConvolutionEngine::new(48_000.0, 8192).heap_bytes()
+    });
     // The mix bus's preallocated per-slot planes.
     let mix_scratch = mix_slots.min(super::arena::nodes::mix::MAX_MIX_SLOTS)
         * crate::buffer::MAX_CHANNELS
@@ -241,7 +255,7 @@ pub fn estimate_graph_preparation(mix_slots: usize) -> GraphPreparationEstimate 
         + 4096;
 
     GraphPreparationEstimate {
-        persistent_bytes: node_shell + mix_scratch + plan_bytes + scratch,
+        persistent_bytes: node_shell + mix_scratch + plan_bytes + scratch + convolution_bank,
         compilation_peak_bytes: compilation_peak,
     }
 }

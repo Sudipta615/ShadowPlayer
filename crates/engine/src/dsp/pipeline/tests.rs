@@ -584,7 +584,7 @@ fn multichannel_path_scales_every_channel() {
 }
 
 #[test]
-fn multichannel_front_filters_affect_only_front_pair() {
+fn multichannel_filters_affect_every_channel() {
     let mut cfg = EngineConfig::default();
     cfg.eq.enabled = true;
     cfg.eq.auto_headroom = false;
@@ -606,30 +606,29 @@ fn multichannel_front_filters_affect_only_front_pair() {
             interleaved[i * channels + ch] = s;
         }
     }
-    let center_before: Vec<f32> = (0..n).map(|i| interleaved[i * channels + 2]).collect();
-
     mc.process_block_multichannel(&mut interleaved, channels);
 
-    // The front pair runs the EQ; the sine at the band center is boosted.
-    let mut front_changed = false;
-    for i in 0..n {
-        let raw = ((i as f32) * 2.0 * std::f32::consts::PI * 1000.0 / 48000.0).sin() * 0.5;
-        if (interleaved[i * channels] - raw).abs() > 1e-3 {
-            front_changed = true;
-            break;
+    // Every channel runs the EQ now: the sine at the band center is
+    // boosted on the front pair AND on centre/surrounds/LFE alike. The
+    // input was identical on every channel and the only other active
+    // stages are shared scalars, so the outputs must agree exactly.
+    for ch in 0..channels {
+        let mut changed = false;
+        for i in 0..n {
+            let raw = ((i as f32) * 2.0 * std::f32::consts::PI * 1000.0 / 48000.0).sin() * 0.5;
+            if (interleaved[i * channels + ch] - raw).abs() > 1e-3 {
+                changed = true;
+                break;
+            }
         }
-    }
-    assert!(
-        front_changed,
-        "front left should be affected by the EQ band"
-    );
-
-    // Center receives only the scalar chain (no EQ), so it is unchanged.
-    for i in 0..n {
-        assert!(
-            (interleaved[i * channels + 2] - center_before[i]).abs() < 1e-6,
-            "center channel should be unaffected by the stereo EQ"
-        );
+        assert!(changed, "channel {ch} should be affected by the EQ band");
+        for i in 0..n {
+            assert_eq!(
+                interleaved[i * channels + ch].to_bits(),
+                interleaved[i * channels].to_bits(),
+                "channel {ch} must render the identical EQ curve as the front pair"
+            );
+        }
     }
 }
 
@@ -893,16 +892,10 @@ fn stage_capability_table_is_complete_and_consistent() {
     }
 
     // The stereo-only stages are exactly the ones the MC path routes to the
-    // front pair; the per-channel stages are declared AllChannels.
-    for stage in [
-        "eq",
-        "convolution",
-        "crossfeed",
-        "stereo_enhancer",
-        "bass_enhancer",
-        "timestretch",
-        "balance",
-    ] {
+    // front pair; every stage with per-channel state is declared
+    // AllChannels and must actually run on every channel (see
+    // `multichannel_filters_affect_every_channel`).
+    for stage in ["crossfeed", "stereo_enhancer", "balance", "resampler"] {
         let row = DSP_STAGE_CAPABILITIES
             .iter()
             .find(|s| s.name == stage)
@@ -916,6 +909,13 @@ fn stage_capability_table_is_complete_and_consistent() {
     for stage in [
         "channel_trim",
         "out_preamp",
+        "mixer",
+        "eq",
+        "multiband_compressor",
+        "convolution",
+        "bass_enhancer",
+        "creative_fx",
+        "timestretch",
         "volume",
         "seek_fade",
         "limiter",
@@ -1137,8 +1137,8 @@ fn front_pair_only_stages_are_reported_for_multichannel_streams() {
     let warnings = front_pair_only_active_stages(&nodes, true);
 
     assert!(
-        warnings.contains(&"eq"),
-        "an active stereo-only EQ must be reported: {warnings:?}"
+        !warnings.contains(&"eq"),
+        "the EQ runs on every channel now, so it must not be reported: {warnings:?}"
     );
     assert!(
         warnings.contains(&"crossfeed"),
@@ -1160,7 +1160,15 @@ fn front_pair_only_stages_are_reported_for_multichannel_streams() {
 
     // The metadata itself is carried per node, not inferred from the name.
     let eq = nodes.iter().find(|n| n.name == "eq").expect("eq row");
-    assert!(eq.is_front_pair_only());
+    assert!(
+        !eq.is_front_pair_only(),
+        "the EQ is declared all-channels and must carry that metadata"
+    );
+    let crossfeed = nodes
+        .iter()
+        .find(|n| n.name == "crossfeed")
+        .expect("crossfeed row");
+    assert!(crossfeed.is_front_pair_only());
     let volume = nodes
         .iter()
         .find(|n| n.name == "volume")

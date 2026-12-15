@@ -7,9 +7,9 @@ use crate::dsp::{
 /// Psychoacoustic bass-enhancer node.
 ///
 /// The DSP body is the engine's one [`BassEnhancer`] implementation, shared
-/// with the reference pipeline — this node only describes it to the arena and
-/// forwards the front pair, exactly like [`super::StereoNode`] does for the
-/// stereo enhancer.
+/// with the reference pipeline. The enhancer core is per-channel
+/// independent, so the node forwards every plane (unlike the genuinely
+/// stereo-defined [`super::StereoNode`]).
 pub struct BassEnhancerNode {
     pub enhancer: BassEnhancer,
 }
@@ -32,7 +32,7 @@ impl DspNode for BassEnhancerNode {
     fn capability(&self) -> DspStageCapability {
         DspStageCapability {
             name: "bass_enhancer",
-            channel_support: StageChannelSupport::StereoOnly,
+            channel_support: StageChannelSupport::AllChannels,
             position: "post-mix",
             stateful: true,
             realtime_safe: true,
@@ -55,18 +55,10 @@ impl DspNode for BassEnhancerNode {
     }
 
     fn process_block_f32(&mut self, planes: &mut [&mut [f32]]) {
-        if planes.len() < 2 {
-            return;
-        }
-        let (front, rest) = planes.split_at_mut(1);
-        self.enhancer.process_block(front[0], rest[0]);
+        self.enhancer.process_planes_block(planes);
     }
 
     fn process_block_f64(&mut self, planes: &mut [&mut [f64]]) {
-        if planes.len() < 2 {
-            return;
-        }
-        let (front, rest) = planes.split_at_mut(1);
-        self.enhancer.process_block_f64(front[0], rest[0]);
+        self.enhancer.process_planes_block_f64(planes);
     }
 }

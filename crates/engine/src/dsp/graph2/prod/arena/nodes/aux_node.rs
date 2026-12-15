@@ -4,8 +4,8 @@
 //! each slot's post-fader front-pair signal into a shared per-slot send bus
 //! ([`AuxSendBus`]); this node consumes it — applying per-send automation
 //! (an independent ramped gain per mix slot), running the optional global
-//! insert (convolution) on the accumulator, returning into the master's
-//! front pair, and metering itself independently of the mix bus.
+//! insert (convolution) on the accumulator, returning into every master
+//! channel, and metering itself independently of the mix bus.
 //!
 //! Realtime contract: the send bus is written by the mix step and read by
 //! this step within the same block on the audio thread; control commands
@@ -65,8 +65,9 @@ pub(crate) struct AuxSendBusData {
     /// Aux duck gain for THIS block (linear), written by the mix node after
     /// its duck envelope advances and read by the aux node for the return.
     pub aux_duck_gain: f32,
-    /// Per-slot stereo post-fader planes: `slots[slot * 2]` is the left
-    /// plane, `+ 1` the right. Sized to [`MAX_MIX_SLOTS`] pairs of
+    /// Per-slot post-fader planes, one per channel: `slots[slot *
+    /// MAX_CHANNELS + ch]` is slot's channel-`ch` plane (front pair at
+    /// `+0`/`+1`). Sized to [`MAX_MIX_SLOTS`] × [`MAX_CHANNELS`] planes of
     /// [`MAX_AUDIO_BLOCK_FRAMES`] frames, preallocated at construction.
     pub slots: Vec<Vec<f32>>,
 }
@@ -87,7 +88,7 @@ impl AuxSendBus {
                 send_active: [false; MAX_MIX_SLOTS],
                 aux_peak_db: -96.0,
                 aux_duck_gain: 1.0,
-                slots: (0..MAX_MIX_SLOTS * 2)
+                slots: (0..MAX_MIX_SLOTS * crate::buffer::MAX_CHANNELS)
                     .map(|_| vec![0.0; MAX_AUDIO_BLOCK_FRAMES])
                     .collect(),
             }),
@@ -118,8 +119,8 @@ impl AuxSendBus {
     /// by the caller (`frames`).
     pub(crate) fn pair_planes_mut(&self) -> (&mut [f32], &mut [f32], &mut [f32], &mut [f32]) {
         let sb = self.data_mut();
-        let (s0, rest) = sb.slots.split_at_mut(2);
-        let (s1, _) = rest.split_at_mut(2);
+        let (s0, rest) = sb.slots.split_at_mut(crate::buffer::MAX_CHANNELS);
+        let (s1, _) = rest.split_at_mut(crate::buffer::MAX_CHANNELS);
         let (l0, r0) = s0.split_at_mut(1);
         let (l1, r1) = s1.split_at_mut(1);
         (
@@ -133,9 +134,34 @@ impl AuxSendBus {
     /// Disjoint mutable borrows of one slot's L/R planes (lane taps).
     pub(crate) fn slot_planes_mut(&self, slot: usize) -> (&mut [f32], &mut [f32]) {
         let sb = self.data_mut();
-        let (a, b) = sb.slots.split_at_mut(slot * 2 + 1);
+        let base = slot * crate::buffer::MAX_CHANNELS;
+        let (a, b) = sb.slots.split_at_mut(base + 1);
         let (b, _) = b.split_at_mut(1);
-        (a[slot * 2].as_mut_slice(), b[0].as_mut_slice())
+        (a[base].as_mut_slice(), b[0].as_mut_slice())
+    }
+
+    /// Disjoint mutable borrows of one slot's planes for channels
+    /// `0..channels` (multichannel mix taps), as a fixed-size view array
+    /// the caller slices to the block's channel count. Planes past
+    /// `channels` are empty views and must not be touched.
+    pub(crate) fn slot_planes_all_mut(
+        &self,
+        slot: usize,
+        channels: usize,
+    ) -> [&mut [f32]; crate::buffer::MAX_CHANNELS] {
+        let sb = self.data_mut();
+        let base = slot * crate::buffer::MAX_CHANNELS;
+        let (_, rest) = sb.slots.split_at_mut(base);
+        let (mine, _) = rest.split_at_mut(crate::buffer::MAX_CHANNELS);
+        let mut views: [&mut [f32]; crate::buffer::MAX_CHANNELS] =
+            std::array::from_fn(|_| &mut [][..0]);
+        for (view, plane) in views.iter_mut().zip(
+            mine.iter_mut()
+                .take(channels.min(crate::buffer::MAX_CHANNELS)),
+        ) {
+            *view = plane.as_mut_slice();
+        }
+        views
     }
 }
 
@@ -152,8 +178,9 @@ pub struct AuxBusNode {
     /// Whether any slot tapped into this block (the return is skipped when
     /// nothing was accumulated, so enabled-but-idle is still bit-exact).
     pub(crate) written: bool,
-    /// Stereo accumulator planes, preallocated and zeroed once per block.
-    planes: [Vec<f32>; 2],
+    /// Accumulator planes, one per channel (front pair first),
+    /// preallocated and zeroed once per block.
+    planes: Vec<Vec<f32>>,
     /// Peak / RMS metering over the accumulated send sum,
     /// published like a slot's meters.
     pub(crate) meters: SlotMeters,
@@ -181,10 +208,9 @@ impl AuxBusNode {
                 .collect(),
             return_gain: 1.0,
             written: false,
-            planes: [
-                vec![0.0; MAX_AUDIO_BLOCK_FRAMES],
-                vec![0.0; MAX_AUDIO_BLOCK_FRAMES],
-            ],
+            planes: (0..crate::buffer::MAX_CHANNELS)
+                .map(|_| vec![0.0; MAX_AUDIO_BLOCK_FRAMES])
+                .collect(),
             meters: SlotMeters::default(),
             send_peak_db: [-96.0; MAX_MIX_SLOTS],
             prev_active: [false; MAX_MIX_SLOTS],
@@ -284,7 +310,7 @@ impl AuxBusNode {
     /// Accumulate the per-slot sends into the accumulator planes with the
     /// per-send automation ramps, then meter each send. Returns whether any
     /// send wrote this block. Zero-alloc.
-    fn accumulate_sends(&mut self, frames: usize) -> bool {
+    fn accumulate_sends(&mut self, frames: usize, channels: usize) -> bool {
         let mut wrote = false;
         // Send targets are stable within a block; grab them once.
         let send_active = self.send_bus.data().send_active;
@@ -303,22 +329,19 @@ impl AuxBusNode {
             } else {
                 gain.set_gain(target);
             }
-            let sbl = &self.send_bus.data().slots[slot * 2][..frames];
-            let sbr = &self.send_bus.data().slots[slot * 2 + 1][..frames];
+            let base = slot * crate::buffer::MAX_CHANNELS;
             let mut peak = 0.0f32;
             for i in 0..frames {
+                // One gain advance per frame serves every channel (the
+                // send gain is per-slot, not per-channel).
                 let g = gain.process_sample(1.0);
-                let vl = sbl[i] * g;
-                let vr = sbr[i] * g;
-                self.planes[0][i] += vl;
-                self.planes[1][i] += vr;
-                let a = vl.abs();
-                if a > peak {
-                    peak = a;
-                }
-                let a = vr.abs();
-                if a > peak {
-                    peak = a;
+                for ch in 0..channels {
+                    let v = self.send_bus.data().slots[base + ch][i] * g;
+                    self.planes[ch][i] += v;
+                    let a = v.abs();
+                    if a > peak {
+                        peak = a;
+                    }
                 }
             }
             let eps = 1e-12f32;
@@ -328,64 +351,75 @@ impl AuxBusNode {
         wrote
     }
 
-    /// Apply the aux return into the master planes' front pair (channels
-    /// 0/1; an MC master receives the stereo aux on its front pair). The
-    /// insert convolution processes the accumulator planes in place first
-    /// ; the return itself is a bit-exact element-wise `+=`
-    /// (SIMD-accelerated, see [`accumulate_scaled`]). Skipped when disabled,
-    /// idle, or the return gain is zero.
-    fn return_into(&mut self, planes: &mut [&mut [f32]], frames: usize) {
-        if !self.written || self.return_gain == 0.0 || planes.len() < 2 {
+    /// Run the insert convolution over the accumulator planes in place
+    /// (every accumulated channel). Shared by both return paths.
+    fn run_insert(&mut self, channels: usize, frames: usize) {
+        if !self.insert_active() {
             return;
         }
-        if self.insert_active() {
-            if let Some(engine) = &mut self.insert {
-                let (left, right) = self.planes.split_at_mut(1);
-                engine.process_block(&mut left[0][..frames], &mut right[0][..frames]);
+        let mut views: [&mut [f32]; crate::buffer::MAX_CHANNELS] =
+            std::array::from_fn(|_| &mut [][..0]);
+        let mut rest = self.planes.iter_mut();
+        for view in views.iter_mut() {
+            match rest.next() {
+                Some(plane) => {
+                    let end = frames.min(plane.len());
+                    *view = &mut plane[..end];
+                }
+                None => break,
             }
         }
+        if let Some(engine) = &mut self.insert {
+            engine.process_planes_block(&mut views[..channels]);
+        }
+    }
+
+    /// Apply the aux return into every master plane. The insert
+    /// convolution processes the accumulator planes in place first; the
+    /// return itself is a bit-exact element-wise `+=`
+    /// (SIMD-accelerated, see [`accumulate_scaled`]). Skipped when
+    /// disabled, idle, or the return gain is zero.
+    fn return_into(&mut self, planes: &mut [&mut [f32]], frames: usize) {
+        if !self.written || self.return_gain == 0.0 || planes.is_empty() {
+            return;
+        }
+        let channels = planes.len();
+        self.run_insert(channels, frames);
         let duck = self.send_bus.data().aux_duck_gain;
         let g = self.return_gain * duck;
-        let (l, r) = planes.split_at_mut(1);
-        let out_l = &mut l[0][..frames];
-        let out_r = &mut r[0][..frames];
-        accumulate_scaled(out_l, &self.planes[0], g, frames);
-        accumulate_scaled(out_r, &self.planes[1], g, frames);
+        for ch in 0..channels {
+            accumulate_scaled(&mut planes[ch][..frames], &self.planes[ch], g, frames);
+        }
     }
 
     /// f64 twin of [`Self::return_into`]: the f32 aux planes are promoted at
     /// the return (the aux bus stays in f32); the insert also runs in f32.
     fn return_into_f64(&mut self, planes: &mut [&mut [f64]], frames: usize) {
-        if !self.written || self.return_gain == 0.0 || planes.len() < 2 {
+        if !self.written || self.return_gain == 0.0 || planes.is_empty() {
             return;
         }
-        if self.insert_active() {
-            if let Some(engine) = &mut self.insert {
-                let (left, right) = self.planes.split_at_mut(1);
-                engine.process_block(&mut left[0][..frames], &mut right[0][..frames]);
-            }
-        }
+        let channels = planes.len();
+        self.run_insert(channels, frames);
         // The f64 path keeps the scalar promotion loop (allocation-free);
         // the f32 hot path uses the SIMD accumulate above.
         let duck = self.send_bus.data().aux_duck_gain;
         let g = self.return_gain as f64 * duck as f64;
-        let (l, r) = planes.split_at_mut(1);
-        let out_l = &mut l[0][..frames];
-        let out_r = &mut r[0][..frames];
-        for i in 0..frames {
-            out_l[i] += self.planes[0][i] as f64 * g;
-            out_r[i] += self.planes[1][i] as f64 * g;
+        for ch in 0..channels {
+            for i in 0..frames {
+                planes[ch][i] += self.planes[ch][i] as f64 * g;
+            }
         }
     }
 
-    /// Per-block peak/RMS metering over the accumulated planes.
-    fn compute_meters(&mut self, frames: usize) {
-        if frames == 0 {
+    /// Per-block peak/RMS metering over the accumulated planes of the
+    /// channels this block actually carried.
+    fn compute_meters(&mut self, frames: usize, channels: usize) {
+        if frames == 0 || channels == 0 {
             return;
         }
         let mut peak = 0.0f32;
         let mut sum_sq = 0.0f32;
-        for plane in self.planes.iter() {
+        for plane in self.planes.iter().take(channels) {
             for &v in plane.iter().take(frames) {
                 let a = v.abs();
                 if a > peak {
@@ -397,8 +431,18 @@ impl AuxBusNode {
         let eps = 1e-12f32;
         self.meters = SlotMeters {
             peak_db: 20.0 * (peak.max(eps)).log10(),
-            rms_db: 20.0 * ((sum_sq / (2.0 * frames as f32)).max(eps).sqrt()).log10(),
+            rms_db: 20.0 * ((sum_sq / (channels as f32 * frames as f32)).max(eps).sqrt()).log10(),
         };
+    }
+
+    /// Zero the consumed send-bus planes for this block's channels.
+    fn clear_send_bus(&self, channels: usize, frames: usize) {
+        for slot in 0..MAX_MIX_SLOTS {
+            for ch in 0..channels {
+                self.send_bus.data_mut().slots[slot * crate::buffer::MAX_CHANNELS + ch][..frames]
+                    .fill(0.0);
+            }
+        }
     }
 }
 
@@ -406,7 +450,7 @@ impl DspNode for AuxBusNode {
     fn capability(&self) -> DspStageCapability {
         DspStageCapability {
             name: "aux_bus",
-            channel_support: StageChannelSupport::StereoOnly,
+            channel_support: StageChannelSupport::AllChannels,
             position: "post-mix, pre-post-mix-chain",
             stateful: true,
             realtime_safe: true,
@@ -442,8 +486,9 @@ impl DspNode for AuxBusNode {
         if let Some(engine) = &mut self.insert {
             engine.reset();
         }
-        self.planes[0].fill(0.0);
-        self.planes[1].fill(0.0);
+        for plane in &mut self.planes {
+            plane.fill(0.0);
+        }
         self.written = false;
         self.meters = SlotMeters::default();
     }
@@ -459,46 +504,50 @@ impl DspNode for AuxBusNode {
     }
 
     fn process_block_f32(&mut self, planes: &mut [&mut [f32]]) {
+        if planes.is_empty() {
+            return;
+        }
         let frames = planes[0].len();
+        let channels = planes.len();
         if !self.enabled() {
             return;
         }
         // Zero the accumulator for a fresh block, then accumulate the
         // per-slot sends with their automation ramps.
-        self.planes[0][..frames].fill(0.0);
-        self.planes[1][..frames].fill(0.0);
-        self.written = self.accumulate_sends(frames);
+        for plane in self.planes.iter_mut().take(channels) {
+            plane[..frames].fill(0.0);
+        }
+        self.written = self.accumulate_sends(frames, channels);
         // The send bus is consumed; clear it so stale data never lingers
         // into a block where the mix node skipped the taps.
-        for slot in 0..MAX_MIX_SLOTS {
-            self.send_bus.data_mut().slots[slot * 2][..frames].fill(0.0);
-            self.send_bus.data_mut().slots[slot * 2 + 1][..frames].fill(0.0);
-        }
+        self.clear_send_bus(channels, frames);
         if !self.written {
             return;
         }
         self.return_into(planes, frames);
-        self.compute_meters(frames);
+        self.compute_meters(frames, channels);
         self.send_bus.data_mut().aux_peak_db = self.meters.peak_db;
     }
 
     fn process_block_f64(&mut self, planes: &mut [&mut [f64]]) {
+        if planes.is_empty() {
+            return;
+        }
         let frames = planes[0].len();
+        let channels = planes.len();
         if !self.enabled() {
             return;
         }
-        self.planes[0][..frames].fill(0.0);
-        self.planes[1][..frames].fill(0.0);
-        self.written = self.accumulate_sends(frames);
-        for slot in 0..MAX_MIX_SLOTS {
-            self.send_bus.data_mut().slots[slot * 2][..frames].fill(0.0);
-            self.send_bus.data_mut().slots[slot * 2 + 1][..frames].fill(0.0);
+        for plane in self.planes.iter_mut().take(channels) {
+            plane[..frames].fill(0.0);
         }
+        self.written = self.accumulate_sends(frames, channels);
+        self.clear_send_bus(channels, frames);
         if !self.written {
             return;
         }
         self.return_into_f64(planes, frames);
-        self.compute_meters(frames);
+        self.compute_meters(frames, channels);
         self.send_bus.data_mut().aux_peak_db = self.meters.peak_db;
     }
 }

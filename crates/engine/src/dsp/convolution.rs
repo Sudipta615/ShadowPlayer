@@ -171,11 +171,29 @@ pub struct ConvolutionEngine {
     head_history_left_f64: Vec<f64>,
     head_history_right_f64: Vec<f64>,
     head_wp_f64: usize,
+
+    /// Per-extra-channel engines for channels 2..MAX_CHANNELS. Each is a
+    /// full engine fed one channel duplicated into both of its inputs
+    /// (left output taken), so an extra channel is convolved with the
+    /// same (left) IR the front-left channel uses. Preallocated at
+    /// construction; IR loads and settings propagate to them on the
+    /// control path. Engines built as extras carry an empty bank.
+    extra_engines: Vec<ConvolutionEngine>,
+    /// Scratch plane holding the duplicated right input for a mono
+    /// (single-plane) call on this engine.
+    dummy_left_f32: Vec<f32>,
+    dummy_left_f64: Vec<f64>,
 }
 
 impl ConvolutionEngine {
     /// Create a new partitioned convolution engine with pre-allocated buffers.
     pub fn new(sample_rate: f32, max_ir_length: usize) -> Self {
+        Self::new_inner(sample_rate, max_ir_length, true)
+    }
+
+    /// Construction with an explicit extra-channel bank: only a top-level
+    /// engine owns extras, so the bank cannot recurse.
+    fn new_inner(sample_rate: f32, max_ir_length: usize, include_extras: bool) -> Self {
         let block_size = DEFAULT_PARTITION_SIZE
             .min(max_ir_length.next_power_of_two())
             .max(64);
@@ -300,6 +318,16 @@ impl ConvolutionEngine {
             head_history_left_f64: vec![0.0; block_size * 2],
             head_history_right_f64: vec![0.0; block_size * 2],
             head_wp_f64: 0,
+
+            extra_engines: if include_extras {
+                (0..crate::buffer::MAX_CHANNELS - 2)
+                    .map(|_| Self::new_inner(sample_rate, max_ir_length, false))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            dummy_left_f32: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            dummy_left_f64: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
         }
     }
 
@@ -420,6 +448,10 @@ impl ConvolutionEngine {
         self.ir_source_sample_rate = None;
         self.ir_needs_reload = false;
         self.reset();
+        // Every extra-channel engine convolves with this same response.
+        for extra in &mut self.extra_engines {
+            extra.load_ir_from_samples(ir_samples)?;
+        }
         Ok(())
     }
 
@@ -535,6 +567,9 @@ impl ConvolutionEngine {
         self.ir_source_sample_rate = None;
         self.ir_needs_reload = false;
         self.reset();
+        for extra in &mut self.extra_engines {
+            extra.load_ir_from_samples_f64(ir_samples)?;
+        }
         Ok(())
     }
 
@@ -781,6 +816,9 @@ impl ConvolutionEngine {
         // samples were resampled to the stream rate, which the partitions
         // record separately in `ir_loaded_sample_rate`.
         self.ir_source_sample_rate = source_rate;
+        for extra in &mut self.extra_engines {
+            extra.ir_source_sample_rate = source_rate;
+        }
         Ok(())
     }
 
@@ -1545,8 +1583,89 @@ impl ConvolutionEngine {
         }
     }
 
+    /// Process a planar block of any channel count in place (f32).
+    ///
+    /// Two channels delegates to [`Self::process_block`] untouched. Beyond
+    /// the front pair, channel `ch` runs through its own extra engine with
+    /// its plane duplicated into both inputs; the left output (convolved
+    /// with the left IR) is kept. A single-plane call duplicates on this
+    /// engine itself.
+    #[inline]
+    pub fn process_planes_block(&mut self, planes: &mut [&mut [f32]]) {
+        if !self.enabled || !self.ir_loaded {
+            return;
+        }
+        let channels = planes.len();
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block(front[0], rest[0]);
+            return;
+        }
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if channels >= 2 {
+            let (front, rest) = planes.split_at_mut(2);
+            let (f0, f1) = front.split_at_mut(1);
+            self.process_block(&mut f0[0][..n], &mut f1[0][..n]);
+            for (idx, plane) in rest.iter_mut().enumerate() {
+                if let Some(engine) = self.extra_engines.get_mut(idx) {
+                    let mut dummy = std::mem::take(&mut engine.dummy_left_f32);
+                    dummy[..n].copy_from_slice(&plane[..n]);
+                    engine.process_block(&mut plane[..n], &mut dummy[..n]);
+                    engine.dummy_left_f32 = dummy;
+                }
+            }
+        } else {
+            let mut dummy = std::mem::take(&mut self.dummy_left_f32);
+            dummy[..n].copy_from_slice(&planes[0][..n]);
+            self.process_block(&mut planes[0][..n], &mut dummy[..n]);
+            self.dummy_left_f32 = dummy;
+        }
+    }
+
+    /// Planar-block twin of [`Self::process_planes_block`] in native f64.
+    #[inline]
+    pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {
+        if !self.enabled || !self.ir_loaded {
+            return;
+        }
+        let channels = planes.len();
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block_f64(front[0], rest[0]);
+            return;
+        }
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if channels >= 2 {
+            let (front, rest) = planes.split_at_mut(2);
+            let (f0, f1) = front.split_at_mut(1);
+            self.process_block_f64(&mut f0[0][..n], &mut f1[0][..n]);
+            for (idx, plane) in rest.iter_mut().enumerate() {
+                if let Some(engine) = self.extra_engines.get_mut(idx) {
+                    let mut dummy = std::mem::take(&mut engine.dummy_left_f64);
+                    dummy[..n].copy_from_slice(&plane[..n]);
+                    engine.process_block_f64(&mut plane[..n], &mut dummy[..n]);
+                    engine.dummy_left_f64 = dummy;
+                }
+            }
+        } else {
+            let mut dummy = std::mem::take(&mut self.dummy_left_f64);
+            dummy[..n].copy_from_slice(&planes[0][..n]);
+            self.process_block_f64(&mut planes[0][..n], &mut dummy[..n]);
+            self.dummy_left_f64 = dummy;
+        }
+    }
+
     pub fn set_enabled(&mut self, enabled: bool) {
         self.enabled = enabled;
+        for extra in &mut self.extra_engines {
+            extra.set_enabled(enabled);
+        }
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -1555,6 +1674,9 @@ impl ConvolutionEngine {
 
     pub fn set_wet_mix(&mut self, mix: f32) {
         self.wet_mix = mix.clamp(0.0, 1.0);
+        for extra in &mut self.extra_engines {
+            extra.set_wet_mix(mix);
+        }
     }
 
     pub fn wet_mix(&self) -> f32 {
@@ -1588,6 +1710,7 @@ impl ConvolutionEngine {
     ///
     /// Control path only — this walks every buffer the engine owns.
     pub fn heap_bytes(&self) -> usize {
+        let extra_bytes: usize = self.extra_engines.iter().map(|e| e.heap_bytes()).sum();
         fn flat<T>(v: &[Vec<T>]) -> usize {
             v.iter()
                 .map(|b| b.capacity() * std::mem::size_of::<T>())
@@ -1661,6 +1784,9 @@ impl ConvolutionEngine {
             + one(&self.head_history_right)
             + one(&self.head_history_left_f64)
             + one(&self.head_history_right_f64)
+            + extra_bytes
+            + self.dummy_left_f32.capacity() * std::mem::size_of::<f32>()
+            + self.dummy_left_f64.capacity() * std::mem::size_of::<f64>()
     }
 
     /// Intrinsic latency of the partitioned convolution engine in samples.
@@ -1736,6 +1862,9 @@ impl ConvolutionEngine {
             self.zero_latency = enabled;
             self.reset();
         }
+        for extra in &mut self.extra_engines {
+            extra.set_zero_latency(enabled);
+        }
     }
 
     /// Whether zero-latency hybrid partitioned convolution is enabled.
@@ -1744,6 +1873,9 @@ impl ConvolutionEngine {
     }
 
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
+        for extra in &mut self.extra_engines {
+            extra.set_sample_rate(sample_rate);
+        }
         if (self.sample_rate - sample_rate).abs() > 0.01 {
             log::info!(
                 "ConvolutionEngine sample rate changed: {:.0} Hz -> {:.0} Hz.",
@@ -1844,6 +1976,10 @@ impl ConvolutionEngine {
         self.head_history_left_f64.fill(0.0);
         self.head_history_right_f64.fill(0.0);
         self.head_wp_f64 = 0;
+
+        for extra in &mut self.extra_engines {
+            extra.reset();
+        }
     }
 }
 
@@ -1929,6 +2065,37 @@ mod tests {
         assert!(engine.is_ir_loaded());
         assert!(engine.is_enabled());
         assert_eq!(engine.input_count, 0);
+    }
+
+    #[test]
+    fn multichannel_planes_convolve_every_channel() {
+        // Delta IR: after one partition of latency every plane must
+        // reproduce its own constant — including channels 2+, which run
+        // on the extra engines the IR load propagated to.
+        let mut engine = ConvolutionEngine::new(44100.0, 512);
+        let mut ir = vec![(0.0f32, 0.0f32); 256];
+        ir[0] = (1.0, 1.0);
+        engine.load_ir_from_samples(&ir).unwrap();
+        engine.set_enabled(true);
+        engine.set_wet_mix(1.0);
+
+        let levels = [0.25f32, 0.5, 0.75, -0.5];
+        let n = 1024;
+        let mut p0 = vec![levels[0]; n];
+        let mut p1 = vec![levels[1]; n];
+        let mut p2 = vec![levels[2]; n];
+        let mut p3 = vec![levels[3]; n];
+        let mut refs: [&mut [f32]; 4] = [&mut p0, &mut p1, &mut p2, &mut p3];
+        engine.process_planes_block(&mut refs);
+        for (ch, plane) in [&p0, &p1, &p2, &p3].iter().enumerate() {
+            for (i, &s) in plane.iter().enumerate().skip(768) {
+                assert!(
+                    (s - levels[ch]).abs() < 1e-4,
+                    "channel {ch} sample {i} must settle to its convolved level {}: {s}",
+                    levels[ch]
+                );
+            }
+        }
     }
 
     #[test]

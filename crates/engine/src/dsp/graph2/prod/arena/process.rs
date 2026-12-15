@@ -663,11 +663,14 @@ impl DspGraph {
     /// - `channels <= 2`: identical to [`Self::process_block`] on the front
     ///   L/R pair (a mono source is duplicated to both channels), preserving
     ///   the stereo path's Quality-mode f64 promotion.
-    /// - `channels > 2`: the multichannel plan runs `routing` (channel trim)
-    ///   on every channel, then the stereo filter stages on the front L/R
-    ///   pair only, then volume and seek-fade on every channel. Runs in f32
-    ///   regardless of `PrecisionMode`, mirroring the pipeline's documented
-    ///   f32 boundary for the >2-channel path.
+    /// - `channels > 2`: the multichannel plan runs routing, the mix/aux
+    ///   buses, and every per-channel filter stage (EQ, dynamics,
+    ///   convolution, bass enhancer, creative FX, timestretch) on every
+    ///   channel; the stereo-defined stages (balance, crossfeed, stereo
+    ///   enhancer) run on the front L/R pair only; volume and seek-fade
+    ///   run on every channel. Runs in f32 regardless of `PrecisionMode`,
+    ///   mirroring the pipeline's documented f32 boundary for the
+    ///   >2-channel path.
     pub fn process_block_multichannel(&mut self, interleaved: &mut [f32], channels: usize) {
         if channels == 0 || channels > MAX_CHANNELS {
             return;

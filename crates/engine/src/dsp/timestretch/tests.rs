@@ -81,6 +81,51 @@ fn f64_oversized_blocks_do_not_grow_realtime_storage() {
     assert_eq!(stretcher.scratch_f64_l.capacity(), scratch_capacity);
 }
 
+#[test]
+fn multichannel_planes_stretch_every_channel() {
+    // At 0.75x the centre plane must come out time-stretched (content
+    // moved), exactly like the front pair — a front-pair-only stretcher
+    // would pass it through at unity.
+    let mut stretcher = TimeStretcher::new(48_000.0);
+    stretcher.set_speed(0.75);
+
+    const BLOCK: usize = 512;
+    const BLOCKS: usize = 16;
+    let gen = |ch: usize, block: usize, i: usize| -> f32 {
+        let phase = (block * BLOCK + i) as f32 * (0.0011 + 0.0004 * ch as f32);
+        (phase * std::f32::consts::TAU).sin() * 0.5
+    };
+    let mut left = vec![0.0f32; BLOCK * BLOCKS];
+    let mut centre = vec![0.0f32; BLOCK * BLOCKS];
+    let mut right = vec![0.0f32; BLOCK * BLOCKS];
+    let input_centre: Vec<f32> = (0..BLOCK * BLOCKS)
+        .map(|idx| gen(2, idx / BLOCK, idx % BLOCK))
+        .collect();
+    for block in 0..BLOCKS {
+        for i in 0..BLOCK {
+            left[block * BLOCK + i] = gen(0, block, i);
+            centre[block * BLOCK + i] = gen(2, block, i);
+            right[block * BLOCK + i] = gen(1, block, i);
+        }
+        let mut refs: [&mut [f32]; 3] = [
+            &mut left[block * BLOCK..(block + 1) * BLOCK],
+            &mut right[block * BLOCK..(block + 1) * BLOCK],
+            &mut centre[block * BLOCK..(block + 1) * BLOCK],
+        ];
+        stretcher.process_planes_block(&mut refs);
+    }
+    assert!(centre.iter().all(|s| s.is_finite() && s.abs() <= 8.0));
+    let tail = BLOCK * BLOCKS / 2;
+    let moved = centre[tail..]
+        .iter()
+        .zip(&input_centre[tail..])
+        .any(|(a, b)| (a - b).abs() > 1e-3);
+    assert!(
+        moved,
+        "the centre channel must be time-stretched, not passed through"
+    );
+}
+
 fn run_extreme_combo(speed: f32, semitones: f32) {
     let mut stretcher = TimeStretcher::new(48_000.0);
     stretcher.set_speed(speed);

@@ -53,6 +53,11 @@ struct BandCompressor {
     /// Smoothed envelopes (per channel).
     envelope_l: f32,
     envelope_r: f32,
+    /// Envelopes for channels 2..MAX_CHANNELS (the >2-channel path).
+    /// Fixed-size so the multichannel frame path stays allocation-free.
+    envelope_extra: [f32; crate::buffer::MAX_CHANNELS - 2],
+    /// RMS mean-square accumulators for channels 2..MAX_CHANNELS.
+    rms_mean_sq_extra: [f32; crate::buffer::MAX_CHANNELS - 2],
 }
 
 impl BandCompressor {
@@ -101,6 +106,8 @@ impl BandCompressor {
             rms_coeff: 1.0 - (-1.0 / (rms_window_secs * sample_rate)).exp(),
             envelope_l: 0.0,
             envelope_r: 0.0,
+            envelope_extra: [0.0; crate::buffer::MAX_CHANNELS - 2],
+            rms_mean_sq_extra: [0.0; crate::buffer::MAX_CHANNELS - 2],
         }
     }
 
@@ -110,8 +117,14 @@ impl BandCompressor {
     fn update_envelope(&mut self, ch: usize, abs_sample: f64) -> f64 {
         let (envelope, mean_sq) = if ch == 0 {
             (&mut self.envelope_l, &mut self.rms_mean_sq_l)
-        } else {
+        } else if ch == 1 {
             (&mut self.envelope_r, &mut self.rms_mean_sq_r)
+        } else {
+            let idx = (ch - 2).min(self.envelope_extra.len() - 1);
+            (
+                &mut self.envelope_extra[idx],
+                &mut self.rms_mean_sq_extra[idx],
+            )
         };
         let env = *envelope as f64;
         let new_env = match self.detector {
@@ -198,11 +211,42 @@ impl BandCompressor {
         }
     }
 
+    /// Process one multichannel frame of a single band in place: every
+    /// channel's envelope advances once, then the gain law applies —
+    /// stereo-linked bands derive one gain from the loudest channel and
+    /// apply it everywhere (the multichannel reading of the front-pair
+    /// link); unlinked bands gain each channel from its own envelope.
+    #[inline]
+    fn process_frame_planes(&mut self, frame: &mut [f64]) {
+        let channels = frame.len().min(crate::buffer::MAX_CHANNELS);
+        let mut envs = [0.0f64; crate::buffer::MAX_CHANNELS];
+        for ch in 0..channels {
+            envs[ch] = self.update_envelope(ch, frame[ch].abs());
+        }
+        if self.stereo_link {
+            let mut peak = 0.0f64;
+            for &env in &envs[..channels] {
+                peak = peak.max(env);
+            }
+            let g = self.gain_for_envelope(peak) * self.makeup_gain as f64;
+            for sample in frame[..channels].iter_mut() {
+                *sample *= g;
+            }
+        } else {
+            for ch in 0..channels {
+                let g = self.gain_for_envelope(envs[ch]) * self.makeup_gain as f64;
+                frame[ch] *= g;
+            }
+        }
+    }
+
     fn reset(&mut self) {
         self.envelope_l = 0.0;
         self.envelope_r = 0.0;
         self.rms_mean_sq_l = 0.0;
         self.rms_mean_sq_r = 0.0;
+        self.envelope_extra = [0.0; crate::buffer::MAX_CHANNELS - 2];
+        self.rms_mean_sq_extra = [0.0; crate::buffer::MAX_CHANNELS - 2];
     }
 }
 
@@ -270,6 +314,13 @@ pub struct MultibandCompressor {
     comp_mid_r: BandCompressor,
     comp_high_l: BandCompressor,
     comp_high_r: BandCompressor,
+
+    // Per-channel crossover/allpass state for channels 2..MAX_CHANNELS.
+    // The `comp_*_l` BandCompressors already carry those channels'
+    // envelopes (see `envelope_extra`); these banks carry their splits.
+    xover_low_mid_extra: Vec<CrossoverFilter>,
+    xover_mid_high_extra: Vec<CrossoverFilter>,
+    allpass_mid_high_extra: Vec<BiquadState<f64>>,
 
     /// Mirror of the user-facing band parameters, indexed `0 = Low`,
     /// `1 = Mid`, `2 = High`.
@@ -378,6 +429,16 @@ impl MultibandCompressor {
             comp_mid_r,
             comp_high_l,
             comp_high_r,
+
+            xover_low_mid_extra: (0..crate::buffer::MAX_CHANNELS - 2)
+                .map(|_| CrossoverFilter::new(sample_rate, freq_low_mid))
+                .collect(),
+            xover_mid_high_extra: (0..crate::buffer::MAX_CHANNELS - 2)
+                .map(|_| CrossoverFilter::new(sample_rate, freq_mid_high))
+                .collect(),
+            allpass_mid_high_extra: (0..crate::buffer::MAX_CHANNELS - 2)
+                .map(|_| BiquadState::default())
+                .collect(),
 
             band_user_params: [BandSettings::default(); NUM_BANDS],
         }
@@ -502,10 +563,14 @@ impl MultibandCompressor {
         comp_new_l.envelope_r = comp_l.envelope_r;
         comp_new_l.rms_mean_sq_l = comp_l.rms_mean_sq_l;
         comp_new_l.rms_mean_sq_r = comp_l.rms_mean_sq_r;
+        comp_new_l.envelope_extra = comp_l.envelope_extra;
+        comp_new_l.rms_mean_sq_extra = comp_l.rms_mean_sq_extra;
         comp_new_r.envelope_l = comp_r.envelope_l;
         comp_new_r.envelope_r = comp_r.envelope_r;
         comp_new_r.rms_mean_sq_l = comp_r.rms_mean_sq_l;
         comp_new_r.rms_mean_sq_r = comp_r.rms_mean_sq_r;
+        comp_new_r.envelope_extra = comp_r.envelope_extra;
+        comp_new_r.rms_mean_sq_extra = comp_r.rms_mean_sq_extra;
 
         *comp_l = comp_new_l;
         *comp_r = comp_new_r;
@@ -658,6 +723,139 @@ impl MultibandCompressor {
         }
     }
 
+    /// The low/mid crossover serving channel `ch`.
+    fn xover_low_mid_mut(&mut self, ch: usize) -> &mut CrossoverFilter {
+        match ch {
+            0 => &mut self.xover_low_mid_l,
+            1 => &mut self.xover_low_mid_r,
+            _ => {
+                let idx = ch - 2;
+                if idx < self.xover_low_mid_extra.len() {
+                    &mut self.xover_low_mid_extra[idx]
+                } else {
+                    &mut self.xover_low_mid_l
+                }
+            }
+        }
+    }
+
+    /// The mid/high crossover serving channel `ch`.
+    fn xover_mid_high_mut(&mut self, ch: usize) -> &mut CrossoverFilter {
+        match ch {
+            0 => &mut self.xover_mid_high_l,
+            1 => &mut self.xover_mid_high_r,
+            _ => {
+                let idx = ch - 2;
+                if idx < self.xover_mid_high_extra.len() {
+                    &mut self.xover_mid_high_extra[idx]
+                } else {
+                    &mut self.xover_mid_high_l
+                }
+            }
+        }
+    }
+
+    /// The low-band phase-alignment allpass state for channel `ch`.
+    fn allpass_mut(&mut self, ch: usize) -> &mut BiquadState<f64> {
+        match ch {
+            0 => &mut self.allpass_mid_high_l,
+            1 => &mut self.allpass_mid_high_r,
+            _ => {
+                let idx = ch - 2;
+                if idx < self.allpass_mid_high_extra.len() {
+                    &mut self.allpass_mid_high_extra[idx]
+                } else {
+                    &mut self.allpass_mid_high_l
+                }
+            }
+        }
+    }
+
+    /// Process one multichannel frame in place (f64): split every channel
+    /// into its three bands through its own crossovers, compress per band
+    /// across the whole frame, and re-sum. The >2-channel twin of
+    /// [`Self::process_f64`]; the stereo method above is untouched.
+    fn process_frame_planes_f64(&mut self, frame: &mut [f64]) {
+        let channels = frame.len().min(crate::buffer::MAX_CHANNELS);
+        let coeffs = self.allpass_mid_high_coeffs;
+        let mut low = [0.0f64; crate::buffer::MAX_CHANNELS];
+        let mut mid = [0.0f64; crate::buffer::MAX_CHANNELS];
+        let mut high = [0.0f64; crate::buffer::MAX_CHANNELS];
+        for ch in 0..channels {
+            let x = frame[ch];
+            let (low_raw, mid_high) = self.xover_low_mid_mut(ch).process_f64(x);
+            let lowv = self.allpass_mut(ch).process(low_raw, &coeffs);
+            let (midv, highv) = self.xover_mid_high_mut(ch).process_f64(mid_high);
+            low[ch] = lowv;
+            mid[ch] = midv;
+            high[ch] = highv;
+        }
+        self.comp_low_l.process_frame_planes(&mut low[..channels]);
+        self.comp_mid_l.process_frame_planes(&mut mid[..channels]);
+        self.comp_high_l.process_frame_planes(&mut high[..channels]);
+        for ch in 0..channels {
+            frame[ch] = low[ch] + mid[ch] + high[ch];
+        }
+    }
+
+    /// Process a planar block of any channel count in place (f32).
+    /// Two channels delegates to [`Self::process_block`] untouched.
+    #[inline]
+    pub fn process_planes_block(&mut self, planes: &mut [&mut [f32]]) {
+        if !self.enabled {
+            return;
+        }
+        let channels = planes.len();
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block(front[0], rest[0]);
+            return;
+        }
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        let mut frame = [0.0f64; crate::buffer::MAX_CHANNELS];
+        for i in 0..n {
+            for (ch, plane) in planes.iter().enumerate() {
+                frame[ch] = f64::from(plane[i]);
+            }
+            self.process_frame_planes_f64(&mut frame[..channels]);
+            for (ch, plane) in planes.iter_mut().enumerate() {
+                plane[i] = frame[ch] as f32;
+            }
+        }
+    }
+
+    /// Planar-block twin of [`Self::process_planes_block`] in native f64.
+    /// Two channels delegates to [`Self::process_block_f64`] untouched.
+    #[inline]
+    pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {
+        if !self.enabled {
+            return;
+        }
+        let channels = planes.len();
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block_f64(front[0], rest[0]);
+            return;
+        }
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        let mut frame = [0.0f64; crate::buffer::MAX_CHANNELS];
+        for i in 0..n {
+            for (ch, plane) in planes.iter().enumerate() {
+                frame[ch] = plane[i];
+            }
+            self.process_frame_planes_f64(&mut frame[..channels]);
+            for (ch, plane) in planes.iter_mut().enumerate() {
+                plane[i] = frame[ch];
+            }
+        }
+    }
+
     pub fn reset(&mut self) {
         self.xover_low_mid_l.reset();
         self.xover_low_mid_r.reset();
@@ -665,6 +863,15 @@ impl MultibandCompressor {
         self.xover_mid_high_r.reset();
         self.allpass_mid_high_l.reset();
         self.allpass_mid_high_r.reset();
+        for filter in &mut self.xover_low_mid_extra {
+            filter.reset();
+        }
+        for filter in &mut self.xover_mid_high_extra {
+            filter.reset();
+        }
+        for state in &mut self.allpass_mid_high_extra {
+            state.reset();
+        }
 
         self.comp_low_l.reset();
         self.comp_low_r.reset();
@@ -852,6 +1059,33 @@ mod tests {
             rl > 0.9 * 0.9,
             "RMS detector should barely react to a single transient: {rl}"
         );
+    }
+
+    #[test]
+    fn multichannel_planes_compress_every_channel() {
+        // The linked low band must reduce every plane, centre included —
+        // not just the front pair it historically processed.
+        let mut mb = MultibandCompressor::new(48_000.0);
+        mb.set_enabled(true);
+        mb.set_band_params(0, -20.0, 4.0, 5.0, 100.0, 0.0);
+
+        let n = 8192;
+        let mut p0 = vec![0.5f32; n];
+        let mut p1 = vec![0.5f32; n];
+        let mut p2 = vec![0.5f32; n];
+        let mut p3 = vec![0.5f32; n];
+        let mut refs: [&mut [f32]; 4] = [&mut p0, &mut p1, &mut p2, &mut p3];
+        mb.process_planes_block(&mut refs);
+        for (ch, plane) in [&p0, &p1, &p2, &p3].iter().enumerate() {
+            let settled = plane[n - 256..]
+                .iter()
+                .map(|s| s.abs())
+                .fold(0.0f32, f32::max);
+            assert!(
+                settled < 0.45 && settled > 0.0,
+                "channel {ch} must be compressed by the linked low band: {settled}"
+            );
+        }
     }
 
     #[test]

@@ -59,8 +59,9 @@ impl MixBusNode {
         let tap_aux = tap0 || tap1;
         // The send-bus planes, borrowed only when a tap is active (disjoint
         // from the `self.inputs` borrows above). Slot 0's tap lands in slot
-        // 0's planes (`slots[0]`/`slots[1]`), slot 1's in slot 1's
-        // (`slots[2]`/`slots[3]`) — the aux node applies each slot's own
+        // 0's planes (`slots[0]`/`slots[1]`), slot 1's in slot 1's bank
+        // (one MAX_CHANNELS stride later) — the aux node applies each
+        // slot's own
         // send automation. The post-fader signal is written WITHOUT the send
         // gain — the aux node applies it.
         let (mut a0l, mut a0r, mut a1l, mut a1r) = if tap_aux {
@@ -376,7 +377,7 @@ impl MixBusNode {
         let tap1 = sb.enabled && sb.send_active[1];
         let tap_aux = tap0 || tap1;
         // Per-slot send-bus planes (see the f32 twin): slot 0's tap in
-        // `slots[0]`/`slots[1]`, slot 1's in `slots[2]`/`slots[3]`.
+        // `slots[0]`/`slots[1]`, slot 1's one MAX_CHANNELS stride later.
         let (mut a0l, mut a0r, mut a1l, mut a1r) = if tap_aux {
             let (l0, r0, l1, r1) = self.send_bus.pair_planes_mut();
             (
@@ -664,11 +665,12 @@ impl MixBusNode {
             let balance = input0.balance;
             let m0 = input0.send.master_gain;
             let tap_aux = self.send_bus.data().enabled && self.send_bus.data().send_active[0];
-            let (mut aux0, mut aux1) = if tap_aux {
-                let (l0, r0, _, _) = self.send_bus.pair_planes_mut();
-                (Some(&mut l0[..frames]), Some(&mut r0[..frames]))
+            // The tap carries every channel of the block (balance/pan shape
+            // only the front pair; extra channels tap at unity balance).
+            let aux_planes: [&mut [f32]; MAX_CHANNELS] = if tap_aux {
+                self.send_bus.slot_planes_all_mut(0, channels)
             } else {
-                (None, None)
+                std::array::from_fn(|_| &mut [][..0])
             };
             if input0.mute {
                 for plane in planes.iter_mut() {
@@ -690,15 +692,15 @@ impl MixBusNode {
                             u * m0
                         };
                         plane[i] = v * gch;
-                        if tap_aux && ch < 2 {
-                            if let (Some(al), Some(ar)) = (&mut aux0, &mut aux1) {
-                                let bal = if ch == 0 { b0l } else { b0r };
-                                if ch == 0 {
-                                    al[i] += v * u * bal;
-                                } else {
-                                    ar[i] += v * u * bal;
-                                }
-                            }
+                        if tap_aux {
+                            let bal = if ch == 0 {
+                                b0l
+                            } else if ch == 1 {
+                                b0r
+                            } else {
+                                1.0
+                            };
+                            aux_planes[ch][i] += v * u * bal;
                         }
                     }
                 }
@@ -708,14 +710,8 @@ impl MixBusNode {
                     for (ch, plane) in planes.iter_mut().enumerate() {
                         let v = plane[i];
                         plane[i] = v * (ug * m0);
-                        if tap_aux && ch < 2 {
-                            if let (Some(al), Some(ar)) = (&mut aux0, &mut aux1) {
-                                if ch == 0 {
-                                    al[i] += v * ug;
-                                } else {
-                                    ar[i] += v * ug;
-                                }
-                            }
+                        if tap_aux {
+                            aux_planes[ch][i] += v * ug;
                         }
                     }
                 }
@@ -728,14 +724,8 @@ impl MixBusNode {
                             if u != 1.0 {
                                 plane[i] = v * u;
                             }
-                            if tap_aux && ch < 2 {
-                                if let (Some(al), Some(ar)) = (&mut aux0, &mut aux1) {
-                                    if ch == 0 {
-                                        al[i] += v * u;
-                                    } else {
-                                        ar[i] += v * u;
-                                    }
-                                }
+                            if tap_aux {
+                                aux_planes[ch][i] += v * u;
                             }
                         }
                     }
@@ -820,9 +810,7 @@ impl MixBusNode {
                 continue;
             }
             if tap {
-                let (al, ar) = self.send_bus.slot_planes_mut(k);
-                let al = &mut al[..frames];
-                let ar = &mut ar[..frames];
+                let aux_planes = self.send_bus.slot_planes_all_mut(k, src_channels);
                 for i in 0..frames {
                     let u = g.process_sample(1.0) * dk;
                     for ch in 0..src_channels {
@@ -847,11 +835,7 @@ impl MixBusNode {
                         };
                         let s = input.planes[ch][i] * (u * bal);
                         planes[ch][i] += s * m;
-                        if ch == 0 {
-                            al[i] += s * aux_auto[i];
-                        } else if ch == 1 {
-                            ar[i] += s * aux_auto[i];
-                        }
+                        aux_planes[ch][i] += s * aux_auto[i];
                     }
                 }
             } else {
@@ -905,11 +889,10 @@ impl MixBusNode {
             let balance = input0.balance;
             let m0 = input0.send.master_gain;
             let tap_aux = self.send_bus.data().enabled && self.send_bus.data().send_active[0];
-            let (mut aux0, mut aux1) = if tap_aux {
-                let (l0, r0, _, _) = self.send_bus.pair_planes_mut();
-                (Some(&mut l0[..frames]), Some(&mut r0[..frames]))
+            let aux_planes: [&mut [f32]; MAX_CHANNELS] = if tap_aux {
+                self.send_bus.slot_planes_all_mut(0, channels)
             } else {
-                (None, None)
+                std::array::from_fn(|_| &mut [][..0])
             };
             if input0.mute {
                 for plane in planes.iter_mut() {
@@ -931,15 +914,15 @@ impl MixBusNode {
                             u * m0 as f64
                         };
                         plane[i] = v * gch;
-                        if tap_aux && ch < 2 {
-                            if let (Some(al), Some(ar)) = (&mut aux0, &mut aux1) {
-                                let bal = if ch == 0 { b0l as f64 } else { b0r as f64 };
-                                if ch == 0 {
-                                    al[i] += (v * (u * bal)) as f32;
-                                } else {
-                                    ar[i] += (v * (u * bal)) as f32;
-                                }
-                            }
+                        if tap_aux {
+                            let bal = if ch == 0 {
+                                b0l as f64
+                            } else if ch == 1 {
+                                b0r as f64
+                            } else {
+                                1.0
+                            };
+                            aux_planes[ch][i] += (v * (u * bal)) as f32;
                         }
                     }
                 }
@@ -949,14 +932,8 @@ impl MixBusNode {
                     for (ch, plane) in planes.iter_mut().enumerate() {
                         let v = plane[i];
                         plane[i] = v * (ug * m0 as f64);
-                        if tap_aux && ch < 2 {
-                            if let (Some(al), Some(ar)) = (&mut aux0, &mut aux1) {
-                                if ch == 0 {
-                                    al[i] += (v * ug) as f32;
-                                } else {
-                                    ar[i] += (v * ug) as f32;
-                                }
-                            }
+                        if tap_aux {
+                            aux_planes[ch][i] += (v * ug) as f32;
                         }
                     }
                 }
@@ -969,14 +946,8 @@ impl MixBusNode {
                             if u != 1.0 {
                                 plane[i] = v * u;
                             }
-                            if tap_aux && ch < 2 {
-                                if let (Some(al), Some(ar)) = (&mut aux0, &mut aux1) {
-                                    if ch == 0 {
-                                        al[i] += (v * u) as f32;
-                                    } else {
-                                        ar[i] += (v * u) as f32;
-                                    }
-                                }
+                            if tap_aux {
+                                aux_planes[ch][i] += (v * u) as f32;
                             }
                         }
                     }
@@ -1050,9 +1021,7 @@ impl MixBusNode {
                 continue;
             }
             if tap {
-                let (al, ar) = self.send_bus.slot_planes_mut(k);
-                let al = &mut al[..frames];
-                let ar = &mut ar[..frames];
+                let aux_planes = self.send_bus.slot_planes_all_mut(k, src_channels);
                 for i in 0..frames {
                     let u = g.process_sample(1.0) as f64 * dk as f64;
                     for ch in 0..src_channels {
@@ -1077,11 +1046,7 @@ impl MixBusNode {
                         };
                         let s = input.planes[ch][i] as f64 * (u * bal as f64);
                         planes[ch][i] += s * m as f64;
-                        if ch == 0 {
-                            al[i] += (s * aux_auto[i] as f64) as f32;
-                        } else if ch == 1 {
-                            ar[i] += (s * aux_auto[i] as f64) as f32;
-                        }
+                        aux_planes[ch][i] += (s * aux_auto[i] as f64) as f32;
                     }
                 }
             } else {

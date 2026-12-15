@@ -1123,7 +1123,7 @@ impl DspNode for MixBusNode {
     fn capability(&self) -> DspStageCapability {
         DspStageCapability {
             name: "mixer",
-            channel_support: StageChannelSupport::StereoOnly,
+            channel_support: StageChannelSupport::AllChannels,
             position: "pre-post-mix boundary",
             stateful: true,
             realtime_safe: true,
@@ -1226,8 +1226,11 @@ impl DspNode for MixBusNode {
             if sb.enabled {
                 for k in 0..MAX_MIX_SLOTS {
                     if sb.send_active[k] {
-                        self.send_bus.data_mut().slots[k * 2][..frames].fill(0.0);
-                        self.send_bus.data_mut().slots[k * 2 + 1][..frames].fill(0.0);
+                        for ch in 0..channels {
+                            self.send_bus.data_mut().slots[k * crate::buffer::MAX_CHANNELS + ch]
+                                [..frames]
+                                .fill(0.0);
+                        }
                     }
                 }
             }
@@ -1259,8 +1262,11 @@ impl DspNode for MixBusNode {
             if sb.enabled {
                 for k in 0..MAX_MIX_SLOTS {
                     if sb.send_active[k] {
-                        self.send_bus.data_mut().slots[k * 2][..frames].fill(0.0);
-                        self.send_bus.data_mut().slots[k * 2 + 1][..frames].fill(0.0);
+                        for ch in 0..channels {
+                            self.send_bus.data_mut().slots[k * crate::buffer::MAX_CHANNELS + ch]
+                                [..frames]
+                                .fill(0.0);
+                        }
                     }
                 }
             }

@@ -226,7 +226,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "mixer",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "pre-post-mix boundary",
         stateful: true,
         realtime_safe: true,
@@ -236,7 +236,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "eq",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "post-mix",
         stateful: true,
         realtime_safe: true,
@@ -246,7 +246,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "multiband_compressor",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "post-mix",
         stateful: true,
         realtime_safe: true,
@@ -256,7 +256,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "convolution",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "post-mix",
         stateful: true,
         realtime_safe: true,
@@ -306,7 +306,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "bass_enhancer",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "post-mix",
         stateful: true,
         realtime_safe: true,
@@ -316,7 +316,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "creative_fx",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "post-stereo",
         stateful: true,
         realtime_safe: true,
@@ -326,7 +326,7 @@ pub static DSP_STAGE_CAPABILITIES: &[DspStageCapability] = &[
     },
     DspStageCapability {
         name: "timestretch",
-        channel_support: StageChannelSupport::StereoOnly,
+        channel_support: StageChannelSupport::AllChannels,
         position: "post-mix",
         stateful: true,
         realtime_safe: true,

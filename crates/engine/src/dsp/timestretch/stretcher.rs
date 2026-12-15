@@ -169,11 +169,28 @@ pub struct TimeStretcher {
     /// audio thread), and the counter mirrors the pipeline's
     /// `DspPipeline::oversize_blocks` pattern.
     dropped_input_frames: u64,
+
+    /// Per-extra-channel stretchers for channels 2..MAX_CHANNELS. Each is
+    /// a full stretcher fed one channel duplicated into both inputs (left
+    /// output taken), so an extra channel is stretched with the same
+    /// settings and quality tier as the front pair. Preallocated at
+    /// construction; every setter propagates to them on the control path.
+    /// Stretchers built as extras carry an empty bank.
+    extra_stretchers: Vec<TimeStretcher>,
+    /// Scratch plane holding the duplicated input for a mono call.
+    dummy_plane: Vec<f32>,
+    dummy_plane_f64: Vec<f64>,
 }
 
 impl TimeStretcher {
     /// Create a new `TimeStretcher` for the given sample rate.
     pub fn new(sample_rate: f32) -> Self {
+        Self::new_inner(sample_rate, true)
+    }
+
+    /// Construction with an explicit extra-channel bank: only a top-level
+    /// stretcher owns extras, so the bank cannot recurse.
+    fn new_inner(sample_rate: f32, include_extras: bool) -> Self {
         let sample_rate = if sample_rate > 0.0 {
             sample_rate
         } else {
@@ -231,6 +248,15 @@ impl TimeStretcher {
             transient,
             formant_preservation: false,
             dropped_input_frames: 0,
+            extra_stretchers: if include_extras {
+                (0..crate::buffer::MAX_CHANNELS - 2)
+                    .map(|_| Self::new_inner(sample_rate, false))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            dummy_plane: vec![0.0; MAX_AUDIO_BLOCK_FRAMES],
+            dummy_plane_f64: vec![0.0; MAX_AUDIO_BLOCK_FRAMES],
         }
     }
 
@@ -247,6 +273,9 @@ impl TimeStretcher {
         if !enabled {
             self.reset();
         }
+        for extra in &mut self.extra_stretchers {
+            extra.set_enabled(enabled);
+        }
     }
 
     /// Change the quality tier.
@@ -257,6 +286,9 @@ impl TimeStretcher {
         self.config.set_quality(quality);
         self.window = hann_window(self.config.window_size);
         self.reset();
+        for extra in &mut self.extra_stretchers {
+            extra.set_quality(quality);
+        }
     }
 
     /// The active quality tier.
@@ -273,6 +305,9 @@ impl TimeStretcher {
     pub fn set_mode(&mut self, mode: TimeStretchMode) {
         self.mode = mode;
         self.config.mode = mode;
+        for extra in &mut self.extra_stretchers {
+            extra.set_mode(mode);
+        }
     }
 
     /// Get current processing mode.
@@ -285,6 +320,9 @@ impl TimeStretcher {
         self.formant_preservation = enabled;
         self.config.formant_preservation = enabled;
         self.pv.set_formant_preservation(enabled);
+        for extra in &mut self.extra_stretchers {
+            extra.set_formant_preservation(enabled);
+        }
     }
 
     /// Query formant preservation status.
@@ -322,6 +360,9 @@ impl TimeStretcher {
         if (clamped - 1.0).abs() > 0.001 || (self.current_pitch_ratio - 1.0).abs() > 0.001 {
             self.enabled = true;
         }
+        for extra in &mut self.extra_stretchers {
+            extra.set_speed(speed);
+        }
     }
 
     /// Get current speed multiplier.
@@ -339,6 +380,9 @@ impl TimeStretcher {
         if sample_rate.is_finite() && sample_rate > 0.0 {
             self.sample_rate = sample_rate;
         }
+        for extra in &mut self.extra_stretchers {
+            extra.set_sample_rate(sample_rate);
+        }
     }
 
     /// Set pitch shift in semitones (-24.0 to +24.0).
@@ -353,6 +397,9 @@ impl TimeStretcher {
         if clamped.abs() > 0.001 || (self.current_speed - 1.0).abs() > 0.001 {
             self.enabled = true;
         }
+        for extra in &mut self.extra_stretchers {
+            extra.set_pitch_semitones(semitones);
+        }
     }
 
     /// Set pitch ratio directly (0.25 to 4.0).
@@ -365,6 +412,9 @@ impl TimeStretcher {
         }
         if (clamped - 1.0).abs() > 0.001 || (self.current_speed - 1.0).abs() > 0.001 {
             self.enabled = true;
+        }
+        for extra in &mut self.extra_stretchers {
+            extra.set_pitch_ratio(ratio);
         }
     }
 
@@ -405,6 +455,10 @@ impl TimeStretcher {
 
         self.pv.reset();
         self.transient.reset();
+
+        for extra in &mut self.extra_stretchers {
+            extra.reset();
+        }
     }
 
     fn push_input(&mut self, left: &[f32], right: &[f32]) -> usize {
@@ -821,5 +875,82 @@ impl TimeStretcher {
 
         self.scratch_f64_l = scratch_l;
         self.scratch_f64_r = scratch_r;
+    }
+
+    /// Process a planar block of any channel count in place (f32).
+    ///
+    /// Two channels delegates to [`Self::process_block`] untouched. Beyond
+    /// the front pair, channel `ch` runs through its own extra stretcher
+    /// with its plane duplicated into both inputs; the left output is
+    /// kept, so every channel is stretched with the same settings. A
+    /// single-plane call duplicates on this stretcher itself.
+    pub fn process_planes_block(&mut self, planes: &mut [&mut [f32]]) {
+        let channels = planes.len();
+        if channels == 0 {
+            return;
+        }
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block(front[0], rest[0]);
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if n == 0 {
+            return;
+        }
+        if channels >= 2 {
+            let (front, rest) = planes.split_at_mut(2);
+            let (f0, f1) = front.split_at_mut(1);
+            self.process_block(&mut f0[0][..n], &mut f1[0][..n]);
+            for (idx, plane) in rest.iter_mut().enumerate() {
+                if let Some(extra) = self.extra_stretchers.get_mut(idx) {
+                    let mut dummy = std::mem::take(&mut extra.dummy_plane);
+                    dummy[..n].copy_from_slice(&plane[..n]);
+                    extra.process_block(&mut plane[..n], &mut dummy[..n]);
+                    extra.dummy_plane = dummy;
+                }
+            }
+        } else {
+            let mut dummy = std::mem::take(&mut self.dummy_plane);
+            dummy[..n].copy_from_slice(&planes[0][..n]);
+            self.process_block(&mut planes[0][..n], &mut dummy[..n]);
+            self.dummy_plane = dummy;
+        }
+    }
+
+    /// Planar-block twin of [`Self::process_planes_block`] in f64.
+    /// Two channels delegates to [`Self::process_block_f64`] untouched.
+    pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {
+        let channels = planes.len();
+        if channels == 0 {
+            return;
+        }
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block_f64(front[0], rest[0]);
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if n == 0 {
+            return;
+        }
+        if channels >= 2 {
+            let (front, rest) = planes.split_at_mut(2);
+            let (f0, f1) = front.split_at_mut(1);
+            self.process_block_f64(&mut f0[0][..n], &mut f1[0][..n]);
+            for (idx, plane) in rest.iter_mut().enumerate() {
+                if let Some(extra) = self.extra_stretchers.get_mut(idx) {
+                    let mut dummy = std::mem::take(&mut extra.dummy_plane_f64);
+                    dummy[..n].copy_from_slice(&plane[..n]);
+                    extra.process_block_f64(&mut plane[..n], &mut dummy[..n]);
+                    extra.dummy_plane_f64 = dummy;
+                }
+            }
+        } else {
+            let mut dummy = std::mem::take(&mut self.dummy_plane_f64);
+            dummy[..n].copy_from_slice(&planes[0][..n]);
+            self.process_block_f64(&mut planes[0][..n], &mut dummy[..n]);
+            self.dummy_plane_f64 = dummy;
+        }
     }
 }

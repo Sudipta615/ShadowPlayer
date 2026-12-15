@@ -291,7 +291,14 @@ impl ProdStage {
         matches!(
             self,
             ProdStage::MixBus
+                | ProdStage::AuxBus
                 | ProdStage::Correction
+                | ProdStage::Eq
+                | ProdStage::Dynamics
+                | ProdStage::Convolution
+                | ProdStage::BassEnhance
+                | ProdStage::CreativeFx
+                | ProdStage::Timestretch
                 | ProdStage::Volume
                 | ProdStage::SeekFade
                 | ProdStage::Routing

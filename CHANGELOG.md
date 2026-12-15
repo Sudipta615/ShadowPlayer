@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Multichannel DSP coverage (engine).** The EQ (including dynamic EQ),
+  multiband compressor, convolution, bass enhancer, creative FX,
+  time-stretch, mixer, and aux bus now carry per-channel state and run on
+  every channel of a >2-channel stream in both the reference pipeline and
+  the Graph 2.0 runtime (bit-identical between them, pinned by a new
+  multichannel fidelity test). Balance, crossfeed, stereo enhancement,
+  and the output resampler remain front-pair stages and are reported as
+  such (`StageChannelSupport::StereoOnly`); the capability table, node
+  metadata, and the engine README's known limitations now say exactly
+  that — the previous claim that the whole filter chain was front-pair
+  only no longer holds.
 - **Matrix-FIR worker affinity (engine).** `ChannelRoutingConfig` gains
   `fir_workers_pinned`: when set, the matrix-FIR helpers are pinned to
   distinct cores if the OS allows it (a refused pin leaves them unpinned).

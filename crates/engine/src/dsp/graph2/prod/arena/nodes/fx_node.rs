@@ -6,9 +6,11 @@
 //! volume they asked for.
 //!
 //! The node is one arena slot rather than five: the effects run in a fixed
-//! order, share one stereo front pair, and are engaged one at a time by the
-//! user. Keeping them in one slot keeps the chain's shape stable — a new
-//! effect does not renumber the stages after it.
+//! order over every channel (the stereo processors keep their stereo
+//! calls on the front pair and run duplicated on extra channels), and
+//! are engaged one at a time by the user. Keeping them in one slot keeps
+//! the chain's shape stable — a new effect does not renumber the stages
+//! after it.
 
 use crate::dsp::{
     graph2::prod::arena::node::DspNode,
@@ -58,6 +60,14 @@ pub struct FxNode {
 
     /// The rate the node was prepared for.
     sample_rate: f32,
+
+    /// Scratch plane holding the duplicated input for the stereo-only
+    /// processors (chorus, ping-pong delay) on a single extra channel.
+    dummy_plane: Vec<f32>,
+    /// f32 demotion bank for the f64 path (one plane per channel,
+    /// preallocated at construction — replaces the old fixed stack
+    /// arrays, which capped the f64 path at the front pair).
+    scratch_planes: Vec<Vec<f32>>,
 }
 
 impl Default for FxNode {
@@ -85,6 +95,10 @@ impl FxNode {
             applied: config::FxConfig::default(),
             delay_time_ms: 250.0,
             sample_rate: sr,
+            dummy_plane: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            scratch_planes: (0..crate::buffer::MAX_CHANNELS)
+                .map(|_| vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES])
+                .collect(),
         }
     }
 
@@ -174,13 +188,84 @@ impl FxNode {
         self.saturator.wet = distortion.wet;
         self.saturator.dry = distortion.dry;
     }
+
+    /// Run every engaged effect over every plane.
+    ///
+    /// The front pair keeps the historical stereo calls (chorus and the
+    /// ping-pong delay are stereo processors). Each extra channel runs
+    /// the same effect chain on its own: the mono processors
+    /// (flanger/phaser/saturator `process_plane`) apply directly — their
+    /// LFO/state advances per plane exactly as it already did across the
+    /// L/R pair — and the stereo processors run with the plane duplicated
+    /// into a scratch partner, keeping the left output, so the extra
+    /// channel hears the same modulated tail the front pair does.
+    fn process_planes_f32(&mut self, planes: &mut [&mut [f32]]) {
+        if planes.is_empty() || !self.is_engaged() {
+            return;
+        }
+        let frames = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if frames == 0 {
+            return;
+        }
+        let mut dummy = std::mem::take(&mut self.dummy_plane);
+        let mono_start = if planes.len() >= 2 {
+            let (left, right) = planes.split_at_mut(1);
+            let left = &mut left[0][..frames];
+            let right = &mut right[0][..frames];
+
+            if self.chorus_enabled {
+                self.chorus.process_stereo(left, right);
+            }
+            if self.flanger_enabled {
+                self.flanger.process_plane(left);
+                self.flanger.process_plane(right);
+            }
+            if self.phaser_enabled {
+                self.phaser.process_plane(left);
+                self.phaser.process_plane(right);
+            }
+            if self.delay_enabled {
+                self.delay.delay_samples = self.delay_samples();
+                self.delay.process_stereo(left, right);
+            }
+            if self.distortion_enabled {
+                self.saturator.process_plane(left);
+                self.saturator.process_plane(right);
+            }
+            2
+        } else {
+            0
+        };
+        for ch in mono_start..planes.len() {
+            let plane = &mut planes[ch][..frames];
+            if self.chorus_enabled {
+                dummy[..frames].copy_from_slice(plane);
+                self.chorus.process_stereo(plane, &mut dummy[..frames]);
+            }
+            if self.flanger_enabled {
+                self.flanger.process_plane(plane);
+            }
+            if self.phaser_enabled {
+                self.phaser.process_plane(plane);
+            }
+            if self.delay_enabled {
+                self.delay.delay_samples = self.delay_samples();
+                dummy[..frames].copy_from_slice(plane);
+                self.delay.process_stereo(plane, &mut dummy[..frames]);
+            }
+            if self.distortion_enabled {
+                self.saturator.process_plane(plane);
+            }
+        }
+        self.dummy_plane = dummy;
+    }
 }
 
 impl DspNode for FxNode {
     fn capability(&self) -> DspStageCapability {
         DspStageCapability {
             name: "creative_fx",
-            channel_support: StageChannelSupport::StereoOnly,
+            channel_support: StageChannelSupport::AllChannels,
             position: "post-stereo",
             stateful: true,
             realtime_safe: true,
@@ -224,69 +309,122 @@ impl DspNode for FxNode {
         self.phaser = phaser;
         self.delay = PingPongDelay::new(max_delay_samples, 1, 0.0);
         self.sample_rate = sr;
+        // The rebuild above resets every processor to its construction
+        // defaults; reapply the stored settings so a rate change cannot
+        // silently disengage an effect the user configured. (The
+        // saturator is stateless and needs no rebuild either way.)
+        let applied = self.applied;
+        self.apply_config(&applied);
     }
 
     fn process_block_f32(&mut self, planes: &mut [&mut [f32]]) {
-        if planes.len() < 2 || !self.is_engaged() {
-            return;
-        }
-        let frames = planes[0].len().min(planes[1].len());
-        if frames == 0 {
-            return;
-        }
-        let (left, right) = planes.split_at_mut(1);
-        let left = &mut left[0][..frames];
-        let right = &mut right[0][..frames];
-
-        if self.chorus_enabled {
-            self.chorus.process_stereo(left, right);
-        }
-        if self.flanger_enabled {
-            self.flanger.process_plane(left);
-            self.flanger.process_plane(right);
-        }
-        if self.phaser_enabled {
-            self.phaser.process_plane(left);
-            self.phaser.process_plane(right);
-        }
-        if self.delay_enabled {
-            self.delay.delay_samples = self.delay_samples();
-            self.delay.process_stereo(left, right);
-        }
-        if self.distortion_enabled {
-            self.saturator.process_plane(left);
-            self.saturator.process_plane(right);
-        }
+        self.process_planes_f32(planes);
     }
-
     fn process_block_f64(&mut self, planes: &mut [&mut [f64]]) {
-        if planes.len() < 2 || !self.is_engaged() {
+        if planes.is_empty() || !self.is_engaged() {
             return;
         }
-        let frames = planes[0].len().min(planes[1].len());
+        let channels = planes.len();
+        let frames = planes.iter().map(|p| p.len()).min().unwrap_or(0);
         if frames == 0 || frames > crate::buffer::MAX_AUDIO_BLOCK_FRAMES {
             return;
         }
-        // The effect DSP is f32-only, so the f64 path demotes the front pair
-        // onto the stack, processes, and promotes back. Fixed-size scratch —
+        // The effect DSP is f32-only, so the f64 path demotes every plane
+        // into the preallocated bank, processes, and promotes back —
         // no allocation on the audio path.
-        let mut left = [0f32; crate::buffer::MAX_AUDIO_BLOCK_FRAMES];
-        let mut right = [0f32; crate::buffer::MAX_AUDIO_BLOCK_FRAMES];
-        for (dst, src) in left.iter_mut().zip(planes[0].iter()) {
-            *dst = *src as f32;
-        }
-        for (dst, src) in right.iter_mut().zip(planes[1].iter()) {
-            *dst = *src as f32;
+        let mut bank = std::mem::take(&mut self.scratch_planes);
+        for (ch, plane) in planes.iter().enumerate().take(channels) {
+            for i in 0..frames {
+                bank[ch][i] = plane[i] as f32;
+            }
         }
         {
-            let mut pair: [&mut [f32]; 2] = [&mut left[..frames], &mut right[..frames]];
-            self.process_block_f32(&mut pair);
+            let mut views: [&mut [f32]; crate::buffer::MAX_CHANNELS] =
+                std::array::from_fn(|_| &mut [][..0]);
+            let mut rest = bank.iter_mut();
+            for view in views.iter_mut() {
+                match rest.next() {
+                    Some(plane) => {
+                        let end = frames.min(plane.len());
+                        *view = &mut plane[..end];
+                    }
+                    None => break,
+                }
+            }
+            self.process_planes_f32(&mut views[..channels]);
         }
-        for (dst, src) in planes[0].iter_mut().zip(left[..frames].iter()) {
-            *dst = *src as f64;
+        for (ch, plane) in planes.iter_mut().enumerate().take(channels) {
+            for i in 0..frames {
+                plane[i] = f64::from(bank[ch][i]);
+            }
         }
-        for (dst, src) in planes[1].iter_mut().zip(right[..frames].iter()) {
-            *dst = *src as f64;
+        self.scratch_planes = bank;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn saturating_node() -> FxNode {
+        let mut node = FxNode::new(48_000.0);
+        let mut cfg = config::FxConfig::default();
+        cfg.distortion.enabled = true;
+        cfg.distortion.shape = config::DistortionShape::SoftClipTanh;
+        cfg.distortion.drive = 2.0;
+        cfg.distortion.bias = 0.0;
+        cfg.distortion.ceiling = 1.0;
+        cfg.distortion.wet = 1.0;
+        cfg.distortion.dry = 0.0;
+        node.apply_config(&cfg);
+        node
+    }
+
+    /// The stateless saturator makes the coverage claim exact: every
+    /// plane (centre/surrounds included) must land on tanh(drive·x) —
+    /// a front-pair-only insert would leave channels 2+ at the dry 0.5.
+    #[test]
+    fn distortion_reaches_every_channel() {
+        let mut node = saturating_node();
+        let expected = (0.5f32 * 2.0).tanh();
+
+        let mut p0 = vec![0.5f32; 64];
+        let mut p1 = vec![0.5f32; 64];
+        let mut p2 = vec![0.5f32; 64];
+        let mut p3 = vec![0.5f32; 64];
+        let mut refs: [&mut [f32]; 4] = [&mut p0, &mut p1, &mut p2, &mut p3];
+        node.process_block_f32(&mut refs);
+        for (ch, plane) in [&p0, &p1, &p2, &p3].iter().enumerate() {
+            assert!(
+                (plane[0] - expected).abs() < 1e-6,
+                "f32 channel {ch} must be saturated: {} vs {expected}",
+                plane[0]
+            );
         }
+
+        let mut q0 = vec![0.5f64; 64];
+        let mut q1 = vec![0.5f64; 64];
+        let mut q2 = vec![0.5f64; 64];
+        let mut q3 = vec![0.5f64; 64];
+        let mut refs64: [&mut [f64]; 4] = [&mut q0, &mut q1, &mut q2, &mut q3];
+        node.process_block_f64(&mut refs64);
+        for (ch, plane) in [&q0, &q1, &q2, &q3].iter().enumerate() {
+            assert!(
+                (plane[0] - expected as f64).abs() < 1e-6,
+                "f64 channel {ch} must be saturated: {} vs {expected}",
+                plane[0]
+            );
+        }
+    }
+
+    /// A sample-rate change rebuilds the processors; the stored settings
+    /// must be reapplied rather than silently reset to defaults.
+    #[test]
+    fn prepare_reapplies_the_stored_config() {
+        let mut node = saturating_node();
+        <FxNode as DspNode>::prepare(&mut node, 96_000.0, 2);
+        assert!(node.distortion_enabled, "distortion must survive prepare()");
+        assert_eq!(node.saturator.drive, 2.0);
+        assert_eq!(node.saturator.wet, 1.0);
     }
 }

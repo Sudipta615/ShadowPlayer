@@ -250,6 +250,72 @@ fn a_single_block_renders_the_same_as_many_blocks() {
     );
 }
 
+/// A deterministic 6-channel signal: a different tone and level per
+/// channel, so a stage that treated the centre/surrounds like the front
+/// pair (or skipped them) cannot hide behind identical inputs.
+fn multichannel_signal(frames: usize, channels: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; frames * channels];
+    for i in 0..frames {
+        let t = i as f32;
+        for ch in 0..channels {
+            let amp = 0.15 + 0.05 * ch as f32;
+            out[i * channels + ch] = (t * (0.01 + 0.003 * ch as f32)).sin() * amp;
+        }
+    }
+    out
+}
+
+#[test]
+fn the_multichannel_chain_is_bit_exact_on_every_channel() {
+    // The >2-channel twin of the stereo matrix above, at one rate/block:
+    // the pipeline runs EQ → multiband → convolution → balance →
+    // crossfeed → stereo → bass → timestretch over the planes, the graph
+    // lowers the same chain as an all-channels plan. Parity must hold on
+    // the front pair AND on centre/surrounds/LFE — a stage that quietly
+    // kept front-pair-only state would diverge here on channels 2..5.
+    let config = full_chain_config();
+    let sample_rate = 48_000.0;
+    let frames = 1024usize;
+    let block = 256usize;
+    let channels = 6usize;
+
+    let mut pipeline = DspPipeline::from_config(&config, sample_rate);
+    let mut graph = DspGraph::from_config(&config, sample_rate);
+    pipeline.set_volume(0.8);
+    graph.volume_mut().processor.set_gain(0.8);
+
+    let input = multichannel_signal(frames, channels);
+    let mut pipe = input.clone();
+    let mut graph_out = input.clone();
+
+    let mut offset = 0;
+    while offset < frames {
+        let end = (offset + block).min(frames);
+        pipeline.process_block_multichannel(&mut pipe[offset * channels..end * channels], channels);
+        graph.process_block_multichannel(
+            &mut graph_out[offset * channels..end * channels],
+            channels,
+        );
+        offset = end;
+    }
+
+    for ch in 0..channels {
+        let pipe_ch: Vec<f32> = (0..frames).map(|i| pipe[i * channels + ch]).collect();
+        let graph_ch: Vec<f32> = (0..frames).map(|i| graph_out[i * channels + ch]).collect();
+        assert_bit_exact(&pipe_ch, &graph_ch, &format!("multichannel, channel {ch}"));
+    }
+
+    // Non-vacuous on the extra channels: the centre channel's output must
+    // actually have been processed (EQ/bass/compressor), not passed
+    // through untouched while the front pair did all the work.
+    let centre_moved =
+        (0..frames).any(|i| (pipe[i * channels + 2] - input[i * channels + 2]).abs() > 1e-4);
+    assert!(
+        centre_moved,
+        "the centre channel must be processed, not passed through"
+    );
+}
+
 #[test]
 fn the_comparison_is_not_vacuous() {
     // Guard on the guard. If `compare_buffers` returned `BitExact`

@@ -21,7 +21,7 @@ impl DspNode for TimeStretchNode {
     fn capability(&self) -> DspStageCapability {
         DspStageCapability {
             name: "timestretch",
-            channel_support: StageChannelSupport::StereoOnly,
+            channel_support: StageChannelSupport::AllChannels,
             position: "post-mix",
             stateful: true,
             realtime_safe: true,
@@ -52,18 +52,10 @@ impl DspNode for TimeStretchNode {
     }
 
     fn process_block_f32(&mut self, planes: &mut [&mut [f32]]) {
-        if planes.len() < 2 {
-            return;
-        }
-        let (front, rest) = planes.split_at_mut(1);
-        self.stretcher.process_block(front[0], rest[0]);
+        self.stretcher.process_planes_block(planes);
     }
 
     fn process_block_f64(&mut self, planes: &mut [&mut [f64]]) {
-        if planes.len() < 2 {
-            return;
-        }
-        let (front, rest) = planes.split_at_mut(1);
-        self.stretcher.process_block_f64(front[0], rest[0]);
+        self.stretcher.process_planes_block_f64(planes);
     }
 }

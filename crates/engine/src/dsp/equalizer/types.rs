@@ -1,6 +1,20 @@
 //! Parametric equaliser — configurable multi-band EQ with smooth parameter transitions
 
+use crate::buffer::MAX_CHANNELS;
 use crate::dsp::biquad::{BiquadState, FilterType, SmoothedBiquad};
+
+/// Number of per-channel filters a band carries beyond the front L/R pair
+/// ([`EqBand::filter_left`] / [`EqBand::filter_right`]).
+pub(crate) const EXTRA_CHANNEL_FILTERS: usize = MAX_CHANNELS - 2;
+
+/// Fresh per-extra-channel filters for a new band. Preallocated at
+/// construction so the multichannel path never allocates: every band owns
+/// one smoothed biquad per channel up to [`MAX_CHANNELS`].
+pub(crate) fn default_extra_filters() -> Vec<SmoothedBiquad<f64>> {
+    (0..EXTRA_CHANNEL_FILTERS)
+        .map(|_| SmoothedBiquad::new())
+        .collect()
+}
 
 /// Maximum number of EQ bands (supports up to 64 bands for full AutoEQ and 1/6 octave curves)
 pub const MAX_EQ_BANDS: usize = 64;
@@ -155,11 +169,18 @@ impl EqBandParams {
 }
 
 /// A single EQ band using a smoothed biquad filter (stereo pair)
+///
+/// The front pair keeps its historical `filter_left`/`filter_right` fields
+/// so the stereo path stays bit-identical; channels 2..MAX_CHANNELS carry
+/// one extra filter each in `extra_filters`, constructed (and retargeted)
+/// alongside the pair so a >2-channel stream runs the same curve on every
+/// channel. Each extra filter uses slot 0 of its own `SmoothedBiquad`.
 #[derive(Debug, Clone)]
 pub(crate) struct EqBand {
     pub(crate) params: EqBandParams,
     pub(crate) filter_left: SmoothedBiquad<f64>,
     pub(crate) filter_right: SmoothedBiquad<f64>,
+    pub(crate) extra_filters: Vec<SmoothedBiquad<f64>>,
 }
 
 impl EqBand {
@@ -168,42 +189,52 @@ impl EqBand {
             params: EqBandParams::default(),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: default_extra_filters(),
+        }
+    }
+
+    /// The filter instance serving channel `ch` (0 = left, 1 = right,
+    /// ≥2 = `extra_filters[ch - 2]`). Indices past the preallocated bank
+    /// fall back to the left filter — unreachable while callers clamp to
+    /// [`MAX_CHANNELS`], and safer than panicking on the audio thread.
+    pub(crate) fn filter_mut(&mut self, ch: usize) -> &mut SmoothedBiquad<f64> {
+        match ch {
+            0 => &mut self.filter_left,
+            1 => &mut self.filter_right,
+            _ => {
+                let idx = ch - 2;
+                if idx < self.extra_filters.len() {
+                    &mut self.extra_filters[idx]
+                } else {
+                    &mut self.filter_left
+                }
+            }
         }
     }
 
     pub(crate) fn update_coefficients(&mut self, sample_rate: f32) {
-        self.filter_left.set_sample_rate(sample_rate);
-        self.filter_right.set_sample_rate(sample_rate);
-        if !self.params.enabled {
+        // Retarget every channel's filter identically, extras included, so
+        // a >2-channel stream hears the same curve on every channel.
+        let (gain_db, filter_type) = if self.params.enabled {
+            (
+                self.params.gain_db,
+                self.params.filter_type.to_filter_type(),
+            )
+        } else {
             // Disabled bands must transition to true flat unity pass-through.
             // Targeting FilterType::Peaking at 0.0 dB guarantees H(z) = 1.0,
             // whereas Lowpass/Highpass/Notch with 0.0 dB gain would still filter audio.
-            self.filter_left.set_target_params(
-                self.params.frequency,
-                0.0,
-                self.params.q,
-                FilterType::Peaking,
-            );
-            self.filter_right.set_target_params(
-                self.params.frequency,
-                0.0,
-                self.params.q,
-                FilterType::Peaking,
-            );
-            return;
+            (0.0, FilterType::Peaking)
+        };
+        let freq = self.params.frequency;
+        let q = self.params.q;
+        for filter in std::iter::once(&mut self.filter_left)
+            .chain(std::iter::once(&mut self.filter_right))
+            .chain(self.extra_filters.iter_mut())
+        {
+            filter.set_sample_rate(sample_rate);
+            filter.set_target_params(freq, gain_db, q, filter_type);
         }
-        self.filter_left.set_target_params(
-            self.params.frequency,
-            self.params.gain_db,
-            self.params.q,
-            self.params.filter_type.to_filter_type(),
-        );
-        self.filter_right.set_target_params(
-            self.params.frequency,
-            self.params.gain_db,
-            self.params.q,
-            self.params.filter_type.to_filter_type(),
-        );
     }
 
     /// Process a stereo sample pair in native f64 precision.
@@ -255,15 +286,69 @@ impl EqBand {
         }
     }
 
+    /// Process one sample of channel `ch` in native f64 precision — the
+    /// per-channel twin of [`Self::process_f64`] for channels beyond the
+    /// front pair (and for the multichannel frame path generally).
+    #[inline]
+    pub(crate) fn process_plane_f64(&mut self, ch: usize, sample: f64) -> f64 {
+        let enabled = self.params.enabled;
+        let filter = self.filter_mut(ch);
+        if !enabled && filter.is_settled() {
+            return sample;
+        }
+        if filter.is_settled() {
+            let (state, coeffs) = filter.settled_parts_mut(0);
+            state.process(sample, coeffs)
+        } else {
+            let out = filter.process_sample(0, sample);
+            filter.advance_smoothing();
+            out
+        }
+    }
+
+    /// Process one channel plane through this band in place (f64).
+    ///
+    /// Mirrors [`Self::process_block_f64`] for a single channel: the settled
+    /// fast path runs the shared-coefficient kernel over the plane with this
+    /// channel's own state; a smoothing band falls back to the per-sample
+    /// path so its ramp advances exactly once per sample.
+    #[inline]
+    pub(crate) fn process_plane_block_f64(&mut self, ch: usize, plane: &mut [f64]) {
+        let enabled = self.params.enabled;
+        let filter = self.filter_mut(ch);
+        if !enabled && filter.is_settled() {
+            return;
+        }
+        if filter.is_settled() {
+            let (state, coeffs) = filter.settled_parts_mut(0);
+            for sample in plane.iter_mut() {
+                let out = state.process(*sample, coeffs);
+                *sample = out;
+            }
+        } else {
+            for sample in plane.iter_mut() {
+                let out = filter.process_sample(0, *sample);
+                filter.advance_smoothing();
+                *sample = out;
+            }
+        }
+    }
+
     /// What this band's `q` means — see [`crate::dsp::filter_design::BandwidthMode`].
     #[inline]
     pub(crate) fn set_bandwidth_mode(&mut self, mode: crate::dsp::filter_design::BandwidthMode) {
         self.filter_left.set_bandwidth_mode(mode);
         self.filter_right.set_bandwidth_mode(mode);
+        for filter in &mut self.extra_filters {
+            filter.set_bandwidth_mode(mode);
+        }
     }
 
     pub(crate) fn reset(&mut self) {
         self.filter_left.reset();
         self.filter_right.reset();
+        for filter in &mut self.extra_filters {
+            filter.reset();
+        }
     }
 }

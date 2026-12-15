@@ -151,10 +151,13 @@ impl DspPipeline {
     /// - `channels > 2`: a multichannel-capable path:
     ///   1. The channel-agnostic gain stages (out preamp, out loudness) run
     ///      on **every** channel.
-    ///   2. The stereo filter stages (EQ, multiband compressor, convolution,
-    ///      balance, crossfeed, stereo enhancer, timestretch) run on the
-    ///      **front L/R pair only** — those stages own stereo-linked or
-    ///      stereo-only state and are not yet N-channel.
+    ///   2. The filter stages that own per-channel state (EQ, multiband
+    ///      compressor, convolution, bass enhancer, timestrettch) run on
+    ///      **every** channel through per-channel processor banks. The
+    ///      genuinely stereo-defined stages (balance, crossfeed, stereo
+    ///      enhancer) run on the **front L/R pair only** — mid/side
+    ///      decomposition has no meaning on a centre or surround channel,
+    ///      and the capability table reports exactly that.
     ///   3. Volume and seek-fade run on **every** channel.
     ///
     /// The >2-channel path runs in f32 regardless of [`PrecisionMode`]; it is
@@ -263,10 +266,23 @@ impl DspPipeline {
             self.out_loudness
                 .process_planes(&mut planes[..channels], channels, n);
 
-            // 2. Stereo filter chain on the front L/R pair only.
+            // 2. Post-mix filter chain over every channel (the stereo-
+            // defined stages inside it stay on the front pair; see
+            // `process_post_mix_multichannel`).
             {
-                let (front, rest) = planes.split_at_mut(1);
-                self.process_post_mix_front_filters(&mut front[0][..n], &mut rest[0][..n]);
+                let mut plane_views: [&mut [f32]; MAX_CHANNELS] =
+                    std::array::from_fn(|_| &mut [][..0]);
+                let mut rest = planes.iter_mut();
+                for view in plane_views.iter_mut() {
+                    match rest.next() {
+                        Some(plane) => {
+                            let end = n.min(plane.len());
+                            *view = &mut plane[..end];
+                        }
+                        None => break,
+                    }
+                }
+                self.process_post_mix_multichannel(&mut plane_views[..channels]);
             }
 
             // 3. Post-filter gains on every channel.
@@ -285,39 +301,65 @@ impl DspPipeline {
         self.scratch_mc = planes;
     }
 
-    /// Stereo filter stages for the >2-channel multichannel path: EQ →
+    /// Post-mix filter stages for the >2-channel multichannel path: EQ →
     /// multiband compressor → convolution → balance → crossfeed → stereo
-    /// enhancer → timestretch. Volume and seek-fade are intentionally NOT
-    /// applied here (they run on every channel in
+    /// enhancer → bass enhancer → timestretch. The per-channel stages run
+    /// on every plane; balance, crossfeed and the stereo enhancer are
+    /// stereo-defined and run on the front L/R pair only (the capability
+    /// table reports them `StereoOnly`). Volume and seek-fade are
+    /// intentionally NOT applied here (they run on every channel in
     /// [`Self::process_block_multichannel`]).
-    fn process_post_mix_front_filters(&mut self, left: &mut [f32], right: &mut [f32]) {
-        let n = left.len().min(right.len());
+    fn process_post_mix_multichannel(&mut self, planes: &mut [&mut [f32]]) {
+        let channels = planes.len().min(MAX_CHANNELS);
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
         if n == 0 {
             return;
         }
-        if self.midside_eq_enabled {
+        if self.midside_eq_enabled && channels >= 2 {
+            // Mid/side is defined on the front pair only: encode it in
+            // place, run the (shared-gain) planar EQ over every channel,
+            // then decode. Extra channels take the normal per-channel
+            // curve — there is no mid/side reading of a centre channel.
             for i in 0..n {
-                let mid = (left[i] + right[i]) * 0.5;
-                let side = (left[i] - right[i]) * 0.5;
-                let (eq_mid, eq_side) = self.eq.process(mid, side);
-                left[i] = eq_mid + eq_side;
-                right[i] = eq_mid - eq_side;
+                let l = planes[0][i];
+                let r = planes[1][i];
+                planes[0][i] = (l + r) * 0.5;
+                planes[1][i] = (l - r) * 0.5;
+            }
+            self.eq.process_planes_block(&mut planes[..channels]);
+            for i in 0..n {
+                let mid = planes[0][i];
+                let side = planes[1][i];
+                planes[0][i] = mid + side;
+                planes[1][i] = mid - side;
             }
         } else {
-            self.eq.process_block(left, right);
+            self.eq.process_planes_block(&mut planes[..channels]);
         }
-        self.multiband_compressor.process_block(left, right);
-        self.convolution.process_block(left, right);
-        let bl = self.balance_gain_l;
-        let br = self.balance_gain_r;
-        for i in 0..n {
-            left[i] *= bl;
-            right[i] *= br;
+        self.multiband_compressor
+            .process_planes_block(&mut planes[..channels]);
+        self.convolution
+            .process_planes_block(&mut planes[..channels]);
+        if channels >= 2 {
+            let bl = self.balance_gain_l;
+            let br = self.balance_gain_r;
+            let (front, rest) = planes.split_at_mut(1);
+            for i in 0..n {
+                front[0][i] *= bl;
+                rest[0][i] *= br;
+            }
+            let (front, rest) = planes.split_at_mut(1);
+            self.crossfeed.process_block(front[0], rest[0]);
+            let (front, rest) = planes.split_at_mut(1);
+            self.stereo_enhancer.process_block(front[0], rest[0]);
         }
-        self.crossfeed.process_block(left, right);
-        self.stereo_enhancer.process_block(left, right);
-        self.bass_enhancer.process_block(left, right);
-        self.timestretcher.process_block(left, right);
+        self.bass_enhancer
+            .process_planes_block(&mut planes[..channels]);
+        self.timestretcher
+            .process_planes_block(&mut planes[..channels]);
     }
 
     /// Validate and process a block without silently splitting it.

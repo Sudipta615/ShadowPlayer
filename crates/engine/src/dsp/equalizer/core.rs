@@ -222,6 +222,13 @@ pub struct ParametricEq {
     /// boosts (> +1 dB) so sub-audible rumble doesn't steal limiter headroom.
     subsonic_l: SvfFilter<f64>,
     subsonic_r: SvfFilter<f64>,
+    /// Subsonic guard filters for channels 2..MAX_CHANNELS (see
+    /// [`EqBand::extra_filters`] for the same front-pair-plus-extras split).
+    subsonic_extra: Vec<SvfFilter<f64>>,
+    /// Preallocated f64 plane bank for the f32 multichannel block path:
+    /// one promoted plane per channel, allocated at construction so the
+    /// >2-channel path never allocates.
+    scratch_planes: Vec<Vec<f64>>,
 }
 
 fn new_mud_cut_band() -> EqBand {
@@ -290,6 +297,28 @@ fn default_subsonic_hpf(sample_rate: f32) -> (SvfFilter<f64>, SvfFilter<f64>) {
     (l, r)
 }
 
+/// Subsonic guard filters for channels 2..MAX_CHANNELS, at the default
+/// 16 Hz corner (callers re-aim them at the active cutoff, like the pair).
+fn subsonic_extras(sample_rate: f32) -> Vec<SvfFilter<f64>> {
+    let sr = (sample_rate as f64).max(1000.0);
+    let q = std::f64::consts::FRAC_1_SQRT_2;
+    (0..crate::buffer::MAX_CHANNELS - 2)
+        .map(|_| {
+            let mut f = SvfFilter::new(sr);
+            f.set_params(16.0, q);
+            f
+        })
+        .collect()
+}
+
+/// The f64 promotion bank for the f32 multichannel path (one plane per
+/// channel, block-sized). Allocated at construction; see `scratch_planes`.
+fn mc_scratch_planes() -> Vec<Vec<f64>> {
+    (0..crate::buffer::MAX_CHANNELS)
+        .map(|_| vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES])
+        .collect()
+}
+
 /// The Q a band actually needs: a shelf's `q` is a slope, not a bandwidth.
 ///
 /// Every band-layout generator here spaces bands by bandwidth, which yields a
@@ -354,6 +383,7 @@ impl ParametricEq {
                 },
                 filter_left: SmoothedBiquad::new(),
                 filter_right: SmoothedBiquad::new(),
+                extra_filters: super::types::default_extra_filters(),
             })
             .collect();
 
@@ -361,6 +391,7 @@ impl ParametricEq {
             params: EqBandParams::lowshelf(DEFAULT_BASS_TONE_HZ, 0.0, DEFAULT_BASS_TONE_Q),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: super::types::default_extra_filters(),
         };
         let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let mud_cut_band = new_mud_cut_band();
@@ -368,8 +399,10 @@ impl ParametricEq {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: super::types::default_extra_filters(),
         };
         let (subsonic_l, subsonic_r) = default_subsonic_hpf(sample_rate);
+        let subsonic_extra = subsonic_extras(sample_rate);
 
         Self {
             bands,
@@ -393,6 +426,7 @@ impl ParametricEq {
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
             scratch_r: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            scratch_planes: mc_scratch_planes(),
             bandwidth_mode: BandwidthMode::EquivalentQ,
             bypass_mix: 0.0,
             has_processed: false,
@@ -403,6 +437,7 @@ impl ParametricEq {
             subsonic_cutoff_hz: 16.0,
             subsonic_l,
             subsonic_r,
+            subsonic_extra,
         }
     }
 
@@ -434,6 +469,7 @@ impl ParametricEq {
                     },
                     filter_left: SmoothedBiquad::new(),
                     filter_right: SmoothedBiquad::new(),
+                    extra_filters: super::types::default_extra_filters(),
                 }
             })
             .collect();
@@ -442,6 +478,7 @@ impl ParametricEq {
             params: EqBandParams::lowshelf(DEFAULT_BASS_TONE_HZ, 0.0, DEFAULT_BASS_TONE_Q),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: super::types::default_extra_filters(),
         };
         let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let mud_cut_band = new_mud_cut_band();
@@ -449,8 +486,10 @@ impl ParametricEq {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: super::types::default_extra_filters(),
         };
         let (subsonic_l, subsonic_r) = default_subsonic_hpf(sample_rate);
+        let subsonic_extra = subsonic_extras(sample_rate);
 
         Self {
             bands,
@@ -474,6 +513,7 @@ impl ParametricEq {
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
             scratch_r: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            scratch_planes: mc_scratch_planes(),
             bandwidth_mode: BandwidthMode::EquivalentQ,
             bypass_mix: 0.0,
             has_processed: false,
@@ -484,6 +524,7 @@ impl ParametricEq {
             subsonic_cutoff_hz: 16.0,
             subsonic_l,
             subsonic_r,
+            subsonic_extra,
         }
     }
 
@@ -527,6 +568,7 @@ impl ParametricEq {
                 },
                 filter_left: SmoothedBiquad::new(),
                 filter_right: SmoothedBiquad::new(),
+                extra_filters: super::types::default_extra_filters(),
             });
         }
 
@@ -534,6 +576,7 @@ impl ParametricEq {
             params: EqBandParams::lowshelf(DEFAULT_BASS_TONE_HZ, 0.0, DEFAULT_BASS_TONE_Q),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: super::types::default_extra_filters(),
         };
         let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let mud_cut_band = new_mud_cut_band();
@@ -541,8 +584,10 @@ impl ParametricEq {
             params: EqBandParams::highshelf(10000.0, 0.0, SHELF_Q),
             filter_left: SmoothedBiquad::new(),
             filter_right: SmoothedBiquad::new(),
+            extra_filters: super::types::default_extra_filters(),
         };
         let (subsonic_l, subsonic_r) = default_subsonic_hpf(sample_rate);
+        let subsonic_extra = subsonic_extras(sample_rate);
 
         Self {
             bands,
@@ -566,6 +611,7 @@ impl ParametricEq {
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
             scratch_r: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            scratch_planes: mc_scratch_planes(),
             bandwidth_mode: BandwidthMode::EquivalentQ,
             bypass_mix: 0.0,
             has_processed: false,
@@ -576,6 +622,7 @@ impl ParametricEq {
             subsonic_cutoff_hz: 16.0,
             subsonic_l,
             subsonic_r,
+            subsonic_extra,
         }
     }
 
@@ -627,6 +674,7 @@ impl ParametricEq {
         treble_band.params = EqBandParams::highshelf(10000.0, 0.0, SHELF_Q);
         let (bass_weight_band, bass_punch_band, treble_presence_band) = new_tone_aux_bands();
         let (subsonic_l, subsonic_r) = default_subsonic_hpf(sample_rate);
+        let subsonic_extra = subsonic_extras(sample_rate);
 
         Self {
             bands,
@@ -650,6 +698,7 @@ impl ParametricEq {
             manual_headroom_db: 0.0,
             scratch_l: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
             scratch_r: vec![0.0; crate::buffer::MAX_AUDIO_BLOCK_FRAMES],
+            scratch_planes: mc_scratch_planes(),
             bandwidth_mode: BandwidthMode::EquivalentQ,
             bypass_mix: 0.0,
             has_processed: false,
@@ -660,6 +709,7 @@ impl ParametricEq {
             subsonic_cutoff_hz: 16.0,
             subsonic_l,
             subsonic_r,
+            subsonic_extra,
         }
     }
 
@@ -1079,6 +1129,271 @@ impl ParametricEq {
             left[i] *= output_gain;
             right[i] *= output_gain;
         }
+    }
+
+    /// The subsonic-guard filter serving channel `ch`.
+    fn subsonic_mut(&mut self, ch: usize) -> &mut SvfFilter<f64> {
+        match ch {
+            0 => &mut self.subsonic_l,
+            1 => &mut self.subsonic_r,
+            _ => {
+                let idx = ch - 2;
+                if idx < self.subsonic_extra.len() {
+                    &mut self.subsonic_extra[idx]
+                } else {
+                    &mut self.subsonic_l
+                }
+            }
+        }
+    }
+
+    /// Process one multichannel frame (one sample per channel, in place)
+    /// in native f64 precision.
+    ///
+    /// This is [`Self::process_f64`] generalized over the frame's channel
+    /// count: the shared gain ramps and the bypass crossfade advance
+    /// **once per frame** (never once per channel), while every band runs
+    /// each channel through that channel's own filter. The stereo entry
+    /// point above is unchanged and remains the bit-exact stereo path;
+    /// this frame path serves the >2-channel bypass-fade corner and mono.
+    pub fn process_frame_values_f64(&mut self, frame: &mut [f64]) {
+        self.has_processed = true;
+        let channels = frame.len().min(crate::buffer::MAX_CHANNELS);
+        if channels == 0 {
+            return;
+        }
+        let wet = self.advance_bypass();
+        let tone_running = self.tone_is_processing();
+        let protector_running = self.program_bass_boost_db > 1.0;
+        if wet <= 0.0 && !tone_running && !protector_running {
+            return;
+        }
+        let mut dry = [0.0f64; crate::buffer::MAX_CHANNELS];
+        dry[..channels].copy_from_slice(&frame[..channels]);
+
+        let preamp = self.preamp.process_sample(1.0f32) as f64;
+        let headroom = self.headroom.process_sample(1.0f32) as f64;
+        let in_gain = preamp * headroom;
+        for sample in frame[..channels].iter_mut() {
+            *sample *= in_gain;
+        }
+
+        if wet > 0.0 {
+            let mut eq_in = [0.0f64; crate::buffer::MAX_CHANNELS];
+            eq_in[..channels].copy_from_slice(&frame[..channels]);
+            for band in &mut self.bands {
+                for (ch, sample) in frame[..channels].iter_mut().enumerate() {
+                    *sample = band.process_plane_f64(ch, *sample);
+                }
+            }
+            if tone_running && wet < 1.0 {
+                let w = wet as f64;
+                let d = 1.0 - w;
+                for ch in 0..channels {
+                    frame[ch] = frame[ch] * w + eq_in[ch] * d;
+                }
+            }
+        }
+
+        if protector_running {
+            for ch in 0..channels {
+                let sample = frame[ch];
+                frame[ch] = self.subsonic_mut(ch).process(sample, SvfMode::HighPass);
+            }
+        }
+
+        if tone_running {
+            let tone_bands: [&mut EqBand; 6] = [
+                &mut self.bass_weight_band,
+                &mut self.bass_band,
+                &mut self.bass_punch_band,
+                &mut self.mud_cut_band,
+                &mut self.treble_presence_band,
+                &mut self.treble_band,
+            ];
+            for band in tone_bands {
+                for (ch, sample) in frame[..channels].iter_mut().enumerate() {
+                    *sample = band.process_plane_f64(ch, *sample);
+                }
+            }
+        }
+
+        let post_linear = self.post_gain.process_sample(1.0f32) as f64;
+        let match_linear = self.match_gain.process_sample(1.0f32) as f64;
+        let output_gain = post_linear * match_linear;
+        for sample in frame[..channels].iter_mut() {
+            *sample *= output_gain;
+        }
+
+        if wet >= 1.0 || tone_running {
+            return;
+        }
+        let wet = wet as f64;
+        let dry_mix = 1.0 - wet;
+        for ch in 0..channels {
+            frame[ch] = frame[ch] * wet + dry[ch] * dry_mix;
+        }
+    }
+
+    /// Process a planar block of any channel count through the full EQ
+    /// chain in native f64 precision.
+    ///
+    /// Two channels delegates to [`Self::process_block_f64`] untouched, so
+    /// the stereo path is bit-identical by construction. Beyond the front
+    /// pair, each channel runs the same curve through its own per-channel
+    /// filters ([`EqBand::extra_filters`]); the shared preamp/headroom and
+    /// output gains advance once per sample for the whole frame, exactly
+    /// as in the stereo path.
+    pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {
+        self.has_processed = true;
+        let channels = planes.len();
+        if channels == 0 {
+            return;
+        }
+        if channels == 1 {
+            let plane = &mut planes[0];
+            let mut frame = [0.0f64; 1];
+            for sample in plane.iter_mut() {
+                frame[0] = *sample;
+                self.process_frame_values_f64(&mut frame);
+                *sample = frame[0];
+            }
+            return;
+        }
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block_f64(front[0], rest[0]);
+            return;
+        }
+        let tone_running = self.tone_is_processing();
+        let protector_running = self.program_bass_boost_db > 1.0;
+        if !self.enabled && self.bypass_mix == 0.0 && !tone_running && !protector_running {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if n == 0 {
+            return;
+        }
+        if self.bypass_mix != self.bypass_target {
+            // Bypass crossfade: per-frame path, gains advance once per frame.
+            let mut frame = [0.0f64; crate::buffer::MAX_CHANNELS];
+            for i in 0..n {
+                for (ch, plane) in planes.iter().enumerate() {
+                    frame[ch] = plane[i];
+                }
+                self.process_frame_values_f64(&mut frame[..channels]);
+                for (ch, plane) in planes.iter_mut().enumerate() {
+                    plane[i] = frame[ch];
+                }
+            }
+            return;
+        }
+        for i in 0..n {
+            let in_gain = self.preamp.process_sample(1.0f32) as f64
+                * self.headroom.process_sample(1.0f32) as f64;
+            for plane in planes.iter_mut() {
+                plane[i] *= in_gain;
+            }
+        }
+        if self.enabled || self.bypass_mix > 0.0 {
+            for band in &mut self.bands {
+                {
+                    let (front, rest) = planes.split_at_mut(1);
+                    band.process_block_f64(front[0], rest[0]);
+                }
+                for ch in 2..channels {
+                    band.process_plane_block_f64(ch, planes[ch]);
+                }
+            }
+        }
+        if protector_running {
+            for i in 0..n {
+                planes[0][i] = self.subsonic_l.process(planes[0][i], SvfMode::HighPass);
+                planes[1][i] = self.subsonic_r.process(planes[1][i], SvfMode::HighPass);
+            }
+            for ch in 2..channels {
+                let filter = &mut self.subsonic_extra[ch - 2];
+                for i in 0..n {
+                    let sample = planes[ch][i];
+                    planes[ch][i] = filter.process(sample, SvfMode::HighPass);
+                }
+            }
+        }
+        if tone_running {
+            let tone_bands: [&mut EqBand; 6] = [
+                &mut self.bass_weight_band,
+                &mut self.bass_band,
+                &mut self.bass_punch_band,
+                &mut self.mud_cut_band,
+                &mut self.treble_presence_band,
+                &mut self.treble_band,
+            ];
+            for band in tone_bands {
+                {
+                    let (front, rest) = planes.split_at_mut(1);
+                    band.process_block_f64(front[0], rest[0]);
+                }
+                for ch in 2..channels {
+                    band.process_plane_block_f64(ch, planes[ch]);
+                }
+            }
+        }
+        for i in 0..n {
+            let output_gain = self.post_gain.process_sample(1.0f32) as f64
+                * self.match_gain.process_sample(1.0f32) as f64;
+            for plane in planes.iter_mut() {
+                plane[i] *= output_gain;
+            }
+        }
+    }
+
+    /// Process a planar block of any channel count through the full EQ
+    /// chain in place (f32 in/out, f64 inside — see the struct precision
+    /// note). Two channels delegates to [`Self::process_block`] untouched.
+    pub fn process_planes_block(&mut self, planes: &mut [&mut [f32]]) {
+        let channels = planes.len();
+        if channels == 0 {
+            return;
+        }
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block(front[0], rest[0]);
+            return;
+        }
+        self.has_processed = true;
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        if n == 0 || n > crate::buffer::MAX_AUDIO_BLOCK_FRAMES {
+            return;
+        }
+        // Promote into the preallocated bank (taken out of `self` so the
+        // chain call can borrow `self` without aliasing the scratch).
+        let mut bank = std::mem::take(&mut self.scratch_planes);
+        for (ch, plane) in planes.iter().enumerate().take(channels) {
+            for i in 0..n {
+                bank[ch][i] = f64::from(plane[i]);
+            }
+        }
+        {
+            let mut views: [&mut [f64]; crate::buffer::MAX_CHANNELS] =
+                std::array::from_fn(|_| &mut [][..0]);
+            let mut rest = bank.iter_mut();
+            for view in views.iter_mut() {
+                match rest.next() {
+                    Some(plane) => {
+                        let end = n.min(plane.len());
+                        *view = &mut plane[..end];
+                    }
+                    None => break,
+                }
+            }
+            self.process_planes_block_f64(&mut views[..channels]);
+        }
+        for (ch, plane) in planes.iter_mut().enumerate().take(channels) {
+            for i in 0..n {
+                plane[i] = bank[ch][i] as f32;
+            }
+        }
+        self.scratch_planes = bank;
     }
 
     /// Helper to compute band coefficients matching the active bandwidth mode.
@@ -1536,6 +1851,9 @@ impl ParametricEq {
             let q = std::f64::consts::FRAC_1_SQRT_2;
             self.subsonic_l.set_params(cutoff as f64, q);
             self.subsonic_r.set_params(cutoff as f64, q);
+            for filter in &mut self.subsonic_extra {
+                filter.set_params(cutoff as f64, q);
+            }
         }
     }
 
@@ -1721,6 +2039,10 @@ impl ParametricEq {
         sub_r.set_params(self.subsonic_cutoff_hz as f64, q);
         self.subsonic_l = sub_l;
         self.subsonic_r = sub_r;
+        self.subsonic_extra = subsonic_extras(sample_rate);
+        for filter in &mut self.subsonic_extra {
+            filter.set_params(self.subsonic_cutoff_hz as f64, q);
+        }
         // The ramp coefficient is sample-rate dependent. Re-derive it so a
         // device switch keeps the same 10 ms feel instead of silently
         // changing the fade duration.
@@ -1748,6 +2070,9 @@ impl ParametricEq {
         self.treble_band.reset();
         self.subsonic_l.reset();
         self.subsonic_r.reset();
+        for filter in &mut self.subsonic_extra {
+            filter.reset();
+        }
         // Note: headroom_db / headroom_linear are persistent settings, not
         // runtime state — no reset needed. Downstream LookaheadLimiter owns overshoot
         // protection.

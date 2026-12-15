@@ -135,7 +135,7 @@ mod node_id {
     /// The output ultrasonic low-pass (output domain, before the limiter).
     /// Disabled = bit-exact.
     pub const ULTRASONIC: usize = 19;
-    /// The psychoacoustic bass enhancer (front pair, post-stereo /
+    /// The psychoacoustic bass enhancer (all channels, post-stereo /
     /// pre-creative-fx). Disabled = bit-exact.
     pub const BASS_ENHANCE: usize = 20;
     /// Number of canonical node slots (also the first non-node `NodeId`).

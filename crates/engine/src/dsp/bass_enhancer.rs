@@ -85,29 +85,117 @@ impl From<&config::BassEnhancerConfig> for BassEnhancerParams {
 /// LP/HP pair is only *power*-complementary, so `dry + sub` re-sums with a
 /// several-dB suckout at the crossover (the LR re-sum is magnitude-flat —
 /// the classic LR4 allpass property).
+/// One channel's bass-enhancer state: the LR4 crossover sections, the
+/// subsonic cut, the harmonic bandpass and the DC-blocker memory. The
+/// processor was always per-channel independent (no L/R coupling), so the
+/// stereo fields become instances of this core — `channels[0]`/`[1]` are
+/// the old left/right fields, `extra` serves channels 2..MAX_CHANNELS.
+#[derive(Debug, Clone)]
+struct MonoBass {
+    // Crossover section A (splits the input; its LP feeds the LP chain
+    // and its HP feeds the HP chain).
+    crossover: SvfFilter<f64>,
+    // Crossover section B of each path (LR4 cascade).
+    crossover_lp2: SvfFilter<f64>,
+    crossover_hp2: SvfFilter<f64>,
+    // Subsonic rumble filter (highpass sub-bass at 30 Hz)
+    subsonic: SvfFilter<f64>,
+    // Bandpass filter to focus generated harmonics into 80-140 Hz
+    harmonic_bpf: SvfFilter<f64>,
+    // DC blocker states for the non-linear asymmetric shaper
+    dc_x1: f64,
+    dc_y1: f64,
+}
+
+impl MonoBass {
+    fn new(sample_rate: f64) -> Self {
+        Self {
+            crossover: SvfFilter::new(sample_rate),
+            crossover_lp2: SvfFilter::new(sample_rate),
+            crossover_hp2: SvfFilter::new(sample_rate),
+            subsonic: SvfFilter::new(sample_rate),
+            harmonic_bpf: SvfFilter::new(sample_rate),
+            dc_x1: 0.0,
+            dc_y1: 0.0,
+        }
+    }
+
+    fn set_tuning(&mut self, crossover_hz: f64, subsonic_hz: f64) {
+        let q_butterworth = std::f64::consts::FRAC_1_SQRT_2;
+        // LR4: both cascaded sections share the cutoff and the Butterworth Q.
+        self.crossover.set_params(crossover_hz, q_butterworth);
+        self.crossover_lp2.set_params(crossover_hz, q_butterworth);
+        self.crossover_hp2.set_params(crossover_hz, q_butterworth);
+        self.subsonic.set_params(subsonic_hz, q_butterworth);
+        // Below 160 Hz: that is the low-mid "mud" region, and the audible
+        // second harmonic of an 80 Hz fundamental used to land squarely in it.
+        self.harmonic_bpf.set_params(HARMONIC_CENTER_HZ, HARMONIC_Q);
+    }
+
+    fn reset(&mut self) {
+        self.crossover.reset();
+        self.crossover_lp2.reset();
+        self.crossover_hp2.reset();
+        self.subsonic.reset();
+        self.harmonic_bpf.reset();
+        self.dc_x1 = 0.0;
+        self.dc_y1 = 0.0;
+    }
+
+    /// One sample through this channel's mono core. The caller guarantees
+    /// `x` is finite (the stereo entry point's reset-on-non-finite policy
+    /// lives one level up).
+    #[inline]
+    fn process(&mut self, x: f64, params: &BassEnhancerParams, dc_pole: f64) -> f64 {
+        let drive = params.drive.clamp(0.1, 8.0) as f64;
+        let h_mix = params.harmonics_mix.clamp(0.0, 2.0) as f64;
+        let sub_mix = params.direct_sub_mix.clamp(0.0, 1.0) as f64;
+
+        // 1. LR4 crossover split, section A: its LP output seeds the sub
+        // chain and its HP output seeds the dry chain (see the struct docs
+        // for why the split is 4th-order).
+        let (sub1, _, dry1, _) = self.crossover.process_multimode(x);
+
+        // 2. LR4 section B: each path cascades a second identical section.
+        let (sub2, _, _, _) = self.crossover_lp2.process_multimode(sub1);
+        let (_, _, dry, _) = self.crossover_hp2.process_multimode(dry1);
+
+        // 3. Highpass sub-bass to remove subsonic rumble
+        let rumble_free = self.subsonic.process(sub2, SvfMode::HighPass);
+
+        // 4. Generate bounded 2nd (warm octave) and 3rd (punch) harmonics.
+        // Strictly even `(t2 * t2)` produces genuine octave harmonics (DC removed below)
+        // instead of odd-symmetric distortion, while `tanh` keeps gain bounded at max drive.
+        let xl = rumble_free * drive;
+        let t2 = (xl * 0.85).tanh();
+        let t3 = (xl * 0.75).tanh();
+        let sat = 0.55 * (t2 * t2) + 0.45 * (t3 * t3 * t3);
+
+        // 5. Sample-rate invariant DC Blocker on generated harmonics with denormal flushing
+        let dc = crate::buffer::flush_denormal_f64(sat - self.dc_x1 + dc_pole * self.dc_y1);
+        self.dc_x1 = crate::buffer::flush_denormal_f64(sat);
+        self.dc_y1 = if dc.is_finite() { dc } else { 0.0 };
+
+        // 6. Bandpass the harmonics into the audible 80-140 Hz punch range
+        let (_, harm, _, _) = self.harmonic_bpf.process_multimode(self.dc_y1);
+
+        // 7. Sum: Dry Highs + Direct Sub (scaled) + Synthesized Harmonics
+        let out = dry + (rumble_free * sub_mix) + (harm * h_mix);
+        if out.is_finite() {
+            out
+        } else {
+            0.0
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct BassEnhancer {
     params: BassEnhancerParams,
-    // Per-channel crossover, section A (splits the input; its LP feeds the
-    // LP chain and its HP feeds the HP chain).
-    crossover_l: SvfFilter<f64>,
-    crossover_r: SvfFilter<f64>,
-    // Per-channel crossover, section B of each path (LR4 cascade).
-    crossover_lp2_l: SvfFilter<f64>,
-    crossover_lp2_r: SvfFilter<f64>,
-    crossover_hp2_l: SvfFilter<f64>,
-    crossover_hp2_r: SvfFilter<f64>,
-    // Subsonic rumble filters (highpass sub-bass at 30 Hz)
-    subsonic_l: SvfFilter<f64>,
-    subsonic_r: SvfFilter<f64>,
-    // Bandpass filters to focus generated harmonics into 80-140 Hz
-    harmonic_bpf_l: SvfFilter<f64>,
-    harmonic_bpf_r: SvfFilter<f64>,
-    // DC blocker states for the non-linear asymmetric shaper
-    dc_x1_l: f64,
-    dc_y1_l: f64,
-    dc_x1_r: f64,
-    dc_y1_r: f64,
+    /// Front-pair channel cores (the historical left/right state).
+    channels: [MonoBass; 2],
+    /// Channel cores for channels 2..MAX_CHANNELS.
+    extra: Vec<MonoBass>,
     /// Sample-rate invariant DC blocker pole: R = exp(-2*pi * 10 Hz / fs).
     dc_pole: f64,
     sample_rate: f32,
@@ -129,20 +217,10 @@ impl BassEnhancer {
         };
         let mut enhancer = Self {
             params: BassEnhancerParams::default(),
-            crossover_l: SvfFilter::new(sr as f64),
-            crossover_r: SvfFilter::new(sr as f64),
-            crossover_lp2_l: SvfFilter::new(sr as f64),
-            crossover_lp2_r: SvfFilter::new(sr as f64),
-            crossover_hp2_l: SvfFilter::new(sr as f64),
-            crossover_hp2_r: SvfFilter::new(sr as f64),
-            subsonic_l: SvfFilter::new(sr as f64),
-            subsonic_r: SvfFilter::new(sr as f64),
-            harmonic_bpf_l: SvfFilter::new(sr as f64),
-            harmonic_bpf_r: SvfFilter::new(sr as f64),
-            dc_x1_l: 0.0,
-            dc_y1_l: 0.0,
-            dc_x1_r: 0.0,
-            dc_y1_r: 0.0,
+            channels: [MonoBass::new(sr as f64), MonoBass::new(sr as f64)],
+            extra: (0..crate::buffer::MAX_CHANNELS - 2)
+                .map(|_| MonoBass::new(sr as f64))
+                .collect(),
             dc_pole: (-std::f64::consts::TAU * 10.0 / (sr as f64).max(1000.0)).exp(),
             sample_rate: sr,
         };
@@ -182,41 +260,19 @@ impl BassEnhancer {
             sample_rate
         };
         self.sample_rate = sr;
-        self.crossover_l = SvfFilter::new(sr as f64);
-        self.crossover_r = SvfFilter::new(sr as f64);
-        self.crossover_lp2_l = SvfFilter::new(sr as f64);
-        self.crossover_lp2_r = SvfFilter::new(sr as f64);
-        self.crossover_hp2_l = SvfFilter::new(sr as f64);
-        self.crossover_hp2_r = SvfFilter::new(sr as f64);
-        self.subsonic_l = SvfFilter::new(sr as f64);
-        self.subsonic_r = SvfFilter::new(sr as f64);
-        self.harmonic_bpf_l = SvfFilter::new(sr as f64);
-        self.harmonic_bpf_r = SvfFilter::new(sr as f64);
+        self.channels = [MonoBass::new(sr as f64), MonoBass::new(sr as f64)];
+        self.extra = (0..crate::buffer::MAX_CHANNELS - 2)
+            .map(|_| MonoBass::new(sr as f64))
+            .collect();
         self.recompute_filters();
     }
 
     fn recompute_filters(&mut self) {
         let co_hz = self.params.crossover_hz.clamp(40.0, 200.0) as f64;
         let sub_hz = self.params.subsonic_cut_hz.clamp(15.0, 50.0) as f64;
-
-        let q_butterworth = std::f64::consts::FRAC_1_SQRT_2;
-        // LR4: both cascaded sections share the cutoff and the Butterworth Q.
-        self.crossover_l.set_params(co_hz, q_butterworth);
-        self.crossover_r.set_params(co_hz, q_butterworth);
-        self.crossover_lp2_l.set_params(co_hz, q_butterworth);
-        self.crossover_lp2_r.set_params(co_hz, q_butterworth);
-        self.crossover_hp2_l.set_params(co_hz, q_butterworth);
-        self.crossover_hp2_r.set_params(co_hz, q_butterworth);
-
-        self.subsonic_l.set_params(sub_hz, q_butterworth);
-        self.subsonic_r.set_params(sub_hz, q_butterworth);
-
-        // Below 160 Hz: that is the low-mid "mud" region, and the audible
-        // second harmonic of an 80 Hz fundamental used to land squarely in it.
-        self.harmonic_bpf_l
-            .set_params(HARMONIC_CENTER_HZ, HARMONIC_Q);
-        self.harmonic_bpf_r
-            .set_params(HARMONIC_CENTER_HZ, HARMONIC_Q);
+        for channel in self.channels.iter_mut().chain(self.extra.iter_mut()) {
+            channel.set_tuning(co_hz, sub_hz);
+        }
 
         // Calculate sample-rate invariant DC blocker pole:
         // Discrete 1-pole filter: y[n] = x[n] - x[n-1] + R * y[n-1].
@@ -227,25 +283,32 @@ impl BassEnhancer {
             .clamp(0.9, 0.9999);
     }
 
-    /// Reset state memories.
+    /// Reset state memories (every channel core).
     pub fn reset(&mut self) {
-        self.crossover_l.reset();
-        self.crossover_r.reset();
-        self.crossover_lp2_l.reset();
-        self.crossover_lp2_r.reset();
-        self.crossover_hp2_l.reset();
-        self.crossover_hp2_r.reset();
-        self.subsonic_l.reset();
-        self.subsonic_r.reset();
-        self.harmonic_bpf_l.reset();
-        self.harmonic_bpf_r.reset();
-        self.dc_x1_l = 0.0;
-        self.dc_y1_l = 0.0;
-        self.dc_x1_r = 0.0;
-        self.dc_y1_r = 0.0;
+        for channel in self.channels.iter_mut().chain(self.extra.iter_mut()) {
+            channel.reset();
+        }
     }
 
-    /// Process a stereo sample pair in `f64`.
+    /// The mono core serving channel `ch`.
+    fn channel_mut(&mut self, ch: usize) -> &mut MonoBass {
+        match ch {
+            0 => &mut self.channels[0],
+            1 => &mut self.channels[1],
+            _ => {
+                let idx = ch - 2;
+                if idx < self.extra.len() {
+                    &mut self.extra[idx]
+                } else {
+                    &mut self.channels[0]
+                }
+            }
+        }
+    }
+
+    /// Process a stereo sample pair in `f64`. Each side runs through its
+    /// own [`MonoBass`] core with the identical arithmetic the previous
+    /// hand-unrolled pair used, so the stereo result is unchanged.
     #[inline(always)]
     pub fn process_sample(&mut self, left: f64, right: f64) -> (f64, f64) {
         if !self.params.enabled {
@@ -257,63 +320,11 @@ impl BassEnhancer {
             return (0.0, 0.0);
         }
 
-        let drive = self.params.drive.clamp(0.1, 8.0) as f64;
-        let h_mix = self.params.harmonics_mix.clamp(0.0, 2.0) as f64;
-        let sub_mix = self.params.direct_sub_mix.clamp(0.0, 1.0) as f64;
-
-        // 1. LR4 crossover split, section A: its LP output seeds the sub
-        // chain and its HP output seeds the dry chain (see the struct docs
-        // for why the split is 4th-order).
-        let (sub1_l, _, dry1_l, _) = self.crossover_l.process_multimode(left);
-        let (sub1_r, _, dry1_r, _) = self.crossover_r.process_multimode(right);
-
-        // 2. LR4 section B: each path cascades a second identical section.
-        let (sub2_l, _, _, _) = self.crossover_lp2_l.process_multimode(sub1_l);
-        let (sub2_r, _, _, _) = self.crossover_lp2_r.process_multimode(sub1_r);
-        let (_, _, dry_l, _) = self.crossover_hp2_l.process_multimode(dry1_l);
-        let (_, _, dry_r, _) = self.crossover_hp2_r.process_multimode(dry1_r);
-
-        // 3. Highpass sub-bass to remove subsonic rumble
-        let rumble_free_l = self.subsonic_l.process(sub2_l, SvfMode::HighPass);
-        let rumble_free_r = self.subsonic_r.process(sub2_r, SvfMode::HighPass);
-
-        // 4. Generate bounded 2nd (warm octave) and 3rd (punch) harmonics.
-        // Strictly even `(t2 * t2)` produces genuine octave harmonics (DC removed below)
-        // instead of odd-symmetric distortion, while `tanh` keeps gain bounded at max drive.
-        let xl = rumble_free_l * drive;
-        let xr = rumble_free_r * drive;
-
-        let t2_l = (xl * 0.85).tanh();
-        let t3_l = (xl * 0.75).tanh();
-        let sat_l = 0.55 * (t2_l * t2_l) + 0.45 * (t3_l * t3_l * t3_l);
-
-        let t2_r = (xr * 0.85).tanh();
-        let t3_r = (xr * 0.75).tanh();
-        let sat_r = 0.55 * (t2_r * t2_r) + 0.45 * (t3_r * t3_r * t3_r);
-
-        // 5. Sample-rate invariant DC Blocker on generated harmonics with denormal flushing
-        let dc_l =
-            crate::buffer::flush_denormal_f64(sat_l - self.dc_x1_l + self.dc_pole * self.dc_y1_l);
-        self.dc_x1_l = crate::buffer::flush_denormal_f64(sat_l);
-        self.dc_y1_l = if dc_l.is_finite() { dc_l } else { 0.0 };
-
-        let dc_r =
-            crate::buffer::flush_denormal_f64(sat_r - self.dc_x1_r + self.dc_pole * self.dc_y1_r);
-        self.dc_x1_r = crate::buffer::flush_denormal_f64(sat_r);
-        self.dc_y1_r = if dc_r.is_finite() { dc_r } else { 0.0 };
-
-        // 6. Bandpass the harmonics into the audible 80-140 Hz punch range
-        let (_, harm_l, _, _) = self.harmonic_bpf_l.process_multimode(self.dc_y1_l);
-        let (_, harm_r, _, _) = self.harmonic_bpf_r.process_multimode(self.dc_y1_r);
-
-        // 7. Sum: Dry Highs + Direct Sub (scaled) + Synthesized Harmonics
-        let out_l = dry_l + (rumble_free_l * sub_mix) + (harm_l * h_mix);
-        let out_r = dry_r + (rumble_free_r * sub_mix) + (harm_r * h_mix);
-
-        let final_l = if out_l.is_finite() { out_l } else { 0.0 };
-        let final_r = if out_r.is_finite() { out_r } else { 0.0 };
-
-        (final_l, final_r)
+        let params = self.params;
+        let dc_pole = self.dc_pole;
+        let out_l = self.channels[0].process(left, &params, dc_pole);
+        let out_r = self.channels[1].process(right, &params, dc_pole);
+        (out_l, out_r)
     }
 
     /// Process a block of stereo frames in place.
@@ -341,6 +352,72 @@ impl BassEnhancer {
             right[i] = out_r;
         }
     }
+
+    /// Process a planar block of any channel count in native f64. Two
+    /// channels delegates to [`Self::process_block_f64`] untouched; beyond
+    /// the front pair each channel runs its own [`MonoBass`] core. A
+    /// non-finite sample resets only its own channel (and emits silence
+    /// for that sample), mirroring the stereo reset policy per channel.
+    pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {
+        if !self.params.enabled {
+            return;
+        }
+        let channels = planes.len();
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block_f64(front[0], rest[0]);
+            return;
+        }
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        let params = self.params;
+        let dc_pole = self.dc_pole;
+        for ch in 0..channels {
+            let channel = self.channel_mut(ch);
+            for sample in planes[ch].iter_mut().take(n) {
+                if !sample.is_finite() {
+                    channel.reset();
+                    *sample = 0.0;
+                } else {
+                    *sample = channel.process(*sample, &params, dc_pole);
+                }
+            }
+        }
+    }
+
+    /// Planar-block twin of [`Self::process_planes_block_f64`] in f32.
+    /// Two channels delegates to [`Self::process_block`] untouched.
+    pub fn process_planes_block(&mut self, planes: &mut [&mut [f32]]) {
+        if !self.params.enabled {
+            return;
+        }
+        let channels = planes.len();
+        if channels == 2 {
+            let (front, rest) = planes.split_at_mut(1);
+            self.process_block(front[0], rest[0]);
+            return;
+        }
+        if channels == 0 {
+            return;
+        }
+        let n = planes.iter().map(|p| p.len()).min().unwrap_or(0);
+        let params = self.params;
+        let dc_pole = self.dc_pole;
+        for ch in 0..channels {
+            let channel = self.channel_mut(ch);
+            for sample in planes[ch].iter_mut().take(n) {
+                let x = *sample as f64;
+                if !x.is_finite() {
+                    channel.reset();
+                    *sample = 0.0;
+                } else {
+                    *sample = channel.process(x, &params, dc_pole) as f32;
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -355,6 +432,39 @@ mod tests {
         let (out_l, out_r) = be.process_sample(0.5, -0.5);
         assert_eq!(out_l, 0.5);
         assert_eq!(out_r, -0.5);
+    }
+
+    #[test]
+    fn multichannel_planes_generate_harmonics_on_every_channel() {
+        let mut be = BassEnhancer::new(48000.0);
+        be.params.enabled = true;
+        be.params.drive = 2.0;
+        be.params.harmonics_mix = 0.5;
+        be.params.direct_sub_mix = 0.0;
+
+        let n = 4800;
+        let make_plane = || {
+            (0..n)
+                .map(|i| (2.0 * std::f64::consts::PI * 40.0 * i as f64 / 48000.0).sin())
+                .collect::<Vec<f64>>()
+        };
+        let mut p0 = make_plane();
+        let mut p1 = make_plane();
+        let mut p2 = make_plane();
+        let mut p3 = make_plane();
+        let mut refs: [&mut [f64]; 4] = [&mut p0, &mut p1, &mut p2, &mut p3];
+        be.process_planes_block_f64(&mut refs);
+        for (ch, plane) in [&p0, &p1, &p2, &p3].iter().enumerate() {
+            let peak = plane[n / 2..]
+                .iter()
+                .map(|s| s.abs())
+                .fold(0.0f64, f64::max);
+            assert!(
+                peak > 0.05,
+                "channel {ch} must synthesise harmonics from the 40 Hz fundamental: {peak}"
+            );
+            assert!(plane.iter().all(|s| s.is_finite()), "channel {ch} finite");
+        }
     }
 
     #[test]
@@ -471,7 +581,7 @@ mod tests {
             for i in 0..n {
                 let t = i as f64 / sr;
                 let x = (std::f64::consts::TAU * freq_hz * t).sin();
-                let (_, band, _, _) = be.harmonic_bpf_l.process_multimode(x);
+                let (_, band, _, _) = be.channels[0].harmonic_bpf.process_multimode(x);
                 if i >= start {
                     sum_sq += band * band;
                 }

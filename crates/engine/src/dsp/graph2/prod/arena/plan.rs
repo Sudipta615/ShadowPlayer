@@ -32,7 +32,8 @@ pub(crate) enum PlanId {
 pub(crate) enum StepScope {
     /// Run on every plane of the block (preamp, loudness, volume, seek_fade, routing).
     AllChannels,
-    /// Run on the front L/R pair only (stereo-linked stages: eq … timestretch).
+    /// Run on the front L/R pair only (the stereo-defined stages:
+    /// balance, crossfeed, stereo enhancer).
     FrontPair,
 }
 
