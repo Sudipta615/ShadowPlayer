@@ -529,6 +529,9 @@ pub(super) fn render_color_studio(ui: &mut egui::Ui, state: &mut ThemeEditorStat
                                 Stroke::new(1.0, theme.border_subtle),
                                 egui::StrokeKind::Inside,
                             );
+                            sw_resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(egui::Role::Button, true, name)
+                            });
                             if sw_resp.on_hover_text(name).clicked() {
                                 current_color = swatch_col;
                                 color_changed = true;
@@ -590,6 +593,11 @@ pub(super) fn color_picker_row(
                     )
                 },
             );
+            // Clickable text that selects a token: expose it as a button, not
+            // as an inert label.
+            label_resp
+                .inner
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
             if label_resp.inner.clicked() {
                 select_requested = true;
             }

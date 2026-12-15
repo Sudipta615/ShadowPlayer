@@ -86,3 +86,28 @@ fn the_icon_only_info_button_is_named_in_the_accessibility_tree() {
         "the info button is named after its content, got {buttons:?}"
     );
 }
+
+/// A glyph button carries its sentence, not its glyph, into the tree.
+#[test]
+fn a_glyph_button_is_named_by_its_sentence() {
+    let nodes = accessibility_tree(|ui| {
+        ui::components::glyph_button::small_button(ui, "×", "Remove");
+    });
+
+    let buttons: Vec<&(egui::accesskit::Role, Option<String>)> = nodes
+        .iter()
+        .filter(|(role, _)| *role == egui::accesskit::Role::Button)
+        .collect();
+    assert!(
+        buttons
+            .iter()
+            .any(|(_, label)| label.as_deref() == Some("Remove")),
+        "the button is named by its sentence, got {buttons:?}"
+    );
+    assert!(
+        !buttons
+            .iter()
+            .any(|(_, label)| label.as_deref() == Some("×")),
+        "the glyph itself is not the name, got {buttons:?}"
+    );
+}

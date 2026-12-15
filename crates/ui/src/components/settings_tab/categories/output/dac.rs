@@ -1,5 +1,6 @@
 //! DAC correction profiles.
 
+use crate::components::glyph_button;
 use crate::components::settings_tab::widgets::{
     card_header, pill_btn, setting_card, setting_item, setting_item_toggle,
 };
@@ -72,7 +73,7 @@ pub(super) fn render_dac_correction_card(
                                         .suffix(" Hz"),
                                 )
                                 .changed();
-                            if ui.small_button("×").clicked() {
+                            if glyph_button::small_button(ui, "×", tr!("Remove")).clicked() {
                                 remove = Some(index);
                             }
                         });

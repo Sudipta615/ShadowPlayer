@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Accessibility hardening.** Anonymous interactive nodes were fixed (the
+  right-panel Queue/Lyrics tabs, the EQ value editors, the theme editor's
+  swatches and token labels), and glyph-only buttons (`×`, `↑`, `↓`) now go
+  through one helper that pairs the glyph with its translated sentence.
+  `docs/ACCESSIBILITY.md` records the policy, the tested guarantees and the
+  known gaps.
 - **Application façade decomposition (Phase 2).** `ShadowPlayerApp` no longer
   owns fourteen repository handles or seventeen service handles as individual
   fields; they live in `app::repos::Repos` and `app::services::Services`, and

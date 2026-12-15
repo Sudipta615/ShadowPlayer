@@ -3,6 +3,7 @@
 use super::super::columns::{ColumnPreset, SongColumn};
 use super::super::prefs::QuickFilter;
 use super::super::SongsTableAction;
+use crate::components::glyph_button;
 use crate::theme::Theme;
 use domain::models::SortField;
 use eframe::egui::{self, CornerRadius, Ui};
@@ -99,16 +100,22 @@ pub(super) fn render_column_preset_menu(
                                 .color(theme.text_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if idx > 0 && ui.small_button("×").clicked() {
+                            if idx > 0
+                                && glyph_button::small_button(ui, "×", tr!("Remove")).clicked()
+                            {
                                 edited.columns.remove(idx);
                                 edited.weights.remove(idx);
                                 changed = true;
                             }
-                            if idx + 1 < count && ui.small_button("↓").clicked() {
+                            if idx + 1 < count
+                                && glyph_button::small_button(ui, "↓", tr!("Move down")).clicked()
+                            {
                                 edited.move_column(idx, idx + 1);
                                 changed = true;
                             }
-                            if idx > 0 && ui.small_button("↑").clicked() {
+                            if idx > 0
+                                && glyph_button::small_button(ui, "↑", tr!("Move up")).clicked()
+                            {
                                 edited.move_column(idx, idx - 1);
                                 changed = true;
                             }

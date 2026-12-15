@@ -1,5 +1,6 @@
 //! CLAP plugin insert: what is loaded, and the way into its rack.
 
+use crate::components::glyph_button;
 use crate::components::settings_tab::widgets::{
     card_header, pill_btn, setting_card, setting_item, setting_item_toggle,
 };
@@ -156,7 +157,7 @@ pub(super) fn render_clap_plugin_card(
                                         .suffix(" ms"),
                                 )
                                 .changed();
-                            if ui.small_button("×").clicked() {
+                            if glyph_button::small_button(ui, "×", tr!("Remove")).clicked() {
                                 remove = Some(index);
                             }
                         });

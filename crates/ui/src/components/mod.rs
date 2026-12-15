@@ -39,6 +39,7 @@ pub mod eq_panel;
 pub mod folders_panel;
 pub mod fx_panel;
 pub mod genres_panel;
+pub mod glyph_button;
 pub mod icons;
 pub mod info_box;
 pub mod mini_player;

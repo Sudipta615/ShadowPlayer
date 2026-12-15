@@ -395,6 +395,11 @@ fn render_slider_card_styled(
                 )
                 .sense(Sense::click()),
             );
+            // The value is a button (it opens the inline editor), so it needs
+            // a button role and a name, not just hover text.
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, format_val(*val))
+            });
             if resp
                 .on_hover_text(tr!("Click to type exact numeric value"))
                 .clicked()
