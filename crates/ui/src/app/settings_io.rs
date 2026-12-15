@@ -213,7 +213,7 @@ impl ShadowPlayerApp {
         self.locale = preference.clone();
         crate::i18n::init(&preference);
         self.settings_dirty = true;
-        if let Some(ctx) = &self.wake_ctx {
+        if let Some(ctx) = &self.watcher_hub.wake_ctx {
             ctx.request_repaint();
         }
     }

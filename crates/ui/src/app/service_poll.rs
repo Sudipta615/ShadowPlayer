@@ -6,7 +6,7 @@ impl ShadowPlayerApp {
     /// only signals the UI thread; the actual rescan is debounced and serialised
     /// with the scanner so a slow disk never gets hammered.
     pub(super) fn rebuild_watchers(&mut self) {
-        self.watchers.clear();
+        self.watcher_hub.watchers.clear();
         let roots: Vec<PathBuf> = self
             .library_state
             .scan_roots
@@ -15,8 +15,8 @@ impl ShadowPlayerApp {
             .map(|r| r.path.clone())
             .collect();
         for root in roots {
-            let tx = self.watch_tx.clone();
-            let wake = self.wake_ctx.clone();
+            let tx = self.watcher_hub.tx.clone();
+            let wake = self.watcher_hub.wake_ctx.clone();
             let signal_root = root.clone();
             match library::LibraryWatcher::watch(&root, move |_paths| {
                 // Coalesce: the drain side debounces anyway.
@@ -25,7 +25,7 @@ impl ShadowPlayerApp {
                     ctx.request_repaint();
                 }
             }) {
-                Ok(w) => self.watchers.push(w),
+                Ok(w) => self.watcher_hub.watchers.push(w),
                 Err(e) => log::warn!("Could not watch {}: {e}", root.display()),
             }
         }
@@ -41,8 +41,8 @@ impl ShadowPlayerApp {
             .map(|r| r.path.clone())
             .collect();
         for root in roots {
-            if !self.scan_queue.contains(&root) {
-                self.scan_queue.push_back(root);
+            if !self.watcher_hub.scan_queue.contains(&root) {
+                self.watcher_hub.scan_queue.push_back(root);
             }
         }
         self.pump_scan_queue();
@@ -53,7 +53,7 @@ impl ShadowPlayerApp {
         if self.services.scanner.is_scanning() {
             return;
         }
-        if let Some(next) = self.scan_queue.pop_front() {
+        if let Some(next) = self.watcher_hub.scan_queue.pop_front() {
             self.services.scanner.start_scan(next);
         }
     }
@@ -64,21 +64,21 @@ impl ShadowPlayerApp {
         // reflected in the library database, so re-scanning would be pure
         // duplicate work — and the events trail the move by a moment, so a
         // window is needed rather than a single drain.
-        if let Some(until) = self.watch_suppress_until {
+        if let Some(until) = self.watcher_hub.suppress_until {
             if std::time::Instant::now() < until {
-                while self.watch_rx.try_recv().is_ok() {}
-                self.watch_pending = None;
+                while self.watcher_hub.rx.try_recv().is_ok() {}
+                self.watcher_hub.pending = None;
                 return;
             }
-            self.watch_suppress_until = None;
+            self.watcher_hub.suppress_until = None;
         }
 
-        while let Ok(root) = self.watch_rx.try_recv() {
-            self.watch_pending = Some((root, std::time::Instant::now()));
+        while let Ok(root) = self.watcher_hub.rx.try_recv() {
+            self.watcher_hub.pending = Some((root, std::time::Instant::now()));
         }
 
         const DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(2500);
-        if let Some((root, at)) = self.watch_pending.clone() {
+        if let Some((root, at)) = self.watcher_hub.pending.clone() {
             if at.elapsed() < DEBOUNCE {
                 return;
             }
@@ -87,11 +87,11 @@ impl ShadowPlayerApp {
             if self.services.loudness.is_running() {
                 return;
             }
-            self.watch_pending = None;
-            if !self.scan_queue.contains(&root) {
-                self.scan_queue.push_back(root);
+            self.watcher_hub.pending = None;
+            if !self.watcher_hub.scan_queue.contains(&root) {
+                self.watcher_hub.scan_queue.push_back(root);
             }
-            self.scan_toast_wanted = true;
+            self.watcher_hub.toast_wanted = true;
             self.pump_scan_queue();
         }
     }
@@ -358,8 +358,8 @@ impl ShadowPlayerApp {
             self.pump_scan_queue();
             // Only announce scans the user (or a watched folder) asked for;
             // the quiet startup catch-up should not pop a toast on every launch.
-            if self.scan_toast_wanted {
-                self.scan_toast_wanted = false;
+            if self.watcher_hub.toast_wanted {
+                self.watcher_hub.toast_wanted = false;
                 let msg = self.services.scanner.progress_text().to_string();
                 self.toasts.info(msg);
             }
@@ -512,8 +512,8 @@ impl ShadowPlayerApp {
             loudness_running: self.services.loudness.is_running(),
             import_active: self.services.import.is_active(),
             sleep_timer_armed: self.app_state.sleep_timer.is_some(),
-            watch_pending: self.watch_pending.is_some(),
-            scan_queued: !self.scan_queue.is_empty(),
+            watch_pending: self.watcher_hub.pending.is_some(),
+            scan_queued: !self.watcher_hub.scan_queue.is_empty(),
             toasts_visible: !self.toasts.is_empty(),
             background_read_pending: self.services.lyrics.is_loading()
                 || self.services.waveform.has_pending(),

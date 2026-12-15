@@ -189,7 +189,7 @@ impl ShadowPlayerApp {
         self.organize.force_rebuild();
 
         // Our own moves must not look like external edits.
-        self.watch_suppress_until =
+        self.watcher_hub.suppress_until =
             Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
 
         for failure in &relink_failures {
@@ -274,10 +274,10 @@ impl ShadowPlayerApp {
         };
         // Watch the new root from now on, and scan it once the scanner is free.
         self.rebuild_watchers();
-        if !self.scan_queue.contains(&path) {
-            self.scan_queue.push_back(path);
+        if !self.watcher_hub.scan_queue.contains(&path) {
+            self.watcher_hub.scan_queue.push_back(path);
         }
-        self.scan_toast_wanted = true;
+        self.watcher_hub.toast_wanted = true;
         self.pump_scan_queue();
     }
 }

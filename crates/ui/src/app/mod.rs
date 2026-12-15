@@ -55,6 +55,7 @@ mod service_poll;
 mod services;
 mod settings_io;
 mod shortcuts;
+mod watcher_hub;
 
 #[cfg(feature = "eval-tools")]
 use clap_eval::ClapEval;
@@ -62,6 +63,7 @@ use library_actions::load_playlist_tracks;
 use repos::Repos;
 use services::Services;
 use settings_io::eval_holds_persistence;
+use watcher_hub::LibraryWatcherHub;
 /// Authoritative orchestrator for ShadowPlayer desktop interface
 pub struct ShadowPlayerApp {
     session: Arc<AudioSession>,
@@ -132,31 +134,14 @@ pub struct ShadowPlayerApp {
     /// Whether playback was running on the previous frame (sleep-timer edge detection).
     prev_playing: bool,
 
-    /// Live filesystem watchers, one per scan root. Dropping one stops watching,
-    /// so they must be kept alive for the life of the app.
-    watchers: Vec<library::LibraryWatcher>,
-    /// Roots reported as changed by the watchers, drained on the UI thread.
-    watch_rx: crossbeam::channel::Receiver<PathBuf>,
-    /// Sender handed to each watcher (kept so watchers can be rebuilt).
-    watch_tx: crossbeam::channel::Sender<PathBuf>,
-    /// A watched root that changed, pending a debounced rescan.
-    watch_pending: Option<(PathBuf, std::time::Instant)>,
-    /// Roots still to scan (startup catch-up and watcher-triggered rescans).
-    scan_queue: std::collections::VecDeque<PathBuf>,
-    /// Whether the next completed scan deserves a notification (user- or
-    /// watcher-initiated) or should stay silent (startup catch-up).
-    scan_toast_wanted: bool,
-    /// Context used to wake the idle UI loop when a watched file changes.
-    wake_ctx: Option<egui::Context>,
+    /// Filesystem watching, debounce, and the pending scan queue.
+    watcher_hub: LibraryWatcherHub,
     /// Playlist staged for export, written once the save dialog returns.
     pending_playlist_export: Option<(String, Vec<library::M3uEntry>, library::PlaylistFormat)>,
     /// Duplicate-track finder state.
     duplicates: DuplicatesState,
     /// Batch organize / rename state.
     organize: OrganizeState,
-    /// Watcher events are ignored until this instant. Our own file moves would
-    /// otherwise look like external changes and start a needless rescan.
-    watch_suppress_until: Option<std::time::Instant>,
     /// Frames left in which to ask the engine for the CLAP rack view at
     /// startup. A plugin restored from the engine's own config only becomes
     /// visible once the graph has been rebuilt, which happens on the engine's
@@ -223,7 +208,7 @@ impl ShadowPlayerApp {
 
         let services = Services::new(&db, &_cc.egui_ctx, control_service);
         let recommendation_state = RecommendationState::default();
-        let (watch_tx, watch_rx) = crossbeam::channel::unbounded::<PathBuf>();
+        let watcher_hub = LibraryWatcherHub::new(Some(_cc.egui_ctx.clone()));
 
         let mut theme_manager = ThemeManager::new(&data_dir);
         let _ = theme_manager.write_example_theme();
@@ -272,17 +257,10 @@ impl ShadowPlayerApp {
             prev_track_id: None,
             prev_playing: false,
 
-            watchers: Vec::new(),
-            watch_rx,
-            watch_tx,
-            watch_pending: None,
-            scan_queue: std::collections::VecDeque::new(),
-            scan_toast_wanted: false,
-            wake_ctx: Some(_cc.egui_ctx.clone()),
+            watcher_hub,
             pending_playlist_export: None,
             duplicates: DuplicatesState::default(),
             organize: OrganizeState::default(),
-            watch_suppress_until: None,
             clap_refresh_frames: 0,
             #[cfg(feature = "eval-tools")]
             clap_eval: None,
