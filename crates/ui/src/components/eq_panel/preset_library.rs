@@ -10,6 +10,7 @@
 //! proportional to the visible presets rather than to the whole library.
 
 use super::{EqPanelActions, EqPanelState};
+use crate::components::glyph_button;
 use crate::theme::{font, Theme};
 use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2};
 
@@ -57,7 +58,7 @@ pub(super) fn render_preset_library(
                         .font(font(10.5))
                         .color(theme.destructive),
                 );
-                dismiss = ui.small_button("×").clicked();
+                dismiss = glyph_button::small_button(ui, "×", tr!("Close")).clicked();
             });
             if dismiss {
                 library.error = None;
@@ -188,10 +189,12 @@ pub(super) fn render_preset_library(
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui
-                                        .small_button("×")
-                                        .on_hover_text(tr!("Delete this preset"))
-                                        .clicked()
+                                    if glyph_button::small_button(
+                                        ui,
+                                        "×",
+                                        tr!("Delete this preset"),
+                                    )
+                                    .clicked()
                                     {
                                         delete_id = Some(preset.id.clone());
                                     }

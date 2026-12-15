@@ -119,6 +119,25 @@ impl<'a> RightPanel<'a> {
                         ui.make_persistent_id("right_tab_lyrics"),
                         Sense::click(),
                     );
+                    // Being keyboard-reachable is not enough: the two halves
+                    // also need a role and a name, or a screen reader sees two
+                    // anonymous clickable rectangles.
+                    q_resp.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::Role::Button,
+                            true,
+                            self.active_tab == RightTab::Queue,
+                            tr!("Queue"),
+                        )
+                    });
+                    l_resp.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::Role::Button,
+                            true,
+                            self.active_tab == RightTab::Lyrics,
+                            tr!("Lyrics"),
+                        )
+                    });
 
                     let q_hover = q_resp.hovered();
                     let l_hover = l_resp.hovered();

@@ -490,7 +490,9 @@ Deliberate product choices live in
 - **Accessibility is broad, not certified.** AccessKit is enabled, icon-only
   controls carry accessible names, and the main editing surfaces work from the
   keyboard. The app has not had a professional screen-reader audit, so the
-  keyboard remains the most thoroughly exercised path.
+  keyboard remains the most thoroughly exercised path. The policy, the tested
+  guarantees and the known gaps are in
+  [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 - **The manual is translated, the settings descriptions are display-only.**
   Seven interface catalogues ship — English, German, French, Spanish,
   Japanese, Chinese, and Hindi — and all seven carry a complete set of
