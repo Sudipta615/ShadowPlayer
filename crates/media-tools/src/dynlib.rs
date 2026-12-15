@@ -15,6 +15,10 @@ pub(crate) fn open(
 ) -> Result<libloading::Library, MediaError> {
     let mut details = Vec::new();
     for candidate in candidates {
+        // SAFETY: loading a shared library runs its initialisers, and its
+        // symbols stay valid only while it is loaded. The candidates are fixed
+        // system library names, and the returned `Library` is owned by the
+        // caller's symbol table for as long as any symbol from it is used.
         match unsafe { libloading::Library::new(candidate) } {
             Ok(lib) => return Ok(lib),
             Err(error) => details.push(format!("{candidate}: {error}")),

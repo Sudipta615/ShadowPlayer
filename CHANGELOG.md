@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **FFI safety audit.** Every `unsafe` block in `media-tools` (31 across CD
+  ripping, transcoding and dynamic loading) now carries a `SAFETY`
+  justification, and the libsndfile writer rejects a zero-channel output
+  instead of dividing by it later.
 - **Panic policy.** `unwrap`/`expect` are linted (`unwrap_used`,
   `expect_used`) in shipped code, with tests exempt through `clippy.toml`.
   The 29 production sites were audited and fixed, and background workers

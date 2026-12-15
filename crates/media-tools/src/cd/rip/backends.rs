@@ -38,6 +38,10 @@ impl Cdda {
         };
         let cdda = dynlib::open("CD extraction", "libcdio_cdda", &cdda_names)?;
         let cdio = dynlib::open("CD extraction", "libcdio", &cdio_names)?;
+        // SAFETY: `Library::get` is unsafe because the caller must know each
+        // symbol's true signature. The types passed to `sym!` are
+        // libcdio_cdda's declared C prototypes, and both libraries are kept
+        // alive in the returned struct.
         unsafe {
             macro_rules! sym {
                 ($lib:expr, $name:literal, $ty:ty) => {
@@ -89,8 +93,15 @@ impl Cdda {
             MediaError::InvalidInput("the CD device path contains a NUL byte".to_string())
         })?;
         let mut message: *mut c_char = std::ptr::null_mut();
+        // SAFETY: `c_device` is NUL-terminated and alive across the call;
+        // libcdio owns any `message` it writes, and the out-parameter is the
+        // documented way to receive it.
         let raw = unsafe { (self.identify)(c_device.as_ptr(), 0, &mut message) };
         if !message.is_null() {
+            // SAFETY: libcdio allocated `message` with the C allocator and
+            // documents it as the caller's to free. This assumes the library
+            // and the process share one C runtime (true for the system
+            // libraries on the supported platforms).
             unsafe {
                 unsafe extern "C" {
                     fn free(pointer: *mut c_void);
@@ -104,8 +115,12 @@ impl Cdda {
                 device.display()
             )));
         }
+        // SAFETY: `raw` is the non-null drive handle libcdio just identified;
+        // open either returns a live handle (checked below) or null.
         let opened = unsafe { (self.open)(raw) };
         if opened.is_null() {
+            // SAFETY: `raw` is live and not owned by anything else yet; close
+            // consumes it on the failure path.
             unsafe { (self.close)(raw) };
             return Err(MediaError::Cd(format!(
                 "cannot open {} for audio extraction",
@@ -139,6 +154,8 @@ impl Paranoia {
             };
             let refs: Vec<&str> = names.iter().map(String::as_str).collect();
             if let Ok(candidate) = dynlib::open("CD extraction", "libcdio_paranoia", &refs) {
+                // SAFETY: the symbol is only probed for existence; the type
+                // `*mut c_void` is never called through this lookup.
                 if unsafe { candidate.get::<*mut c_void>(b"cdio_paranoia_read\0") }.is_ok() {
                     library = Some(candidate);
                     break;
@@ -150,6 +167,8 @@ impl Paranoia {
             library: "libcdio_paranoia",
             detail: "the paranoia API was not exported by any installed CD library".to_string(),
         })?;
+        // SAFETY: the `sym!` types are libcdio_paranoia's declared C
+        // prototypes, and `library` is moved into the returned struct.
         unsafe {
             macro_rules! sym {
                 ($name:literal, $ty:ty) => {

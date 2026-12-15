@@ -42,6 +42,10 @@ impl SndFile {
         };
         let borrowed: Vec<&str> = names.iter().map(String::as_str).collect();
         let library = dynlib::open("Transcoding", "libsndfile", &borrowed)?;
+        // SAFETY: `Library::get` is unsafe because the caller must know the
+        // symbol's true signature. Each type below is libsndfile's declared C
+        // prototype for that symbol, and `library` is kept alive in
+        // `_library` for as long as the function pointers are used.
         unsafe {
             let open = *library
                 .get::<unsafe extern "C" fn(*const c_char, c_int, *mut SfInfo) -> *mut c_void>(
@@ -74,6 +78,9 @@ impl SndFile {
     }
 
     fn error_message(&self, handle: *mut c_void) -> String {
+        // SAFETY: `handle` is null or a live handle owned by the caller;
+        // sf_strerror accepts null and returns a NUL-terminated string owned
+        // by libsndfile, which is only read while the library is loaded.
         unsafe {
             let pointer = (self.strerror)(handle);
             if pointer.is_null() {
@@ -111,6 +118,11 @@ impl SndFileWriter {
         sample_rate: u32,
         format: OutputFormat,
     ) -> Result<Self, MediaError> {
+        if channels == 0 {
+            return Err(MediaError::InvalidInput(
+                "an output file needs at least one channel".to_string(),
+            ));
+        }
         let api = SndFile::load()?;
         let format_code = format.libsndfile_format()?;
         let path_text = path.to_string_lossy().into_owned();
@@ -125,6 +137,8 @@ impl SndFileWriter {
             sections: 0,
             seekable: 0,
         };
+        // SAFETY: `info` is an initialised stack value matching SfInfo's C
+        // layout; sf_format_check only reads it.
         let supported = unsafe { (api.format_check)(&mut info) };
         if supported == 0 {
             return Err(MediaError::Encode {
@@ -137,6 +151,9 @@ impl SndFileWriter {
                 ),
             });
         }
+        // SAFETY: `c_path` is NUL-terminated and alive across the call, `info`
+        // is initialised, and the returned handle is checked for null before
+        // it is stored.
         let handle = unsafe { (api.open)(c_path.as_ptr(), SFM_WRITE, &mut info) };
         if handle.is_null() {
             return Err(MediaError::Encode {
@@ -161,6 +178,8 @@ impl SndFileWriter {
             if frames == 0 {
                 break;
             }
+            // SAFETY: `handle` is live until close, and the slice holds at
+            // least `frames * channels` interleaved samples.
             let wrote = unsafe {
                 (self.api.writef_float)(self.handle, samples[written..].as_ptr(), frames as i64)
             };
@@ -183,6 +202,8 @@ impl SndFileWriter {
     }
 
     pub(super) fn finish(mut self) -> Result<(), MediaError> {
+        // SAFETY: `handle` is live and non-null here; close consumes it and the
+        // field is nulled immediately after so `Drop` cannot close it twice.
         let close_result = unsafe { (self.api.close)(self.handle) };
         self.handle = std::ptr::null_mut();
         if close_result != 0 {
@@ -198,6 +219,8 @@ impl SndFileWriter {
 impl Drop for SndFileWriter {
     fn drop(&mut self) {
         if !self.handle.is_null() {
+            // SAFETY: `handle` is non-null (checked) and owned by this writer;
+            // close consumes it, and it is nulled so it cannot be closed twice.
             unsafe {
                 (self.api.close)(self.handle);
             }
