@@ -392,6 +392,10 @@ jobs:
     defaults:
       run:
         working-directory: crates/engine
+    # rust-toolchain.toml pins the repository to a stable release; cargo-fuzz
+    # needs nightly, so select it for every step in this job.
+    env:
+      RUSTUP_TOOLCHAIN: nightly
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -624,3 +628,58 @@ jobs:
               --errors-for-leak-kinds=definite --show-leak-kinds=definite \
               "$bin" --test-threads=1
           done < binaries.txt
+
+  # Miri finds undefined behaviour that ordinary tests cannot: out-of-bounds
+  # reads, invalid aliasing, uninitialised memory. Scoped to the crates that do
+  # no FFI, because Miri cannot execute foreign code.
+  miri:
+    name: Miri (pure player crates)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
+        with:
+          components: miri, rust-src
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      # The filesystem-identity tests use real OS file semantics that Miri
+      # does not fully implement; they are not the UB surface this job targets.
+      - name: Undefined-behaviour check
+        env:
+          MIRIFLAGS: "-Zmiri-disable-isolation"
+        run: >
+          cargo +nightly miri test -p domain -p lyrics -p search --lib
+          -- --skip file_identity
+
+  # The engine's fuzz job covers its decoders; these are the player's own
+  # parsers (playlists, CUE virtual paths, lyrics). Scheduled, like the
+  # engine's, because ten minutes per target is not a per-push cost.
+  player-fuzz:
+    name: Player fuzz
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    env:
+      RUSTUP_TOOLCHAIN: nightly
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
+        with:
+          components: rust-src
+
+      - uses: taiki-e/install-action@82fc405565b9cf90abfe700ba43b4751ce2fe422 # cargo-fuzz
+
+      - name: Fuzz the parsers
+        run: |
+          for target in lyrics_fuzz cue_fuzz playlist_fuzz; do
+            cargo fuzz run "$target" -- -max_total_time=300
+          done
+        working-directory: fuzz

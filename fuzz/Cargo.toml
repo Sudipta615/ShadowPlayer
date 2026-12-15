@@ -1,0 +1,40 @@
+[package]
+name = "shadowplayer-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# cargo-fuzz convention: the fuzz crate is its own workspace so it builds
+# out-of-tree with its own lockfile (same shape as crates/engine/fuzz).
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+domain = { path = "../crates/domain" }
+library = { path = "../crates/library" }
+lyrics = { path = "../crates/lyrics" }
+
+[[bin]]
+name = "lyrics_fuzz"
+path = "fuzz_targets/lyrics_fuzz.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cue_fuzz"
+path = "fuzz_targets/cue_fuzz.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "playlist_fuzz"
+path = "fuzz_targets/playlist_fuzz.rs"
+test = false
+doc = false
+bench = false
+
