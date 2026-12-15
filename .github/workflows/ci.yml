@@ -527,10 +527,11 @@ jobs:
       - uses: taiki-e/install-action@41e135bca37b18b5a9cc134855b5b3bccbedbf26 # cargo-llvm-cov
 
       # The floors are deliberately below today's measured values (player
-      # 34.1% lines, engine 72.3%): they exist to stop a large untested module
-      # landing silently, not to force the UI's rendering code to 70%.
+      # 34.2% lines, engine 72.3%): they exist to stop a large untested module
+      # landing silently, not to force the UI's rendering code to 70%. Raise a
+      # floor when a measurement justifies it; never lower one to land code.
       - name: Player workspace coverage floor
-        run: cargo llvm-cov --workspace --lib --fail-under-lines 30 --summary-only
+        run: cargo llvm-cov --workspace --lib --fail-under-lines 33 --summary-only
 
       - name: Engine coverage floor
         working-directory: crates/engine
