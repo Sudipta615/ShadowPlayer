@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Matrix-FIR worker affinity (engine).** `ChannelRoutingConfig` gains
+  `fir_workers_pinned`: when set, the matrix-FIR helpers are pinned to
+  distinct cores if the OS allows it (a refused pin leaves them unpinned).
+  This moves one boundary out of the engine's known limitations; GPU
+  convolution and user-selectable block sizing remain unimplemented.
 - **Accessibility hardening.** Anonymous interactive nodes were fixed (the
   right-panel Queue/Lyrics tabs, the EQ value editors, the theme editor's
   swatches and token labels), and glyph-only buttons (`×`, `↑`, `↓`) now go

@@ -546,6 +546,7 @@ fn the_matrix_fir_stage_allocates_nothing_while_processing_blocks() {
     trimmer.set_config(&config::ChannelTrimConfig::default(), 48_000.0);
     let path = path.display().to_string();
     trimmer.set_routing(&config::ChannelRoutingConfig {
+        fir_workers_pinned: false,
         enabled: true,
         matrix: Vec::new(),
         fir_routes: (0..4)

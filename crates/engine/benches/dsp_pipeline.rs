@@ -450,6 +450,7 @@ fn bench_matrix_fir(c: &mut Criterion) {
             enabled: true,
             matrix: Vec::new(),
             fir_routes: route_configs,
+            fir_workers_pinned: false,
         });
         assert!(trimmer.is_active(8));
         let mut planes: Vec<Vec<f32>> = (0..8)

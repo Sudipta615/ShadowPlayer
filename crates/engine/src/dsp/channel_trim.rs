@@ -196,6 +196,7 @@ impl MatrixFirPool {
     fn new(
         routes: Vec<MatrixFirRoute>,
         worker_count: usize,
+        pin_workers: bool,
     ) -> Result<(Vec<MatrixFirRoute>, Self), std::io::Error> {
         debug_assert!(routes.len() >= 2);
         debug_assert!(worker_count >= 1);
@@ -243,16 +244,36 @@ impl MatrixFirPool {
                 ..MatrixFirJob::idle()
             }),
         });
+        // Choose the cores once on the control path: the workers must not
+        // discover them at run time. The first allowed core stays with the
+        // audio thread, so helpers start at index 1.
+        let cores = if pin_workers {
+            crate::output::rt_thread::allowed_cores()
+        } else {
+            Vec::new()
+        };
         let mut workers = Vec::with_capacity(worker_count);
         for (worker_index, routes) in worker_routes.into_iter().enumerate() {
             if routes.is_empty() {
                 continue;
             }
+            let worker_core = pin_workers.then(|| {
+                if cores.is_empty() {
+                    worker_index + 1
+                } else {
+                    cores[(worker_index + 1) % cores.len()]
+                }
+            });
             let shared_ref = Arc::clone(&shared);
             let spawn = std::thread::Builder::new()
                 .name(format!("matrix-fir-{worker_index}"))
                 .stack_size(256 * 1024)
-                .spawn(move || matrix_fir_worker_loop(shared_ref, routes));
+                .spawn(move || {
+                    if let Some(core) = worker_core {
+                        let _ = crate::output::rt_thread::pin_current_thread_to_core(core);
+                    }
+                    matrix_fir_worker_loop(shared_ref, routes);
+                });
             match spawn {
                 Ok(handle) => workers.push(MatrixFirWorker { handle }),
                 Err(error) => {
@@ -462,6 +483,10 @@ pub struct ChannelTrimmer {
     /// Test/benchmark override for the participant count. `None` uses the
     /// host's available parallelism.
     matrix_fir_participants: Option<usize>,
+    /// Pin helper workers to distinct cores when the OS allows it. Opt-in
+    /// through [`ChannelRoutingConfig::fir_workers_pinned`]; a refused pin is
+    /// logged and the worker keeps running unpinned.
+    matrix_fir_pin_workers: bool,
 }
 
 impl MatrixFirRoute {
@@ -568,6 +593,7 @@ impl ChannelTrimmer {
             matrix_fir_enabled: false,
             matrix_fir_parallel: true,
             matrix_fir_participants: None,
+            matrix_fir_pin_workers: false,
         };
         t.rebuild_delay_lines(MAX_CHANNELS);
         t
@@ -732,6 +758,7 @@ impl ChannelTrimmer {
         } else {
             Vec::new()
         };
+        self.matrix_fir_pin_workers = config.fir_workers_pinned;
         self.build_matrix_fir();
     }
 
@@ -845,7 +872,7 @@ impl ChannelTrimmer {
 
         let route_count = loaded.len();
         if use_parallel {
-            match MatrixFirPool::new(loaded, participants - 1) {
+            match MatrixFirPool::new(loaded, participants - 1, self.matrix_fir_pin_workers) {
                 Ok((main_routes, pool)) => {
                     self.matrix_fir_routes = main_routes;
                     self.matrix_fir_pool = Some(pool);
@@ -1231,6 +1258,7 @@ mod tests {
 
     fn fir_route(source: usize, destination: usize, path: &Path) -> ChannelRoutingConfig {
         ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: Vec::new(),
             fir_routes: vec![MatrixFirRouteConfig {
@@ -1380,6 +1408,7 @@ mod tests {
         t.set_config(&disabled(), 48_000.0);
         // Swap: dst0 = src1, dst1 = src0, dst2 = src2.
         t.set_routing(&ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: vec![
                 vec![0.0, 1.0, 0.0],
@@ -1403,6 +1432,7 @@ mod tests {
         let mut t = ChannelTrimmer::new(48_000.0);
         t.set_config(&disabled(), 48_000.0);
         t.set_routing(&ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: vec![vec![1.0, 0.0], vec![0.0, 1.0]], // 2×2, but 4 active channels
             fir_routes: Vec::new(),
@@ -1417,6 +1447,7 @@ mod tests {
     fn non_square_routing_is_rejected() {
         let mut t = ChannelTrimmer::new(48_000.0);
         t.set_routing(&ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: vec![vec![1.0, 0.0, 0.0], vec![0.0, 1.0, 0.0]],
             fir_routes: Vec::new(),
@@ -1545,6 +1576,7 @@ mod tests {
         let mut t = ChannelTrimmer::new(48_000.0);
         t.set_config(&disabled(), 48_000.0);
         t.set_routing(&ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: Vec::new(),
             fir_routes: vec![MatrixFirRouteConfig {
@@ -1589,6 +1621,7 @@ mod tests {
         let mut t = ChannelTrimmer::new(48_000.0);
         t.set_config(&disabled(), 48_000.0);
         t.set_routing(&ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: Vec::new(),
             fir_routes: vec![MatrixFirRouteConfig {
@@ -1610,6 +1643,7 @@ mod tests {
     fn matrix_fir_parallel_path_matches_single_threaded_bit_for_bit() {
         let path = temp_wav(&[1.0, 0.5, -0.25]);
         let routing = ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: Vec::new(),
             fir_routes: (0..4)
@@ -1642,6 +1676,8 @@ mod tests {
         parallel.set_config(&disabled(), 48_000.0);
         // Deterministically exercise the pool even on a one-core test host.
         parallel.matrix_fir_participants = Some(2);
+        // And the pinned path: a refused pin must not change the audio.
+        parallel.matrix_fir_pin_workers = true;
         parallel.set_routing(&routing);
         assert_eq!(parallel.matrix_fir_worker_count(), 1);
         let mut parallel_out = input;
@@ -1671,6 +1707,7 @@ mod tests {
         let mut t = ChannelTrimmer::new(48_000.0);
         t.set_config(&disabled(), 48_000.0);
         t.set_routing(&ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: Vec::new(),
             fir_routes: vec![MatrixFirRouteConfig {

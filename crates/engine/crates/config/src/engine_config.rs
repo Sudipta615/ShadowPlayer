@@ -1101,6 +1101,7 @@ mod tests {
     fn matrix_fir_routes_round_trip_and_are_optional() {
         let config = EngineConfig {
             channel_routing: crate::ChannelRoutingConfig {
+                fir_workers_pinned: true,
                 enabled: true,
                 matrix: Vec::new(),
                 fir_routes: vec![crate::MatrixFirRouteConfig {
@@ -1132,6 +1133,9 @@ mod tests {
         .unwrap();
         assert!(legacy.channel_routing.fir_routes.is_empty());
         assert_eq!(legacy.channel_routing.matrix.len(), 2);
+        // Affinity is opt-in: a config written before the field existed
+        // keeps helpers unpinned.
+        assert!(!legacy.channel_routing.fir_workers_pinned);
     }
 
     #[test]

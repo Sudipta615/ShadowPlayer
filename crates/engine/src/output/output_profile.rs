@@ -410,6 +410,7 @@ mod tests {
         p.channel_preference = Some(6);
         p.safety_ceiling_dbtp = Some(-1.0);
         p.channel_routing = Some(ChannelRoutingConfig {
+            fir_workers_pinned: false,
             enabled: true,
             matrix: vec![
                 vec![1.0, 0.0, 0.0],

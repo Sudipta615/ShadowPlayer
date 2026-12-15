@@ -990,6 +990,7 @@ fn matrix_fir_matches_the_reference_pipeline_on_the_multichannel_path() {
     };
     cfg.limiter.enabled = false;
     cfg.channel_routing = config::ChannelRoutingConfig {
+        fir_workers_pinned: false,
         enabled: true,
         matrix: Vec::new(),
         fir_routes: vec![config::MatrixFirRouteConfig {
@@ -1049,6 +1050,7 @@ fn matrix_fir_runs_on_the_stereo_path() {
     // A 2-channel route: the stage must be selected by the stereo path, not
     // only by the multichannel one.
     cfg.channel_routing = config::ChannelRoutingConfig {
+        fir_workers_pinned: false,
         enabled: true,
         matrix: Vec::new(),
         fir_routes: vec![config::MatrixFirRouteConfig {

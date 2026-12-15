@@ -1528,6 +1528,7 @@ fn test_multichannel_commands_dispatch_correctly() {
 
     // 4. ChannelRouting
     let routing_cfg = config::ChannelRoutingConfig {
+        fir_workers_pinned: false,
         enabled: true,
         matrix: vec![vec![1.0, 0.0], vec![0.0, 1.0]],
         fir_routes: Vec::new(),

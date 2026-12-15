@@ -888,6 +888,15 @@ pub struct ChannelRoutingConfig {
     /// Sparse FIR routes applied after the scalar matrix and trims.
     #[serde(default)]
     pub fir_routes: Vec<MatrixFirRouteConfig>,
+    /// Pin the matrix-FIR helper workers to distinct cores when the OS
+    /// allows it.
+    ///
+    /// Off by default: pinning helps a host that dedicates cores to audio and
+    /// hurts one that shares them with other work. A refused pin (a container
+    /// CPU set, a permission) is logged by the engine and the worker keeps
+    /// running unpinned.
+    #[serde(default)]
+    pub fir_workers_pinned: bool,
 }
 
 /// LFE management: an extra gain applied to channels whose semantic role is
