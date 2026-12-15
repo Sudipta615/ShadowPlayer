@@ -1873,15 +1873,23 @@ impl ConvolutionEngine {
     }
 
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
+        // Propagate silently: a top-level engine logs the rate change once
+        // (below via `inner`), not once per extra-channel engine.
         for extra in &mut self.extra_engines {
-            extra.set_sample_rate(sample_rate);
+            extra.set_sample_rate_inner(sample_rate, false);
         }
+        self.set_sample_rate_inner(sample_rate, true);
+    }
+
+    fn set_sample_rate_inner(&mut self, sample_rate: f32, announce: bool) {
         if (self.sample_rate - sample_rate).abs() > 0.01 {
-            log::info!(
-                "ConvolutionEngine sample rate changed: {:.0} Hz -> {:.0} Hz.",
-                self.sample_rate,
-                sample_rate
-            );
+            if announce {
+                log::info!(
+                    "ConvolutionEngine sample rate changed: {:.0} Hz -> {:.0} Hz.",
+                    self.sample_rate,
+                    sample_rate
+                );
+            }
             self.sample_rate = sample_rate;
             if self.ir_loaded {
                 if let Some(loaded_rate) = self.ir_loaded_sample_rate {
