@@ -320,7 +320,9 @@ impl ShadowPlayerApp {
                         // asserting on a plan that has not been applied yet.
                         let deadline =
                             std::time::Instant::now() + std::time::Duration::from_secs(60);
-                        while self.file_tasks.is_busy() && std::time::Instant::now() < deadline {
+                        while self.services.file_tasks.is_busy()
+                            && std::time::Instant::now() < deadline
+                        {
                             self.poll_file_tasks();
                             std::thread::sleep(std::time::Duration::from_millis(5));
                         }

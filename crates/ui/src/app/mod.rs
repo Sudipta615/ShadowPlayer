@@ -22,11 +22,8 @@ use crate::modals::{
     OrganizeState, RoomMeasurementState, SmartPlaylistEditorState,
 };
 use crate::services::{
-    ArtworkFetchService, ArtworkService, AutoEqCatalogService, AutotagService, ControlService,
-    CrossfadePreview, FileTask, FileTaskEvent, FileTaskService, ImportKind, ImportResult,
-    ImportService, LoudnessService, LyricsService, MediaToolEvent, MediaToolsService, MprisCommand,
-    MprisService, MprisSnapshot, PresetIoEvent, PresetIoService, RecommendationAnalysisService,
-    RecommendationService, ScannerService, WaveformService,
+    ControlService, FileTask, FileTaskEvent, ImportKind, ImportResult, LyricsService,
+    MediaToolEvent, MprisCommand, MprisSnapshot, PresetIoEvent,
 };
 use crate::state::{
     AppState, DspState, LibraryState, RecommendationState, SleepTimerMode, TelemetryState,
@@ -55,6 +52,7 @@ mod render;
 mod repaint_policy;
 mod repos;
 mod service_poll;
+mod services;
 mod settings_io;
 mod shortcuts;
 
@@ -62,6 +60,7 @@ mod shortcuts;
 use clap_eval::ClapEval;
 use library_actions::load_playlist_tracks;
 use repos::Repos;
+use services::Services;
 use settings_io::eval_holds_persistence;
 /// Authoritative orchestrator for ShadowPlayer desktop interface
 pub struct ShadowPlayerApp {
@@ -82,29 +81,8 @@ pub struct ShadowPlayerApp {
     dsp_track_base: Option<crate::state::ChainPreset>,
     pub zone_coordinator: playback::ZoneCoordinator,
 
-    artwork_service: ArtworkService,
-    lyrics_service: LyricsService,
-    waveform_service: WaveformService,
-    crossfade_preview: CrossfadePreview,
-    scanner_service: ScannerService,
-    import_service: ImportService,
-    /// Disk work issued from modals: tag write-back, duplicate deletion, the
-    /// batch organizer, exports. One thread, one task at a time.
-    file_tasks: FileTaskService,
-    /// Text EQ-curve import/export. Owns its own worker; the UI only polls.
-    preset_io: PresetIoService,
-    /// Decodes the embedded AutoEQ corpus on first open, off the UI thread.
-    autoeq_catalog: AutoEqCatalogService,
-    mpris_service: MprisService,
-    /// Loopback control for `shadowplayer-remote` and second-launch
-    /// activation. `None` in a multi-instance process, which owns no
-    /// transport.
-    control_service: Option<ControlService>,
-    loudness_service: LoudnessService,
-    /// Ranking worker for the local For You feed.
-    recommendation_service: RecommendationService,
-    /// Background feature-extraction worker.
-    recommendation_analysis_service: RecommendationAnalysisService,
+    /// Every background service and worker, one collaborator.
+    services: Services,
     /// Worker status, counters, and the playback edge tracker.
     recommendation_state: RecommendationState,
     /// Persistent data directory, used for non-database settings that must be
@@ -141,14 +119,10 @@ pub struct ShadowPlayerApp {
     ui_scale_grace: u8,
 
     pub theme_manager: ThemeManager,
-    pub autotag_service: AutotagService,
     pub autotag_modal: AutotagModalState,
-    pub artwork_fetch_service: ArtworkFetchService,
     pub artwork_fetch_modal: ArtworkFetchModalState,
     /// Room-correction measurement wizard.
     pub room_measurement: RoomMeasurementState,
-    /// CD ripping, transcode export, and opt-in update jobs.
-    pub media_tools_service: MediaToolsService,
     pub media_tools: crate::modals::MediaToolsModalState,
 
     /// Tracks belonging to the playlist currently selected in the manager.
@@ -247,19 +221,8 @@ impl ShadowPlayerApp {
         };
         let coordinator = PlaybackCoordinator::new(session.clone(), db.clone());
 
-        let artwork_service = ArtworkService::new();
-        let lyrics_service = LyricsService::new();
-        let waveform_service = WaveformService::new(db.clone());
-        let loudness_service = LoudnessService::new(db.clone());
-        let recommendation_service = RecommendationService::new(db.clone());
-        let recommendation_analysis_service = RecommendationAnalysisService::new(db.clone());
+        let services = Services::new(&db, &_cc.egui_ctx, control_service);
         let recommendation_state = RecommendationState::default();
-        let file_tasks = FileTaskService::new(&_cc.egui_ctx, db.clone());
-        let scanner_service = ScannerService::new(db, artwork_service.manager());
-        let import_service = ImportService::new();
-        let preset_io = PresetIoService::new();
-        let autoeq_catalog = AutoEqCatalogService::new();
-        let mpris_service = MprisService::start();
         let (watch_tx, watch_rx) = crossbeam::channel::unbounded::<PathBuf>();
 
         let mut theme_manager = ThemeManager::new(&data_dir);
@@ -267,9 +230,7 @@ impl ShadowPlayerApp {
         theme_manager.write_bundled_themes();
         theme_manager.load_all();
 
-        let autotag_service = AutotagService::new();
         let autotag_modal = AutotagModalState::default();
-        let artwork_fetch_service = ArtworkFetchService::new();
         let artwork_fetch_modal = ArtworkFetchModalState::default();
 
         let mut app = Self {
@@ -282,20 +243,7 @@ impl ShadowPlayerApp {
             dsp_track_base: None,
             zone_coordinator,
 
-            artwork_service,
-            lyrics_service,
-            waveform_service,
-            crossfade_preview: CrossfadePreview::new(),
-            scanner_service,
-            import_service,
-            file_tasks,
-            preset_io,
-            autoeq_catalog,
-            mpris_service,
-            control_service,
-            loudness_service,
-            recommendation_service,
-            recommendation_analysis_service,
+            services,
             recommendation_state,
             data_dir,
             multi_instance_allowed: false,
@@ -315,12 +263,9 @@ impl ShadowPlayerApp {
             ui_scale_grace: 0,
 
             theme_manager,
-            autotag_service,
             autotag_modal,
-            artwork_fetch_service,
             artwork_fetch_modal,
             room_measurement: RoomMeasurementState::default(),
-            media_tools_service: MediaToolsService::new(),
             media_tools: crate::modals::MediaToolsModalState::default(),
 
             playlist_editor_tracks: Vec::new(),
@@ -352,12 +297,13 @@ impl ShadowPlayerApp {
 
         // Load all persistent settings (normal, theme, EQ, DSP)
         app.load_persisted_settings();
-        app.recommendation_service
+        app.services
+            .recommendation
             .set_batch_size(app.dsp_state.settings_tab.recommendation_batch_size);
-        app.recommendation_service.refresh_stats();
+        app.services.recommendation.refresh_stats();
         // Durable presets live in their own table, not in the settings JSON.
         app.reload_eq_presets();
-        app.crossfade_preview.set_preview(
+        app.services.crossfade_preview.set_preview(
             app.dsp_state.settings_tab.crossfade_curve,
             app.dsp_state.settings_tab.crossfade_duration_secs,
         );
@@ -415,13 +361,13 @@ impl eframe::App for ShadowPlayerApp {
         // Cache lyrics for the current track. Artwork for visible rows is loaded
         // lazily by the views themselves, so no bulk preloading happens here.
         if let Some(ref t) = current_track {
-            self.lyrics_service.ensure_loaded(t);
-            self.artwork_service.ensure_loaded(&ctx, t);
+            self.services.lyrics.ensure_loaded(t);
+            self.services.artwork.ensure_loaded(&ctx, t);
         }
 
         let (active_lyrics, plain_lyrics) = current_track
             .as_ref()
-            .map(|t| self.lyrics_service.get_lyrics_shared(&t.id))
+            .map(|t| self.services.lyrics.get_lyrics_shared(&t.id))
             .unwrap_or_else(|| (std::sync::Arc::from([]), None));
         // The user's sync offset belongs to one track: reset it when the
         // track changes, then shift the lookup position by it (positive
@@ -439,7 +385,7 @@ impl eframe::App for ShadowPlayerApp {
         );
         let lyrics_source = current_track
             .as_ref()
-            .and_then(|t| self.lyrics_service.source(&t.id));
+            .and_then(|t| self.services.lyrics.source(&t.id));
 
         let playback = render::PlaybackView {
             current_track: current_track.as_ref(),

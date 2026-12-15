@@ -502,14 +502,14 @@ impl ShadowPlayerApp {
     /// Opens the native OS picker on a worker thread for files or a folder.
     pub fn request_import(&mut self, kind: ImportKind) {
         match kind {
-            ImportKind::Files => self.import_service.request_files(),
-            ImportKind::Folder => self.import_service.request_folder(),
+            ImportKind::Files => self.services.import.request_files(),
+            ImportKind::Folder => self.services.import.request_folder(),
             // SaveM3u is driven by `export_playlist_as_m3u`, and the organize
             // destination by the organizer, never from here.
-            ImportKind::Playlist => self.import_service.request_playlist(),
+            ImportKind::Playlist => self.services.import.request_playlist(),
             ImportKind::SaveM3u => {}
             ImportKind::OrganizeDestination => {}
-            ImportKind::ClapLibrary => self.import_service.request_clap_library(),
+            ImportKind::ClapLibrary => self.services.import.request_clap_library(),
         }
     }
 

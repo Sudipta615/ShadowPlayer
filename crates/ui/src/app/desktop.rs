@@ -32,11 +32,11 @@ impl ShadowPlayerApp {
     /// requests and publish the current player state to both surfaces.
     pub(super) fn handle_mpris(&mut self, ctx: &egui::Context) {
         if !self.desktop_ctx_attached {
-            if let Some(control) = &self.control_service {
+            if let Some(control) = &self.services.control {
                 control.attach_context(ctx);
             }
-            if self.mpris_service.is_active() {
-                self.mpris_service.attach_context(ctx);
+            if self.services.mpris.is_active() {
+                self.services.mpris.attach_context(ctx);
             }
             self.desktop_ctx_attached = true;
         }
@@ -66,7 +66,8 @@ impl ShadowPlayerApp {
                             cached_url.clone()
                         } else {
                             let p = self
-                                .artwork_service
+                                .services
+                                .artwork
                                 .manager()
                                 .get_cached_thumbnail_path(&t.id);
                             let url = if p.exists() {
@@ -79,7 +80,8 @@ impl ShadowPlayerApp {
                         }
                     } else {
                         let p = self
-                            .artwork_service
+                            .services
+                            .artwork
                             .manager()
                             .get_cached_thumbnail_path(&t.id);
                         let url = if p.exists() {
@@ -107,20 +109,21 @@ impl ShadowPlayerApp {
                 rate,
                 art_url,
             };
-            self.mpris_service.publish(snapshot.clone());
-            if let Some(control) = &self.control_service {
+            self.services.mpris.publish(snapshot.clone());
+            if let Some(control) = &self.services.control {
                 control.publish(snapshot);
             }
             self.mpris_last_key = Some(key);
         }
 
-        if self.mpris_service.is_active() {
-            while let Some(cmd) = self.mpris_service.try_recv() {
+        if self.services.mpris.is_active() {
+            while let Some(cmd) = self.services.mpris.try_recv() {
                 self.apply_transport_command(ctx, cmd);
             }
         }
         while let Some(cmd) = self
-            .control_service
+            .services
+            .control
             .as_ref()
             .and_then(|control| control.try_recv())
         {

@@ -81,7 +81,7 @@ impl ShadowPlayerApp {
         if self.app_state.now_playing_full {
             let art = playback
                 .current_track
-                .and_then(|t| self.artwork_service.get_texture(&t.id))
+                .and_then(|t| self.services.artwork.get_texture(&t.id))
                 .cloned();
             let full_events = crate::components::now_playing_full::NowPlayingFull {
                 title: playback
@@ -103,7 +103,7 @@ impl ShadowPlayerApp {
                 spectrum_db: &playback.telemetry.spectrum.spectrum_db,
                 waveform: playback
                     .current_track
-                    .and_then(|t| self.waveform_service.peaks(&t.id)),
+                    .and_then(|t| self.services.waveform.peaks(&t.id)),
                 lyrics_lines: playback.active_lyrics,
                 active_lyric: playback.active_lyric_idx,
                 theme: &self.theme,
@@ -141,7 +141,7 @@ impl ShadowPlayerApp {
         if self.app_state.mini_player {
             let art = playback
                 .current_track
-                .and_then(|t| self.artwork_service.get_texture(&t.id))
+                .and_then(|t| self.services.artwork.get_texture(&t.id))
                 .cloned();
             let mini_events = MiniPlayer {
                 title: playback

@@ -5,7 +5,7 @@ impl ShadowPlayerApp {
         // The MusicBrainz / AcoustID Auto-Tag modal.
         let autotag_actions = show_autotag_modal(ctx, &mut self.autotag_modal, &self.theme);
         if autotag_actions.cancelled {
-            self.autotag_service.cancel();
+            self.services.autotag.cancel();
             self.autotag_modal.close();
         }
         if !autotag_actions.apply.is_empty() {
@@ -74,7 +74,7 @@ impl ShadowPlayerApp {
             self.autotag_modal.close();
             let count = writes.len();
             if count == 0
-                || self.file_tasks.submit(FileTask::WriteTagsBatch {
+                || self.services.file_tasks.submit(FileTask::WriteTagsBatch {
                     items: writes,
                     success_message: tr_args!(
                         "Tags applied to {count} track(s)",
@@ -99,14 +99,15 @@ impl ShadowPlayerApp {
                 .library_state
                 .all_tracks
                 .iter()
-                .filter(|t| !self.artwork_service.has_artwork(&t.id, &t.path))
+                .filter(|t| !self.services.artwork.has_artwork(&t.id, &t.path))
                 .cloned()
                 .collect();
-            self.artwork_fetch_service
-                .start(missing_tracks, self.artwork_service.manager());
+            self.services
+                .artwork_fetch
+                .start(missing_tracks, self.services.artwork.manager());
         }
         if artwork_actions.cancel {
-            self.artwork_fetch_service.cancel();
+            self.services.artwork_fetch.cancel();
         }
     }
 }

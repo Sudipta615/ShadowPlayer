@@ -133,9 +133,9 @@ impl ShadowPlayerApp {
                 self.toasts.info(tr!("Queue cleared"));
             }
             ConfirmAction::RestoreStaged(src) => {
-                if self.file_tasks.is_busy() {
+                if self.services.file_tasks.is_busy() {
                     self.toasts.info(tr!("Another file task is still running"));
-                } else if !self.file_tasks.submit(FileTask::StageRestore(src)) {
+                } else if !self.services.file_tasks.submit(FileTask::StageRestore(src)) {
                     self.toasts
                         .warning(tr!("Could not start the background task"));
                 }
@@ -183,11 +183,11 @@ impl ShadowPlayerApp {
             self.app_state.speaker_setup_modal.open();
         }
         if want_import {
-            self.preset_io.request_import();
+            self.services.preset_io.request_import();
         }
         if want_export {
             let (name, text) = self.dsp_state.eq_panel.export_curve_text();
-            self.preset_io.request_export(name, text);
+            self.services.preset_io.request_export(name, text);
         }
         if let Some(request) = preset_save {
             self.save_eq_preset(request);
@@ -270,7 +270,7 @@ impl ShadowPlayerApp {
                         "Measurement saved to {path}",
                         "path" => dest.display().to_string()
                     );
-                    if !self.file_tasks.submit(FileTask::CopyFile {
+                    if !self.services.file_tasks.submit(FileTask::CopyFile {
                         source,
                         destination: dest,
                         success_message,
@@ -300,7 +300,7 @@ impl ShadowPlayerApp {
             self.media_tools.is_open = false;
         }
         if tool_actions.cancel {
-            self.media_tools_service.cancel();
+            self.services.media_tools.cancel();
         }
         if tool_actions.pick_cd_output {
             if let Some(dir) = rfd::FileDialog::new()
@@ -345,7 +345,7 @@ impl ShadowPlayerApp {
         if tool_actions.probe_disc {
             self.media_tools.cd_error = None;
             self.media_tools.cd_progress = None;
-            self.media_tools_service.probe_disc(
+            self.services.media_tools.probe_disc(
                 self.media_tools.cd_device.clone(),
                 self.media_tools.cd_fetch_metadata,
             );
@@ -353,7 +353,7 @@ impl ShadowPlayerApp {
         if tool_actions.rip_disc {
             self.media_tools.cd_error = None;
             self.media_tools.cd_progress = None;
-            self.media_tools_service.rip_disc(
+            self.services.media_tools.rip_disc(
                 self.media_tools.cd_device.clone(),
                 self.media_tools.cd_output_dir.clone(),
                 self.media_tools.cd_format,
@@ -364,7 +364,7 @@ impl ShadowPlayerApp {
         if tool_actions.start_export {
             self.media_tools.export_error = None;
             self.media_tools.export_progress = None;
-            self.media_tools_service.transcode_files(
+            self.services.media_tools.transcode_files(
                 self.media_tools.export_inputs.clone(),
                 self.media_tools.export_output_dir.clone(),
                 self.media_tools.update_format(),
@@ -388,7 +388,7 @@ impl ShadowPlayerApp {
             self.media_tools.update_error = None;
             self.media_tools.update_check = None;
             self.media_tools.update_download = None;
-            self.media_tools_service.check_for_update(
+            self.services.media_tools.check_for_update(
                 self.media_tools.update_enabled,
                 env!("CARGO_PKG_VERSION").to_string(),
             );
@@ -398,7 +398,7 @@ impl ShadowPlayerApp {
                 if let Some(asset) = check.recommended_asset.clone() {
                     self.media_tools.update_error = None;
                     self.media_tools.update_download = None;
-                    self.media_tools_service.download_update(
+                    self.services.media_tools.download_update(
                         self.media_tools.update_enabled,
                         check.release,
                         asset,

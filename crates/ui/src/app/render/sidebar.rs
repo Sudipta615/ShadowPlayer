@@ -38,7 +38,7 @@ impl ShadowPlayerApp {
 
         if let Some(nav) = nav_to_select {
             if nav != NavItem::Settings {
-                self.crossfade_preview.stop();
+                self.services.crossfade_preview.stop();
             }
             self.app_state.active_nav = nav;
             self.library_state.selected_album = None;

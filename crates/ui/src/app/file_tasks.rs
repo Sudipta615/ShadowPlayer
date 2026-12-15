@@ -7,7 +7,7 @@ impl ShadowPlayerApp {
     /// messages raised here describe exactly that. A tag write that failed is
     /// a warning, not a success with a footnote.
     pub(super) fn poll_file_tasks(&mut self) {
-        for event in self.file_tasks.poll() {
+        for event in self.services.file_tasks.poll() {
             match event {
                 FileTaskEvent::TagsWritten {
                     path,

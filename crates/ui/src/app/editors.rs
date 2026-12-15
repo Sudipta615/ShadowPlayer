@@ -202,13 +202,13 @@ impl ShadowPlayerApp {
             if ids.is_empty() {
                 self.toasts
                     .info(tr!("Select the duplicates to remove first"));
-            } else if self.file_tasks.is_busy() {
+            } else if self.services.file_tasks.is_busy() {
                 self.toasts.info(tr!("Another file task is still running"));
             } else {
                 // Unlinking files and deleting their rows is disk work; the
                 // worker reports what it managed, and the poll side refreshes.
                 let delete_from_disk = self.duplicates.delete_from_disk;
-                if !self.file_tasks.submit(FileTask::DeleteTracks {
+                if !self.services.file_tasks.submit(FileTask::DeleteTracks {
                     ids,
                     delete_from_disk,
                 }) {
@@ -227,7 +227,7 @@ impl ShadowPlayerApp {
             self.organize.set_destination(None);
         }
         if organize_actions.pick_destination {
-            self.import_service.request_organize_destination();
+            self.services.import.request_organize_destination();
         }
         if organize_actions.apply {
             self.apply_organize_plan();
@@ -256,7 +256,7 @@ impl ShadowPlayerApp {
                 };
                 // Writing tags is a file write. It runs on the worker and
                 // reports back, so a slow disk cannot stall this frame.
-                if !self.file_tasks.submit(FileTask::WriteTags {
+                if !self.services.file_tasks.submit(FileTask::WriteTags {
                     path: track.path.clone(),
                     tags,
                     success_message: Some(tr_args!(

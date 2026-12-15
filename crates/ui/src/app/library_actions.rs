@@ -23,7 +23,7 @@ impl ShadowPlayerApp {
         );
         // New or removed tracks change the ranking pool. The worker reloads
         // lazily and re-ranks only when a session is already running.
-        self.recommendation_service.reload_catalog();
+        self.services.recommendation.reload_catalog();
     }
 
     /// Re-evaluate the smart playlists now.
@@ -135,7 +135,7 @@ impl ShadowPlayerApp {
     /// row relinks that follow them, run on the file worker; [`Self::finish_organize`]
     /// applies the result.
     pub(super) fn apply_organize_plan(&mut self) {
-        if self.file_tasks.is_busy() {
+        if self.services.file_tasks.is_busy() {
             self.toasts.info(tr!("Another file task is still running"));
             return;
         }
@@ -147,6 +147,7 @@ impl ShadowPlayerApp {
         self.organize.plan_dirty = false;
 
         if !self
+            .services
             .file_tasks
             .submit(FileTask::ApplyOrganize(self.organize.plan.clone()))
         {
@@ -257,7 +258,7 @@ impl ShadowPlayerApp {
             return;
         }
         self.pending_playlist_export = Some((name.clone(), entries, format));
-        self.import_service.request_save_playlist(name, format);
+        self.services.import.request_save_playlist(name, format);
     }
 
     pub fn start_scan(&mut self, path: PathBuf) {

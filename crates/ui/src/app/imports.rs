@@ -144,7 +144,8 @@ impl ShadowPlayerApp {
                 }
                 if let Some((bytes, _mime)) = meta.embedded_artwork.as_ref() {
                     let _ = self
-                        .artwork_service
+                        .services
+                        .artwork
                         .manager()
                         .save_thumbnail(&meta.track.id, bytes);
                 }
@@ -253,7 +254,7 @@ impl ShadowPlayerApp {
         );
         // The save dialog chose the path on the UI thread; the write itself
         // belongs on the worker with the other file work.
-        if !self.file_tasks.submit(FileTask::WriteText {
+        if !self.services.file_tasks.submit(FileTask::WriteText {
             path: path.to_path_buf(),
             contents: text,
             success_message,

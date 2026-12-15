@@ -5,7 +5,7 @@ impl ShadowPlayerApp {
         // Windows/macOS create their SMTC/Now Playing objects from the HWND
         // (or NSWindow) on the first frame; Linux's MPRIS backend is already
         // running from `new()`.
-        self.mpris_service.attach_window(frame);
+        self.services.mpris.attach_window(frame);
         if self.applied_theme != Some(self.theme) {
             self.theme.apply(ctx);
             self.applied_theme = Some(self.theme);

@@ -24,7 +24,7 @@ impl ShadowPlayerApp {
             self.recommendation_state.started = true;
             self.recommendation_state.loading = true;
         }
-        self.recommendation_service.start();
+        self.services.recommendation.start();
     }
 
     /// Analyse every track that has no feature vector for the current schema.
@@ -34,7 +34,8 @@ impl ShadowPlayerApp {
         }
         let quality = self.dsp_state.settings_tab.recommendation_analysis_quality;
         if self
-            .recommendation_analysis_service
+            .services
+            .recommendation_analysis
             .start(quality.profile())
         {
             self.recommendation_state.analysis_running = true;
@@ -70,7 +71,7 @@ impl ShadowPlayerApp {
                     .feedback(id, FeedbackKind::AddedToPlaylist, now)
             }
         };
-        self.recommendation_service.feedback(event);
+        self.services.recommendation.feedback(event);
     }
 
     /// Observe the transport once per frame and forward any edge events.
@@ -91,7 +92,7 @@ impl ShadowPlayerApp {
             now_ms(),
         );
         for event in events {
-            self.recommendation_service.feedback(event);
+            self.services.recommendation.feedback(event);
         }
     }
 
@@ -103,12 +104,12 @@ impl ShadowPlayerApp {
         if let Some(enabled) = actions.recommendation_enabled_changed {
             self.settings_dirty = true;
             if enabled {
-                self.recommendation_service.refresh_stats();
+                self.services.recommendation.refresh_stats();
             } else {
                 // Opting out stops learning immediately and drops the feed;
                 // the cached audio features stay, so re-enabling is cheap.
-                self.recommendation_analysis_service.cancel();
-                self.recommendation_service.reset();
+                self.services.recommendation_analysis.cancel();
+                self.services.recommendation.reset();
                 self.recommendation_state.reset_feed();
                 self.library_state.clear_recommendation_ids();
                 if self.library_state.quick_filter == QuickFilter::ForYou {
@@ -118,7 +119,7 @@ impl ShadowPlayerApp {
             }
         }
         if let Some(batch) = actions.recommendation_batch_size_changed {
-            self.recommendation_service.set_batch_size(batch);
+            self.services.recommendation.set_batch_size(batch);
             self.settings_dirty = true;
         }
         if actions.recommendation_analysis_quality_changed.is_some() {
@@ -128,10 +129,10 @@ impl ShadowPlayerApp {
             self.start_recommendation_analysis();
         }
         if actions.cancel_recommendation_analysis {
-            self.recommendation_analysis_service.cancel();
+            self.services.recommendation_analysis.cancel();
         }
         if actions.clear_recommendation_history {
-            self.recommendation_service.clear_history();
+            self.services.recommendation.clear_history();
             self.recommendation_state.reset_feed();
             self.library_state.clear_recommendation_ids();
             // Clearing history while looking at the feed should replace it
@@ -146,7 +147,7 @@ impl ShadowPlayerApp {
 
     /// Drain worker events. Called once per frame from `poll_services`.
     pub(super) fn poll_recommendation_services(&mut self, ctx: &egui::Context) {
-        while let Some(event) = self.recommendation_service.poll() {
+        while let Some(event) = self.services.recommendation.poll() {
             match event {
                 RecommendationEvent::Ready(snapshot) => {
                     self.recommendation_state.loading = false;
@@ -176,7 +177,7 @@ impl ShadowPlayerApp {
             }
         }
 
-        while let Some(event) = self.recommendation_analysis_service.poll() {
+        while let Some(event) = self.services.recommendation_analysis.poll() {
             match event {
                 RecommendationAnalysisEvent::Finished {
                     done,
@@ -190,8 +191,8 @@ impl ShadowPlayerApp {
                     self.recommendation_state.analysis_failed = failed;
                     self.recommendation_state.analysis_has_run = true;
                     // New vectors are now available to the ranking worker.
-                    self.recommendation_service.reload_catalog();
-                    self.recommendation_service.refresh_stats();
+                    self.services.recommendation.reload_catalog();
+                    self.services.recommendation.refresh_stats();
                     let summary = if cancelled {
                         tr_args!(
                             "Recommendation analysis cancelled after {done} tracks",
@@ -220,7 +221,7 @@ impl ShadowPlayerApp {
 
         // The service updates its own progress struct while polling; mirror it
         // so the settings card renders live numbers without event bookkeeping.
-        let progress = self.recommendation_analysis_service.progress();
+        let progress = self.services.recommendation_analysis.progress();
         self.recommendation_state.analysis_running = progress.running;
         self.recommendation_state.analysis_done = progress.done;
         self.recommendation_state.analysis_total = progress.total;
@@ -228,7 +229,7 @@ impl ShadowPlayerApp {
         self.recommendation_state
             .analysis_current
             .clone_from(&progress.current);
-        if self.recommendation_analysis_service.is_running() {
+        if self.services.recommendation_analysis.is_running() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
     }

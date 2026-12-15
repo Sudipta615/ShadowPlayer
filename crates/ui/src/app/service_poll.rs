@@ -50,11 +50,11 @@ impl ShadowPlayerApp {
 
     /// Start the next queued scan if the scanner is idle.
     pub(super) fn pump_scan_queue(&mut self) {
-        if self.scanner_service.is_scanning() {
+        if self.services.scanner.is_scanning() {
             return;
         }
         if let Some(next) = self.scan_queue.pop_front() {
-            self.scanner_service.start_scan(next);
+            self.services.scanner.start_scan(next);
         }
     }
 
@@ -84,7 +84,7 @@ impl ShadowPlayerApp {
             }
             // Never race the loudness scanner: with tag write-back enabled it
             // modifies files, which would otherwise retrigger the watcher.
-            if self.loudness_service.is_running() {
+            if self.services.loudness.is_running() {
                 return;
             }
             self.watch_pending = None;
@@ -98,7 +98,7 @@ impl ShadowPlayerApp {
 
     /// Drain background media-tool jobs into the Tools modal.
     pub(super) fn poll_media_tools(&mut self) {
-        for event in self.media_tools_service.poll() {
+        for event in self.services.media_tools.poll() {
             match event {
                 MediaToolEvent::DiscProbed(result) => match result {
                     Ok(disc) => self.media_tools.apply_disc(disc),
@@ -212,8 +212,8 @@ impl ShadowPlayerApp {
                 },
             }
         }
-        self.media_tools.busy = self.media_tools_service.is_busy();
-        self.media_tools.activity = self.media_tools_service.activity().to_string();
+        self.media_tools.busy = self.services.media_tools.is_busy();
+        self.media_tools.activity = self.services.media_tools.activity().to_string();
     }
 }
 
@@ -285,16 +285,16 @@ impl ShadowPlayerApp {
         // opened. The worker owns the allocation; this loop only moves the
         // finished catalog into the modal state.
         if self.dsp_state.autoeq.is_open {
-            if let Err(error) = self.autoeq_catalog.ensure_started() {
+            if let Err(error) = self.services.autoeq_catalog.ensure_started() {
                 self.dsp_state.autoeq.set_catalog_error(error.to_string());
             }
-            if let Some(result) = self.autoeq_catalog.poll() {
+            if let Some(result) = self.services.autoeq_catalog.poll() {
                 match result {
                     Ok(catalog) => self.dsp_state.autoeq.set_catalog(catalog),
                     Err(error) => self.dsp_state.autoeq.set_catalog_error(error.to_string()),
                 }
                 ctx.request_repaint();
-            } else if self.autoeq_catalog.is_loading() {
+            } else if self.services.autoeq_catalog.is_loading() {
                 // Loading is an active task, not a heartbeat: stop requesting
                 // repaints as soon as the worker reports or the dialog closes.
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
@@ -340,11 +340,11 @@ impl ShadowPlayerApp {
     /// 2. Poll library scanner, watchers, imports, file tasks, and tagger.
     fn poll_library_file_subsystems(&mut self, ctx: &egui::Context) {
         // Poll Library Scanner progress
-        if self.scanner_service.poll() {
+        if self.services.scanner.poll() {
             // Scanning may have created per-track artwork or replaced stale
             // thumbnails. Retry failed lookups and refresh previously decoded
             // folder/fallback artwork against the updated cache.
-            self.artwork_service.invalidate_all();
+            self.services.artwork.invalidate_all();
             self.mpris_art_cache = None;
             self.mpris_last_key = None;
             // The library changed, so the smart playlists may have new
@@ -360,7 +360,7 @@ impl ShadowPlayerApp {
             // the quiet startup catch-up should not pop a toast on every launch.
             if self.scan_toast_wanted {
                 self.scan_toast_wanted = false;
-                let msg = self.scanner_service.progress_text().to_string();
+                let msg = self.services.scanner.progress_text().to_string();
                 self.toasts.info(msg);
             }
         }
@@ -369,7 +369,7 @@ impl ShadowPlayerApp {
         self.poll_watchers();
 
         // Poll the native import picker (runs on a worker thread)
-        if let Some(result) = self.import_service.poll() {
+        if let Some(result) = self.services.import.poll() {
             self.handle_import_result(result);
         }
 
@@ -378,9 +378,9 @@ impl ShadowPlayerApp {
         self.poll_file_tasks();
 
         // Library-wide loudness scan progress.
-        if self.loudness_service.poll() {
+        if self.services.loudness.poll() {
             self.reload_library();
-            let summary = self.loudness_service.progress().current.clone();
+            let summary = self.services.loudness.progress().current.clone();
             if !summary.is_empty() {
                 self.toasts.info(summary);
             }
@@ -388,13 +388,13 @@ impl ShadowPlayerApp {
 
         // Auto-tag service polling: single-pass hash lookup eliminates O(N*M)
         // scans over the in-memory library on dual-core CPUs.
-        if self.autotag_service.poll() {
+        if self.services.autotag.poll() {
             ctx.request_repaint();
         }
         self.autotag_modal
-            .mark_progress(self.autotag_service.progress().clone());
-        if !self.autotag_service.pending.is_empty() {
-            let pending = std::mem::take(&mut self.autotag_service.pending);
+            .mark_progress(self.services.autotag.progress().clone());
+        if !self.services.autotag.pending.is_empty() {
+            let pending = std::mem::take(&mut self.services.autotag.pending);
             let mut track_map: std::collections::HashMap<
                 domain::ids::TrackId,
                 domain::models::Track,
@@ -418,9 +418,9 @@ impl ShadowPlayerApp {
         }
 
         // Cover art fetch service polling.
-        let saved_art_tracks = self.artwork_fetch_service.poll();
-        self.artwork_fetch_modal.progress = self.artwork_fetch_service.progress().clone();
-        if !self.artwork_fetch_service.is_running()
+        let saved_art_tracks = self.services.artwork_fetch.poll();
+        self.artwork_fetch_modal.progress = self.services.artwork_fetch.progress().clone();
+        if !self.services.artwork_fetch.is_running()
             && self.artwork_fetch_modal.progress.total > 0
             && self.artwork_fetch_modal.progress.done >= self.artwork_fetch_modal.progress.total
         {
@@ -428,7 +428,7 @@ impl ShadowPlayerApp {
         }
         if !saved_art_tracks.is_empty() {
             for track_id in &saved_art_tracks {
-                self.artwork_service.invalidate_track(track_id);
+                self.services.artwork.invalidate_track(track_id);
             }
             self.mpris_art_cache = None;
             self.mpris_last_key = None;
@@ -447,26 +447,26 @@ impl ShadowPlayerApp {
     /// 3. Poll media content services: lyrics, waveforms, presets, tools.
     fn poll_media_content_subsystems(&mut self, ctx: &egui::Context) {
         // Poll the EQ curve worker (file dialogs and parsing off-thread).
-        if let Some(event) = self.preset_io.poll() {
+        if let Some(event) = self.services.preset_io.poll() {
             self.handle_preset_io_result(event);
         }
 
         // Embedded lyric tags are read on a worker thread; pick up the
         // result as soon as it lands so the lyrics panel fills in.
-        if self.lyrics_service.poll() {
+        if self.services.lyrics.poll() {
             ctx.request_repaint();
         }
 
         // Waveform decodes also happen off the UI thread.
         // A finished waveform requests a repaint.
-        if self.waveform_service.poll() {
+        if self.services.waveform.poll() {
             ctx.request_repaint();
         }
-        if self.crossfade_preview.is_playing() {
+        if self.services.crossfade_preview.is_playing() {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
         self.poll_media_tools();
-        if self.media_tools_service.is_busy() {
+        if self.services.media_tools.is_busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(120));
         }
     }
@@ -508,15 +508,15 @@ impl ShadowPlayerApp {
             playing: is_playing,
             minimized,
             unfocused,
-            scanning: self.scanner_service.is_scanning(),
-            loudness_running: self.loudness_service.is_running(),
-            import_active: self.import_service.is_active(),
+            scanning: self.services.scanner.is_scanning(),
+            loudness_running: self.services.loudness.is_running(),
+            import_active: self.services.import.is_active(),
             sleep_timer_armed: self.app_state.sleep_timer.is_some(),
             watch_pending: self.watch_pending.is_some(),
             scan_queued: !self.scan_queue.is_empty(),
             toasts_visible: !self.toasts.is_empty(),
-            background_read_pending: self.lyrics_service.is_loading()
-                || self.waveform_service.has_pending(),
+            background_read_pending: self.services.lyrics.is_loading()
+                || self.services.waveform.has_pending(),
         };
         if let Some(delay) = wake_after(signals) {
             ctx.request_repaint_after(delay);

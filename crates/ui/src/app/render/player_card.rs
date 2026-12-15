@@ -17,7 +17,7 @@ impl ShadowPlayerApp {
         let album = current_track.map(|t| t.album.as_str()).unwrap_or("Ready");
 
         let art_tex = current_track
-            .and_then(|t| self.artwork_service.get_texture(&t.id))
+            .and_then(|t| self.services.artwork.get_texture(&t.id))
             .cloned();
 
         let format_str = current_track.map(|t| {
@@ -40,7 +40,7 @@ impl ShadowPlayerApp {
             .unwrap_or(false);
 
         let sleep_label = self.app_state.sleep_timer.as_ref().map(|t| t.label());
-        let waveform = current_track.and_then(|t| self.waveform_service.peaks(&t.id));
+        let waveform = current_track.and_then(|t| self.services.waveform.peaks(&t.id));
 
         let np_events = NowPlayingCard {
             title,

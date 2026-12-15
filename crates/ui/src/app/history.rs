@@ -32,7 +32,11 @@ impl ShadowPlayerApp {
             if let Some(format) = listening_actions.export {
                 // Reading the whole history and writing it out are both work
                 // the frame must not wait on; the worker opens the picker.
-                if !self.file_tasks.submit(FileTask::ExportHistory(format)) {
+                if !self
+                    .services
+                    .file_tasks
+                    .submit(FileTask::ExportHistory(format))
+                {
                     self.toasts
                         .warning(tr!("Could not start the background task"));
                 }
