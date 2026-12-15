@@ -16,6 +16,10 @@
 //! It also checks that every SVG referenced by `icons.rs` exists, so a rename
 //! cannot silently leave a button without an icon.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};

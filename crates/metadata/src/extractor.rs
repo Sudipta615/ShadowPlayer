@@ -364,13 +364,15 @@ pub fn extract_cue_metadata_indexed(
             );
             continue;
         };
-        if !meta_cache.contains_key(&audio_path) {
-            let meta = extract_metadata_indexed(&audio_path, sidecars)?;
-            meta_cache.insert(audio_path.clone(), (meta.track, meta.embedded_artwork));
-        }
-        let (audio_meta_track, embedded_artwork) =
-            meta_cache.get(&audio_path).expect("just inserted");
-        let audio_meta = audio_meta_track;
+        let entry = match meta_cache.entry(audio_path.clone()) {
+            std::collections::hash_map::Entry::Occupied(slot) => slot.into_mut(),
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                let meta = extract_metadata_indexed(&audio_path, sidecars)?;
+                slot.insert((meta.track, meta.embedded_artwork))
+            }
+        };
+        let audio_meta = &entry.0;
+        let embedded_artwork = &entry.1;
 
         let start_sec = cue_track.start_time_seconds();
         // The next track bounds this one only when it lives in the same

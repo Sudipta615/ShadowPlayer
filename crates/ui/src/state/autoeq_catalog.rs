@@ -202,10 +202,12 @@ impl AutoEqCatalog {
             return None;
         }
         let index = {
+            // A panic while holding the cache cannot leave it inconsistent
+            // (it is a plain map), so a poisoned lock is recovered, not fatal.
             let mut cache = self
                 .suggestion_cache
                 .lock()
-                .expect("the AutoEQ suggestion cache mutex");
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             match cache.entry(key.clone()) {
                 std::collections::hash_map::Entry::Occupied(slot) => *slot.get(),
                 std::collections::hash_map::Entry::Vacant(slot) => {
@@ -240,7 +242,7 @@ impl AutoEqCatalog {
                 return Some(index);
             }
             let extra = entry.match_tokens.len().saturating_sub(tokens.len());
-            if best.is_none() || extra < best.unwrap().1 {
+            if best.is_none_or(|(_, best_extra)| extra < best_extra) {
                 best = Some((index, extra));
             }
         }

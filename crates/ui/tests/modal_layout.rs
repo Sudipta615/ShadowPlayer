@@ -6,6 +6,10 @@
 //! isolation at the three widths the app is expected to survive, and every
 //! painted shape must stay inside the width it was given.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use domain::models::ScrobbleCount;
 use eframe::egui::{self, Pos2, Rect, Vec2};
 use ui::modals::listening_modal::{render_report_body, ListeningPeriod, ListeningReport};

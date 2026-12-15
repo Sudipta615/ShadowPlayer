@@ -127,12 +127,9 @@ impl ArtworkFetchService {
             current_artist: String::new(),
         };
 
-        std::thread::Builder::new()
-            .name("shadowplayer-art-fetch".into())
-            .spawn(move || {
-                worker_loop(missing_tracks, artwork_manager, cancel, tx);
-            })
-            .expect("failed to spawn artwork fetch worker");
+        super::spawn_worker("shadowplayer-art-fetch", move || {
+            worker_loop(missing_tracks, artwork_manager, cancel, tx);
+        });
     }
 
     pub fn cancel(&mut self) {

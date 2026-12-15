@@ -10,6 +10,10 @@
 //! `database/src/tests/library.rs` is deliberately a long list of repository
 //! round-trips. The engine is a separate workspace with its own contract.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 
 /// Hard cap for a hand-written player source file.

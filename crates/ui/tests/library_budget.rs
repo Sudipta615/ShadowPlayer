@@ -17,6 +17,10 @@
 //! The measured code is the production code: the same `update_displayed_tracks`
 //! the app calls, with the same sorting.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::time::{Duration, Instant};
 
 use database::{

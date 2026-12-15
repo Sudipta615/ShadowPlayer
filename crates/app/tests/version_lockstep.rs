@@ -10,6 +10,10 @@
 //! versions drift, when the CHANGELOG and the manifests disagree, or when a
 //! README quotes a version that is no longer true.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 
 /// The workspace root, from this crate's manifest directory.

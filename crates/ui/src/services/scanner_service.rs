@@ -53,12 +53,9 @@ impl ScannerService {
         let cancel = self.scan_cancel.clone();
         let scan_path = path;
 
-        std::thread::Builder::new()
-            .name("shadowplayer-scanner".into())
-            .spawn(move || {
-                scanner.scan_directory(&scan_path, cancel, Some(tx));
-            })
-            .expect("spawn scanner worker");
+        super::spawn_worker("shadowplayer-scanner", move || {
+            scanner.scan_directory(&scan_path, cancel, Some(tx));
+        });
     }
 
     /// Poll scan events; returns true if scan completed and library should reload

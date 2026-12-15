@@ -469,9 +469,11 @@ impl LibraryScanner {
                 }
             }
 
+            // Propagate the worker's own panic payload rather than replacing
+            // it with a generic message.
             producer
                 .join()
-                .expect("library scan producer thread panicked")
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
         });
 
         if outcome.cancelled || cancel_flag.load(Ordering::Relaxed) {

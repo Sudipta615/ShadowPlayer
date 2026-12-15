@@ -196,12 +196,9 @@ impl AutotagService {
             current: String::new(),
         };
 
-        std::thread::Builder::new()
-            .name("shadowplayer-autotag".into())
-            .spawn(move || {
-                worker_main(tracks, write_tags, cancel, tx);
-            })
-            .expect("failed to spawn autotag worker");
+        super::spawn_worker("shadowplayer-autotag", move || {
+            worker_main(tracks, write_tags, cancel, tx);
+        });
     }
 
     pub fn cancel(&mut self) {

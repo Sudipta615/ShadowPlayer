@@ -71,8 +71,8 @@ fn parse_lines(input: &str) -> Vec<Block> {
             continue;
         }
 
-        if list_marker(trimmed).is_some() {
-            let (block, next) = parse_list(&lines, index);
+        if let Some(marker) = list_marker(trimmed) {
+            let (block, next) = parse_list(&lines, index, marker);
             blocks.push(block);
             index = next;
             continue;
@@ -119,9 +119,8 @@ fn parse_lines(input: &str) -> Vec<Block> {
     blocks
 }
 
-fn parse_list(lines: &[&str], mut index: usize) -> (Block, usize) {
-    let first = lines[index].trim();
-    let (ordered, mut start) = match list_marker(first).expect("caller checked the marker") {
+fn parse_list(lines: &[&str], mut index: usize, marker: ListMarker) -> (Block, usize) {
+    let (ordered, mut start) = match marker {
         ListMarker::Ordered(number) => (true, number),
         ListMarker::Bullet => (false, 1),
     };

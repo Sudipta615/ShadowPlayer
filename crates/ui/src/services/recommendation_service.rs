@@ -76,15 +76,12 @@ impl RecommendationService {
     pub fn new(db: Database) -> Self {
         let (tx, command_rx) = bounded(64);
         let (event_tx, rx) = bounded(64);
-        std::thread::Builder::new()
-            .name("shadowplayer-recommend".into())
-            .spawn(move || {
-                let mut worker = Worker::new(db);
-                for command in command_rx {
-                    worker.handle(command, &event_tx);
-                }
-            })
-            .expect("spawn recommendation worker");
+        super::spawn_worker("shadowplayer-recommend", move || {
+            let mut worker = Worker::new(db);
+            for command in command_rx {
+                worker.handle(command, &event_tx);
+            }
+        });
         Self {
             tx,
             rx,

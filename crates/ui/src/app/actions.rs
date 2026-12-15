@@ -322,19 +322,18 @@ impl ShadowPlayerApp {
 
         // Save the user's own chain before the first profile takes over, so
         // it can be put back when a track without one plays.
-        if self.app_state.dsp_global_snapshot.is_none() {
-            self.app_state.dsp_global_snapshot = Some(crate::state::ChainPreset::capture(
+        let global = if let Some(snapshot) = self.app_state.dsp_global_snapshot.clone() {
+            snapshot
+        } else {
+            let snapshot = crate::state::ChainPreset::capture(
                 "Global",
                 "",
                 &self.dsp_state.eq_panel,
                 &self.dsp_state.settings_tab,
-            ));
-        }
-        let global = self
-            .app_state
-            .dsp_global_snapshot
-            .clone()
-            .expect("the snapshot was just captured");
+            );
+            self.app_state.dsp_global_snapshot = Some(snapshot.clone());
+            snapshot
+        };
 
         let patch = match crate::state::chain_override::legacy_patch(&profile, &global) {
             Some(patch) => patch,

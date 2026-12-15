@@ -88,17 +88,20 @@ pub(crate) fn target_path(
 
     // Carry the original extension unless the pattern asked for it explicitly.
     if !pattern.contains("{ext}") && !ext.is_empty() {
-        let last = components.last_mut().expect("non-empty");
-        if !last
-            .to_ascii_lowercase()
-            .ends_with(&format!(".{}", ext.to_ascii_lowercase()))
-        {
-            last.push('.');
-            last.push_str(&ext);
+        if let Some(last) = components.last_mut() {
+            if !last
+                .to_ascii_lowercase()
+                .ends_with(&format!(".{}", ext.to_ascii_lowercase()))
+            {
+                last.push('.');
+                last.push_str(&ext);
+            }
         }
     }
 
-    let file_name = components.pop().expect("non-empty");
+    let Some(file_name) = components.pop() else {
+        return Err("the pattern produced an empty name".to_string());
+    };
     let parent = match destination {
         Some(root) => {
             let mut p = root.to_path_buf();

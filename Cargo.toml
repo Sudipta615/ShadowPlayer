@@ -75,6 +75,10 @@ unsafe_op_in_unsafe_fn = "deny"
 dbg_macro = "warn"
 todo = "warn"
 unimplemented = "warn"
+# A panic in shipped code is a defect, not error handling. Tests are exempt
+# through clippy.toml's `allow-unwrap-in-tests`.
+unwrap_used = "warn"
+expect_used = "warn"
 
 # ── Distribution ──────────────────────────────────────────────────────────────
 # How the player is packaged and released.

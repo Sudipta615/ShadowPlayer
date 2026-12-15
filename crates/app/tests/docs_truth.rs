@@ -18,6 +18,10 @@
 //! * the manual's backend claims come from the live engine, not from a string;
 //! * the manual's AutoEQ claim matches the number of bundled measurements.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 
 fn repo_root() -> PathBuf {

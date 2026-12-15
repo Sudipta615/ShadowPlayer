@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Panic policy.** `unwrap`/`expect` are linted (`unwrap_used`,
+  `expect_used`) in shipped code, with tests exempt through `clippy.toml`.
+  The 29 production sites were audited and fixed, and background workers
+  spawn through one documented helper instead of per-service `expect`s.
 - **Workspace consolidation (Phase 0).** The player workspace now inherits
   `version`, `edition`, `license` and `rust-version` from `[workspace.package]`,
   shares internal crates and cross-crate dependencies through

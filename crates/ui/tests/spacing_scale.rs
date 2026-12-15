@@ -4,6 +4,10 @@
 //! `CornerRadius::same(1)` or `Margin::symmetric(12, 7)` is a layout decision
 //! baked into a view, and it will not move when the scale does.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
