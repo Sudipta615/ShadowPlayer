@@ -116,7 +116,13 @@ fn main() {
     if let Some(value) = value {
         request["value"] = json!(value);
     }
-    let mut line = serde_json::to_vec(&request).expect("request serializes");
+    let mut line = match serde_json::to_vec(&request) {
+        Ok(line) => line,
+        Err(e) => {
+            eprintln!("shadowplayer-remote: could not encode the request: {e}");
+            std::process::exit(1);
+        }
+    };
     line.push(b'\n');
     if let Err(e) = stream.write_all(&line) {
         eprintln!("shadowplayer-remote: send failed: {e}");

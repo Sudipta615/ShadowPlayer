@@ -10,6 +10,10 @@
 //! versions drift, when the CHANGELOG and the manifests disagree, or when a
 //! README quotes a version that is no longer true.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 
 /// The workspace root, from this crate's manifest directory.
@@ -44,9 +48,20 @@ const PLAYER_CRATES: &[&str] = &[
 const ENGINE_CRATES: &[&str] = &[".", "crates/config", "crates/plugin-abi"];
 
 /// The `version = "…"` line of a manifest.
+///
+/// A member may declare `version.workspace = true`; the value then lives in
+/// `[workspace.package]` of the root manifest. Resolving inheritance here keeps
+/// this test checking the version the build actually uses instead of becoming a
+/// test that only passes while the manifests stay literal.
 fn manifest_version(path: &Path) -> String {
     let text = std::fs::read_to_string(path)
         .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()));
+    if text
+        .lines()
+        .any(|line| line.trim() == "version.workspace = true")
+    {
+        return workspace_package_version(&repo_root().join("Cargo.toml"));
+    }
     text.lines()
         .find(|line| line.trim_start().starts_with("version = "))
         .map(|line| {
@@ -57,6 +72,26 @@ fn manifest_version(path: &Path) -> String {
                 .to_string()
         })
         .unwrap_or_else(|| panic!("{} has no version", path.display()))
+}
+
+/// The `version` declared under `[workspace.package]` in the root manifest.
+fn workspace_package_version(path: &Path) -> String {
+    let text = std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("could not read {}: {e}", path.display()));
+    let mut in_package_section = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_package_section = line == "[workspace.package]";
+            continue;
+        }
+        if in_package_section {
+            if let Some(value) = line.strip_prefix("version = ") {
+                return value.trim().trim_matches('"').to_string();
+            }
+        }
+    }
+    panic!("{} has no [workspace.package] version", path.display());
 }
 
 #[test]

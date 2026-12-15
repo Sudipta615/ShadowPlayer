@@ -17,7 +17,9 @@ out_dir="${2:-target/distrib}"
 remote_binary="${3:-$(dirname "$binary")/shadowplayer-remote}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$out_dir/ShadowPlayer.app"
-version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$here/../Cargo.toml" | head -1)"
+# The version lives once, in [workspace.package] of the root manifest
+# ($here is crates/app/macos).
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$here/../../../Cargo.toml" | head -1)"
 if [[ -z "$version" ]]; then
     version="0.0.0"
 fi

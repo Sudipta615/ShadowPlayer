@@ -13,6 +13,10 @@
 //! even the convenient `tr!("English")` form is backed by a real, checked
 //! variant rather than an unchecked string.
 
+// A build script is not shipped code: its only failure mode is failing the
+// build, and a panic naming the offending path is exactly that report.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;

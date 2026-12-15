@@ -38,6 +38,8 @@ Thumbs.db
 # Cargo lockfiles: the root workspace lockfile is the only authoritative one.
 # Nested workspaces (engine, rasterizer, opus-decoder) resolve from the root.
 crates/**/Cargo.lock
+# The fuzz crate is its own workspace with its own lockfile, like the engine's.
+fuzz/Cargo.lock
 .codegraph/
 
 # Agent-local artefacts (not product code)

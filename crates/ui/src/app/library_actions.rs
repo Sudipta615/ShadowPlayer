@@ -1,4 +1,5 @@
 use super::*;
+use database::PlaylistRepo;
 
 impl ShadowPlayerApp {
     pub fn reload_library(&mut self) {
@@ -6,23 +7,23 @@ impl ShadowPlayerApp {
         // it needs the current value.
         self.sync_smart_refresh_policy();
         self.library_state.reload(
-            &self.track_repo,
-            &self.favorites_repo,
-            &self.playlist_repo,
-            &self.smart_playlist_repo,
-            &self.album_repo,
-            &self.artist_repo,
-            &self.genre_repo,
-            &self.scan_roots_repo,
-            &self.history_repo,
-            self.app_state.active_nav,
-            &self.app_state.search_query,
-            self.app_state.current_sort,
-            self.app_state.current_sort_order,
+            &self.repos.track,
+            &self.repos.favorites,
+            &self.repos.playlist,
+            &self.repos.smart_playlist,
+            &self.repos.album,
+            &self.repos.artist,
+            &self.repos.genre,
+            &self.repos.scan_roots,
+            &self.repos.history,
+            self.app_state.shell.active_nav,
+            &self.app_state.library.search_query,
+            self.app_state.library.current_sort,
+            self.app_state.library.current_sort_order,
         );
         // New or removed tracks change the ranking pool. The worker reloads
         // lazily and re-ranks only when a session is already running.
-        self.recommendation_service.reload_catalog();
+        self.services.recommendation.reload_catalog();
     }
 
     /// Re-evaluate the smart playlists now.
@@ -66,27 +67,30 @@ impl ShadowPlayerApp {
     /// whole 10k-track table or the collection metadata.
     pub fn refresh_view(&mut self) {
         // Settings/Help have no track table; skip the pointless 10k clone.
-        if matches!(self.app_state.active_nav, NavItem::Settings | NavItem::Help) {
+        if matches!(
+            self.app_state.shell.active_nav,
+            NavItem::Settings | NavItem::Help
+        ) {
             return;
         }
         self.library_state.update_displayed_tracks(
-            &self.history_repo,
-            &self.playlist_repo,
-            &self.smart_playlist_repo,
-            &self.album_repo,
-            &self.artist_repo,
-            &self.genre_repo,
-            &self.track_repo,
-            self.app_state.active_nav,
-            &self.app_state.search_query,
-            self.app_state.current_sort,
-            self.app_state.current_sort_order,
+            &self.repos.history,
+            &self.repos.playlist,
+            &self.repos.smart_playlist,
+            &self.repos.album,
+            &self.repos.artist,
+            &self.repos.genre,
+            &self.repos.track,
+            self.app_state.shell.active_nav,
+            &self.app_state.library.search_query,
+            self.app_state.library.current_sort,
+            self.app_state.library.current_sort_order,
         );
     }
 
     /// Scan the library for byte-identical duplicates and load the finder.
     pub(super) fn scan_duplicates(&mut self) {
-        let groups = match self.track_repo.find_duplicates() {
+        let groups = match self.repos.track.find_duplicates() {
             Ok(groups) => groups,
             Err(e) => {
                 log::warn!("Could not scan for duplicates: {e}");
@@ -134,7 +138,7 @@ impl ShadowPlayerApp {
     /// row relinks that follow them, run on the file worker; [`Self::finish_organize`]
     /// applies the result.
     pub(super) fn apply_organize_plan(&mut self) {
-        if self.file_tasks.is_busy() {
+        if self.services.file_tasks.is_busy() {
             self.toasts.info(tr!("Another file task is still running"));
             return;
         }
@@ -146,6 +150,7 @@ impl ShadowPlayerApp {
         self.organize.plan_dirty = false;
 
         if !self
+            .services
             .file_tasks
             .submit(FileTask::ApplyOrganize(self.organize.plan.clone()))
         {
@@ -187,7 +192,7 @@ impl ShadowPlayerApp {
         self.organize.force_rebuild();
 
         // Our own moves must not look like external edits.
-        self.watch_suppress_until =
+        self.watcher_hub.suppress_until =
             Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
 
         for failure in &relink_failures {
@@ -256,14 +261,14 @@ impl ShadowPlayerApp {
             return;
         }
         self.pending_playlist_export = Some((name.clone(), entries, format));
-        self.import_service.request_save_playlist(name, format);
+        self.services.import.request_save_playlist(name, format);
     }
 
     pub fn start_scan(&mut self, path: PathBuf) {
-        if let Err(e) = self.scan_roots_repo.add(&path) {
+        if let Err(e) = self.repos.scan_roots.add(&path) {
             log::warn!("Could not add the scan root {}: {e}", path.display());
         }
-        self.library_state.scan_roots = match self.scan_roots_repo.list() {
+        self.library_state.scan_roots = match self.repos.scan_roots.list() {
             Ok(roots) => roots,
             Err(e) => {
                 log::warn!("Could not list the scan roots: {e}");
@@ -272,10 +277,10 @@ impl ShadowPlayerApp {
         };
         // Watch the new root from now on, and scan it once the scanner is free.
         self.rebuild_watchers();
-        if !self.scan_queue.contains(&path) {
-            self.scan_queue.push_back(path);
+        if !self.watcher_hub.scan_queue.contains(&path) {
+            self.watcher_hub.scan_queue.push_back(path);
         }
-        self.scan_toast_wanted = true;
+        self.watcher_hub.toast_wanted = true;
         self.pump_scan_queue();
     }
 }

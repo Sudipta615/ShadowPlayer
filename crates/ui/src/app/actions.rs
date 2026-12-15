@@ -11,36 +11,36 @@ impl ShadowPlayerApp {
     pub(super) fn dismiss_foreground_overlay(&mut self) {
         // A pending destructive confirmation is the frontmost layer:
         // Escape cancels it (and never confirms).
-        if self.app_state.pending_confirm.is_some() {
-            self.app_state.pending_confirm = None;
+        if self.app_state.modals.pending_confirm.is_some() {
+            self.app_state.modals.pending_confirm = None;
         } else if self.dsp_state.autoeq.is_open {
             self.dsp_state.autoeq.is_open = false;
-        } else if self.app_state.bit_perfect_modal_open {
-            self.app_state.bit_perfect_modal_open = false;
+        } else if self.app_state.modals.bit_perfect_modal_open {
+            self.app_state.modals.bit_perfect_modal_open = false;
         } else if self.duplicates.is_open {
             self.duplicates.is_open = false;
         } else if self.organize.is_open {
             self.organize.is_open = false;
-        } else if self.app_state.edit_track.is_open {
-            self.app_state.edit_track.is_open = false;
+        } else if self.app_state.modals.edit_track.is_open {
+            self.app_state.modals.edit_track.is_open = false;
         } else if self.smart_playlist_editor.is_open {
             self.smart_playlist_editor.is_open = false;
-        } else if self.app_state.playlist_editor.is_open {
-            self.app_state.playlist_editor.is_open = false;
-        } else if self.app_state.track_properties_open {
-            self.app_state.track_properties_open = false;
-        } else if self.app_state.open_playlist_editor {
-            self.app_state.open_playlist_editor = false;
+        } else if self.app_state.modals.playlist_editor.is_open {
+            self.app_state.modals.playlist_editor.is_open = false;
+        } else if self.app_state.modals.track_properties_open {
+            self.app_state.modals.track_properties_open = false;
+        } else if self.app_state.modals.open_playlist_editor {
+            self.app_state.modals.open_playlist_editor = false;
         } else if self.dsp_state.clap_rack.is_open {
             self.dsp_state.clap_rack.is_open = false;
         } else if self.dsp_state.eq_panel.is_open {
             self.dsp_state.eq_panel.is_open = false;
-        } else if self.app_state.right_overlay_open {
-            self.app_state.right_overlay_open = false;
-        } else if self.app_state.command_palette_open {
-            self.app_state.command_palette_open = false;
-        } else if !self.app_state.search_query.is_empty() {
-            self.app_state.search_query.clear();
+        } else if self.app_state.shell.right_overlay_open {
+            self.app_state.shell.right_overlay_open = false;
+        } else if self.app_state.modals.command_palette_open {
+            self.app_state.modals.command_palette_open = false;
+        } else if !self.app_state.library.search_query.is_empty() {
+            self.app_state.library.search_query.clear();
             self.refresh_view();
         }
     }
@@ -125,7 +125,7 @@ impl ShadowPlayerApp {
             .iter()
             .copied()
             .collect();
-        self.app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+        self.app_state.modals.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
             title: "Remove from library".to_string(),
             message: format!(
                 "Remove {} tracks from your library?\n\n\
@@ -172,7 +172,7 @@ impl ShadowPlayerApp {
         if ids.is_empty() {
             return;
         }
-        match self.track_repo.rate_many(&ids, rating) {
+        match self.repos.track.rate_many(&ids, rating) {
             Ok(()) => {
                 for id in ids {
                     self.coordinator.update_track_rating(id, rating.min(5));
@@ -203,7 +203,8 @@ impl ShadowPlayerApp {
                 .find(|t| t.id == id)
                 .map(|t| t.rating)
                 .or_else(|| {
-                    self.track_repo
+                    self.repos
+                        .track
                         .get_by_id(&id)
                         .ok()
                         .flatten()
@@ -212,7 +213,7 @@ impl ShadowPlayerApp {
                 .unwrap_or(0);
             let next = (current as i16 + delta as i16).clamp(0, 5) as u8;
             if next != current {
-                match self.track_repo.set_rating(&id, next) {
+                match self.repos.track.set_rating(&id, next) {
                     Ok(()) => self.coordinator.update_track_rating(id, next),
                     Err(e) => {
                         log::warn!("Could not save the rating for {id}: {e}");
@@ -252,7 +253,7 @@ impl ShadowPlayerApp {
         // a full profile outranks that pointer.
         self.refresh_track_preset_binding();
 
-        let profile = match self.track_dsp_repo.get(&track.id) {
+        let profile = match self.repos.track_dsp.get(&track.id) {
             Ok(Some(p)) if !p.is_neutral() => p,
             Ok(_) => {
                 // No profile, or one that changes nothing: the track plays
@@ -272,8 +273,10 @@ impl ShadowPlayerApp {
                 // A track may point at a shared library preset instead of
                 // carrying a full profile. The pointer ranks below a profile
                 // (handled above) and above the device binding.
-                if let Ok(Some(record)) =
-                    self.eq_presets_repo.preset_for_track(&track.id.to_string())
+                if let Ok(Some(record)) = self
+                    .repos
+                    .eq_presets
+                    .preset_for_track(&track.id.to_string())
                 {
                     match crate::state::StoredPreset::from_record(&record) {
                         Ok(preset) => {
@@ -322,19 +325,18 @@ impl ShadowPlayerApp {
 
         // Save the user's own chain before the first profile takes over, so
         // it can be put back when a track without one plays.
-        if self.app_state.dsp_global_snapshot.is_none() {
-            self.app_state.dsp_global_snapshot = Some(crate::state::ChainPreset::capture(
+        let global = if let Some(snapshot) = self.app_state.dsp_global_snapshot.clone() {
+            snapshot
+        } else {
+            let snapshot = crate::state::ChainPreset::capture(
                 "Global",
                 "",
                 &self.dsp_state.eq_panel,
                 &self.dsp_state.settings_tab,
-            ));
-        }
-        let global = self
-            .app_state
-            .dsp_global_snapshot
-            .clone()
-            .expect("the snapshot was just captured");
+            );
+            self.app_state.dsp_global_snapshot = Some(snapshot.clone());
+            snapshot
+        };
 
         let patch = match crate::state::chain_override::legacy_patch(&profile, &global) {
             Some(patch) => patch,
@@ -402,7 +404,7 @@ impl ShadowPlayerApp {
         };
         let album = current.album.clone();
         let artist = current.artist.clone();
-        self.app_state.loudness_modal.album_tracks = if album.is_empty() {
+        self.app_state.modals.loudness_modal.album_tracks = if album.is_empty() {
             Vec::new()
         } else {
             self.library_state
@@ -412,13 +414,13 @@ impl ShadowPlayerApp {
                 .cloned()
                 .collect()
         };
-        self.app_state.loudness_modal.is_open = true;
+        self.app_state.modals.loudness_modal.is_open = true;
     }
 
     /// Open the per-track DSP editor for a track.
     pub(super) fn open_track_dsp(&mut self, track: &Track) {
-        self.app_state.track_dsp_modal.track_id = Some(track.id);
-        self.app_state.track_dsp_modal.is_open = true;
+        self.app_state.modals.track_dsp_modal.track_id = Some(track.id);
+        self.app_state.modals.track_dsp_modal.is_open = true;
     }
     /// Open the import-from-other-players dialog.
     ///
@@ -431,7 +433,7 @@ impl ShadowPlayerApp {
             .iter()
             .map(|p| crate::modals::import_playlists_modal::match_count(p, tracks))
             .collect();
-        let state = &mut self.app_state.import_playlists_modal;
+        let state = &mut self.app_state.modals.import_playlists_modal;
         state.found = found;
         state.matched = matched;
         state.ticked = vec![true; state.found.len()];
@@ -443,11 +445,11 @@ impl ShadowPlayerApp {
     /// The summary is computed here rather than per frame, so opening the
     /// view does not walk the whole library on every redraw.
     pub(super) fn open_library_stats(&mut self) {
-        self.app_state.library_stats_modal.stats =
+        self.app_state.modals.library_stats_modal.stats =
             crate::modals::library_stats_modal::LibraryStats::from_tracks(
                 &self.library_state.all_tracks,
             );
-        self.app_state.library_stats_modal.is_open = true;
+        self.app_state.modals.library_stats_modal.is_open = true;
     }
 
     /// Move the keyboard focus to the search field.
@@ -455,10 +457,13 @@ impl ShadowPlayerApp {
     /// The Settings and Help views have no search box, so the shortcut returns
     /// to the library first and focuses the field on the next frame.
     pub(super) fn request_search_focus(&mut self) {
-        if matches!(self.app_state.active_nav, NavItem::Help | NavItem::Settings) {
-            self.app_state.active_nav = NavItem::Home;
+        if matches!(
+            self.app_state.shell.active_nav,
+            NavItem::Help | NavItem::Settings
+        ) {
+            self.app_state.shell.active_nav = NavItem::Home;
         }
-        self.app_state.focus_search = true;
+        self.app_state.library.focus_search = true;
     }
     /// Switch between the normal library shell and the compact mini player.
     /// The viewport resize itself is applied in the frame loop so it can be
@@ -468,15 +473,15 @@ impl ShadowPlayerApp {
     /// The window goes genuinely full screen: the mode is about looking at
     /// the music, and a large window inside a desktop is not that.
     pub(super) fn set_now_playing_full(&mut self, ctx: &egui::Context, enabled: bool) {
-        if self.app_state.now_playing_full == enabled {
+        if self.app_state.shell.now_playing_full == enabled {
             return;
         }
-        self.app_state.now_playing_full = enabled;
+        self.app_state.shell.now_playing_full = enabled;
         // The two modes are exclusive: the mini player and the full-screen
         // view are both the whole window. Leaving the mini player means
         // putting the normal geometry back before going full screen.
-        if enabled && self.app_state.mini_player {
-            self.app_state.mini_player = false;
+        if enabled && self.app_state.shell.mini_player {
+            self.app_state.shell.mini_player = false;
             self.mini_applied = false;
             let (w, h) = self.normal_window_size;
             ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(Vec2::new(
@@ -494,20 +499,20 @@ impl ShadowPlayerApp {
     }
 
     pub(super) fn set_mini_player(&mut self, enabled: bool) {
-        self.app_state.mini_player = enabled;
+        self.app_state.shell.mini_player = enabled;
     }
 
     /// Opens the native OS picker on a worker thread for files or a folder.
     pub fn request_import(&mut self, kind: ImportKind) {
         match kind {
-            ImportKind::Files => self.import_service.request_files(),
-            ImportKind::Folder => self.import_service.request_folder(),
+            ImportKind::Files => self.services.import.request_files(),
+            ImportKind::Folder => self.services.import.request_folder(),
             // SaveM3u is driven by `export_playlist_as_m3u`, and the organize
             // destination by the organizer, never from here.
-            ImportKind::Playlist => self.import_service.request_playlist(),
+            ImportKind::Playlist => self.services.import.request_playlist(),
             ImportKind::SaveM3u => {}
             ImportKind::OrganizeDestination => {}
-            ImportKind::ClapLibrary => self.import_service.request_clap_library(),
+            ImportKind::ClapLibrary => self.services.import.request_clap_library(),
         }
     }
 

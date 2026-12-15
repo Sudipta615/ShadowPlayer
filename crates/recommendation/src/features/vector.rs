@@ -115,18 +115,24 @@ impl FeatureVector {
         if bytes[0..4] != FEATURE_MAGIC {
             return Err(FeatureCodecError::UnknownFormat);
         }
-        let valid_mask = u32::from_le_bytes(bytes[4..8].try_into().expect("four-byte slice"));
+        let valid_mask = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| {
+            FeatureCodecError::InvalidLength {
+                expected: SERIALIZED_FEATURE_LEN,
+                actual: bytes.len(),
+            }
+        })?);
         if valid_mask & !ALL_FEATURES_MASK != 0 {
             return Err(FeatureCodecError::InvalidMask);
         }
         let mut values = [0.0_f32; FEATURE_COUNT];
         for (index, value) in values.iter_mut().enumerate() {
             let offset = 8 + index * 4;
-            *value = f32::from_le_bytes(
-                bytes[offset..offset + 4]
-                    .try_into()
-                    .expect("four-byte slice"),
-            );
+            *value = f32::from_le_bytes(bytes[offset..offset + 4].try_into().map_err(|_| {
+                FeatureCodecError::InvalidLength {
+                    expected: SERIALIZED_FEATURE_LEN,
+                    actual: bytes.len(),
+                }
+            })?);
             if !value.is_finite() {
                 return Err(FeatureCodecError::NonFiniteValue { index });
             }

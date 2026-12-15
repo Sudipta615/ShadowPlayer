@@ -7,7 +7,7 @@ impl ShadowPlayerApp {
     /// messages raised here describe exactly that. A tag write that failed is
     /// a warning, not a success with a footnote.
     pub(super) fn poll_file_tasks(&mut self) {
-        for event in self.file_tasks.poll() {
+        for event in self.services.file_tasks.poll() {
             match event {
                 FileTaskEvent::TagsWritten {
                     path,
@@ -111,7 +111,7 @@ impl ShadowPlayerApp {
                 },
                 FileTaskEvent::RestoreBackupPicked(result) => match result {
                     Ok(Some(path)) => {
-                        self.app_state.pending_confirm =
+                        self.app_state.modals.pending_confirm =
                             Some(crate::state::app_state::ConfirmRequest {
                                 title: "Restore library".to_string(),
                                 message: format!(

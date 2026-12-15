@@ -4,6 +4,31 @@ All notable changes to **ShadowPlayer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Application façade decomposition (Phase 2).** `ShadowPlayerApp` no longer
+  owns fourteen repository handles or seventeen service handles as individual
+  fields; they live in `app::repos::Repos` and `app::services::Services`, and
+  the filesystem-watching runtime is `app::watcher_hub::LibraryWatcherHub`.
+  `AppState` is no longer a flat forty-five-field bag: shell, library-view,
+  modal and transport state each have their own owner.
+- **FFI safety audit.** Every `unsafe` block in `media-tools` (31 across CD
+  ripping, transcoding and dynamic loading) now carries a `SAFETY`
+  justification, and the libsndfile writer rejects a zero-channel output
+  instead of dividing by it later.
+- **Panic policy.** `unwrap`/`expect` are linted (`unwrap_used`,
+  `expect_used`) in shipped code, with tests exempt through `clippy.toml`.
+  The 29 production sites were audited and fixed, and background workers
+  spawn through one documented helper instead of per-service `expect`s.
+- **Workspace consolidation (Phase 0).** The player workspace now inherits
+  `version`, `edition`, `license` and `rust-version` from `[workspace.package]`,
+  shares internal crates and cross-crate dependencies through
+  `[workspace.dependencies]`, and applies one `[workspace.lints]` policy to
+  every member (`unsafe_op_in_unsafe_fn`, `dbg_macro`, `todo`,
+  `unimplemented`). The repository pins Rust 1.98.1 in `rust-toolchain.toml`:
+  the floor the engine workspace already declares.
+
 ## [0.36.2] - 2026-12-14
 
 *Released with audio-engine 1.17.2. The player and the engine are versioned

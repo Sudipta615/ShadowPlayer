@@ -12,21 +12,21 @@ impl ShadowPlayerApp {
     ) {
         // View Switcher
         let collection_view_before = self.library_state.collection_view;
-        match self.app_state.active_nav {
+        match self.app_state.shell.active_nav {
             NavItem::Albums => {
                 let open_folders = render_albums_view(
                     ui,
                     &mut self.library_state,
                     &mut self.coordinator,
-                    &mut self.artwork_service,
+                    &mut self.services.artwork,
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.album_repo,
-                    &self.favorites_repo,
+                    &self.repos.album,
+                    &self.repos.favorites,
                 );
                 if open_folders {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
             }
             NavItem::Artists => {
@@ -34,15 +34,15 @@ impl ShadowPlayerApp {
                     ui,
                     &mut self.library_state,
                     &mut self.coordinator,
-                    &mut self.artwork_service,
+                    &mut self.services.artwork,
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.artist_repo,
-                    &self.favorites_repo,
+                    &self.repos.artist,
+                    &self.repos.favorites,
                 );
                 if open_folders {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
             }
             NavItem::Genres => {
@@ -50,32 +50,32 @@ impl ShadowPlayerApp {
                     ui,
                     &mut self.library_state,
                     &mut self.coordinator,
-                    &mut self.artwork_service,
+                    &mut self.services.artwork,
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.genre_repo,
-                    &self.favorites_repo,
+                    &self.repos.genre,
+                    &self.repos.favorites,
                 );
                 if open_folders {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
             }
             NavItem::Folders => {
                 let mut scan_to_start = None;
                 let mut import_req = None;
-                let import_active = self.import_service.is_active();
+                let import_active = self.services.import.is_active();
                 let show_stats = render_folders_view(
                     ui,
                     &mut self.library_state,
-                    &mut self.scanner_service,
+                    &mut self.services.scanner,
                     &mut self.coordinator,
-                    &mut self.artwork_service,
+                    &mut self.services.artwork,
                     playback.current_track,
                     &self.theme,
-                    &self.scan_roots_repo,
-                    &self.track_repo,
-                    &self.favorites_repo,
+                    &self.repos.scan_roots,
+                    &self.repos.track,
+                    &self.repos.favorites,
                     import_active,
                     |path| scan_to_start = Some(path),
                     |kind| import_req = Some(kind),
@@ -94,30 +94,30 @@ impl ShadowPlayerApp {
                 let prev_light = self.theme.is_light;
                 let mut scan_to_start = None;
                 let mut import_req = None;
-                let is_scanning = self.scanner_service.is_scanning();
-                let import_active = self.import_service.is_active();
+                let is_scanning = self.services.scanner.is_scanning();
+                let import_active = self.services.import.is_active();
                 let sv_actions = render_settings_view(
                     ui,
                     &mut self.dsp_state,
                     &self.session,
                     &mut self.theme,
                     &self.theme_manager,
-                    &self.scan_roots_repo,
-                    &self.track_repo,
+                    &self.repos.scan_roots,
+                    &self.repos.track,
                     is_scanning,
                     import_active,
                     &self.app_state.imported_dirs,
-                    self.loudness_service.progress(),
+                    self.services.loudness.progress(),
                     &self.locale,
                     crate::components::settings_tab::CrossfadePreviewContext {
-                        playing: self.crossfade_preview.is_playing(),
-                        peaks: self.crossfade_preview.peaks(),
-                        progress: self.crossfade_preview.progress(),
-                        error: self.crossfade_preview.error(),
+                        playing: self.services.crossfade_preview.is_playing(),
+                        peaks: self.services.crossfade_preview.peaks(),
+                        progress: self.services.crossfade_preview.progress(),
+                        error: self.services.crossfade_preview.error(),
                     },
-                    self.media_tools_service.is_busy(),
+                    self.services.media_tools.is_busy(),
                     self.media_tools.export_progress.clone(),
-                    self.media_tools_service.activity(),
+                    self.services.media_tools.activity(),
                     crate::views::RecommendationSettingsContext {
                         analyzed: self.recommendation_state.analyzed,
                         total: self.recommendation_state.total,
@@ -159,23 +159,23 @@ impl ShadowPlayerApp {
                 if sv_actions.toggle_crossfade_preview {
                     let curve = self.dsp_state.settings_tab.crossfade_curve;
                     let duration = self.dsp_state.settings_tab.crossfade_duration_secs;
-                    self.crossfade_preview.toggle(curve, duration);
+                    self.services.crossfade_preview.toggle(curve, duration);
                 }
                 if sv_actions.crossfade_config_changed {
                     let curve = self.dsp_state.settings_tab.crossfade_curve;
                     let duration = self.dsp_state.settings_tab.crossfade_duration_secs;
-                    if self.crossfade_preview.is_playing() {
-                        self.crossfade_preview.start(curve, duration);
+                    if self.services.crossfade_preview.is_playing() {
+                        self.services.crossfade_preview.start(curve, duration);
                     } else {
-                        self.crossfade_preview.set_preview(curve, duration);
+                        self.services.crossfade_preview.set_preview(curve, duration);
                     }
                 }
                 if sv_actions.start_loudness_scan {
                     let write_tags = self.dsp_state.settings_tab.loudness_write_tags;
-                    self.loudness_service.start(write_tags);
+                    self.services.loudness.start(write_tags);
                 }
                 if sv_actions.cancel_loudness_scan {
-                    self.loudness_service.cancel();
+                    self.services.loudness.cancel();
                 }
                 if sv_actions.find_duplicates {
                     self.scan_duplicates();
@@ -184,17 +184,17 @@ impl ShadowPlayerApp {
                     self.add_stream_track(&url, &name);
                 }
                 if sv_actions.backup_library {
-                    if self.file_tasks.is_busy() {
+                    if self.services.file_tasks.is_busy() {
                         self.toasts.info(tr!("Another file task is still running"));
-                    } else if !self.file_tasks.submit(FileTask::BackupLibrary) {
+                    } else if !self.services.file_tasks.submit(FileTask::BackupLibrary) {
                         self.toasts
                             .warning(tr!("Could not start the background task"));
                     }
                 }
                 if sv_actions.restore_library {
-                    if self.file_tasks.is_busy() {
+                    if self.services.file_tasks.is_busy() {
                         self.toasts.info(tr!("Another file task is still running"));
-                    } else if !self.file_tasks.submit(FileTask::PickRestoreBackup) {
+                    } else if !self.services.file_tasks.submit(FileTask::PickRestoreBackup) {
                         self.toasts
                             .warning(tr!("Could not start the background task"));
                     }
@@ -209,7 +209,7 @@ impl ShadowPlayerApp {
                 if let Some(apply_id) = sv_actions.apply_theme {
                     self.theme_manager.stage_theme(&apply_id);
                     if let Some(committed) = self.theme_manager.commit_staged() {
-                        let _ = self.settings_repo.set_value("active_theme", &committed);
+                        let _ = self.repos.settings.set_value("active_theme", &committed);
                     }
                     self.sync_effective_theme();
                     self.settings_dirty = true;
@@ -261,7 +261,7 @@ impl ShadowPlayerApp {
                         if let Some(theme_id) = last_theme_id {
                             self.theme_manager.stage_theme(&theme_id);
                             if let Some(committed) = self.theme_manager.commit_staged() {
-                                let _ = self.settings_repo.set_value("active_theme", &committed);
+                                let _ = self.repos.settings.set_value("active_theme", &committed);
                             }
                             self.sync_effective_theme();
                             self.settings_dirty = true;
@@ -277,7 +277,7 @@ impl ShadowPlayerApp {
                         .library_state
                         .all_tracks
                         .iter()
-                        .filter(|t| !self.artwork_service.has_artwork(&t.id, &t.path))
+                        .filter(|t| !self.services.artwork.has_artwork(&t.id, &t.path))
                         .count();
                     self.artwork_fetch_modal.open(missing_count);
                 }
@@ -285,7 +285,7 @@ impl ShadowPlayerApp {
                     self.room_measurement.open();
                 }
                 if sv_actions.open_speaker_setup {
-                    self.app_state.speaker_setup_modal.open();
+                    self.app_state.modals.speaker_setup_modal.open();
                 }
                 if sv_actions.open_cd_ripper {
                     self.media_tools.open(MediaToolsTab::Cd);
@@ -379,7 +379,7 @@ impl ShadowPlayerApp {
                         let overwrite = self.dsp_state.settings_tab.converter_overwrite;
                         self.dsp_state.settings_tab.converter_status_message =
                             Some("Converting files…".to_string());
-                        let started = self.media_tools_service.transcode_batch_with_options(
+                        let started = self.services.media_tools.transcode_batch_with_options(
                             inputs,
                             output_dir,
                             options,
@@ -392,7 +392,7 @@ impl ShadowPlayerApp {
                     }
                 }
                 if sv_actions.cancel_file_conversion {
-                    self.media_tools_service.cancel();
+                    self.services.media_tools.cancel();
                     self.dsp_state.settings_tab.converter_status_message =
                         Some("Conversion cancelled".to_string());
                     self.toasts.info(tr!("Conversion cancelled"));
@@ -413,16 +413,16 @@ impl ShadowPlayerApp {
                     &mut self.app_state,
                     &mut self.library_state,
                     &mut self.coordinator,
-                    &mut self.artwork_service,
+                    &mut self.services.artwork,
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.track_repo,
-                    &self.playlist_repo,
-                    &self.favorites_repo,
+                    &self.repos.track,
+                    &self.repos.playlist,
+                    &self.repos.favorites,
                     self.dsp_state.settings_tab.recommendation_enabled,
                     self.recommendation_state.loading,
-                    self.scanner_service.is_scanning(),
+                    self.services.scanner.is_scanning(),
                 );
                 if view_action.start_recommendations {
                     self.start_recommendation_feed();
@@ -434,11 +434,11 @@ impl ShadowPlayerApp {
                     self.record_recommendation_feedback(feedback);
                 }
                 if let Some(q) = view_action.search_query.take() {
-                    self.app_state.search_query = q;
+                    self.app_state.library.search_query = q;
                     self.refresh_view();
                 }
                 if let Some(nav) = view_action.switch_nav {
-                    self.app_state.active_nav = nav;
+                    self.app_state.shell.active_nav = nav;
                     self.library_state.selected_album = None;
                     self.library_state.selected_artist = None;
                     self.library_state.selected_genre = None;
@@ -446,7 +446,7 @@ impl ShadowPlayerApp {
                     self.refresh_view();
                 }
                 if view_action.create_playlist {
-                    self.app_state.open_playlist_editor = true;
+                    self.app_state.modals.open_playlist_editor = true;
                 }
                 if view_action.open_eq_panel {
                     self.dsp_state.eq_panel.is_open = !self.dsp_state.eq_panel.is_open;
@@ -484,18 +484,19 @@ impl ShadowPlayerApp {
                 if let Some(tracks) = view_action.autotag_tracks {
                     let pairs: Vec<(domain::ids::TrackId, PathBuf)> =
                         tracks.iter().map(|t| (t.id, t.path.clone())).collect();
-                    self.autotag_service.enqueue(pairs, false);
+                    self.services.autotag.enqueue(pairs, false);
                     self.autotag_modal
-                        .open_progress(self.autotag_service.progress().clone());
+                        .open_progress(self.services.autotag.progress().clone());
                 }
                 if let Some(tracks) = view_action.fetch_artwork_tracks {
                     let missing_count = tracks
                         .iter()
-                        .filter(|t| !self.artwork_service.has_artwork(&t.id, &t.path))
+                        .filter(|t| !self.services.artwork.has_artwork(&t.id, &t.path))
                         .count();
                     self.artwork_fetch_modal.open(missing_count);
-                    self.artwork_fetch_service
-                        .start(tracks, self.artwork_service.manager());
+                    self.services
+                        .artwork_fetch
+                        .start(tracks, self.services.artwork.manager());
                 }
             }
         }

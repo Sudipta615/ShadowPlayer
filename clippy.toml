@@ -3,3 +3,9 @@
 # keeps building while new code is nudged toward smaller functions.
 too-many-lines-threshold = 100
 cognitive-complexity-threshold = 30
+
+# `unwrap`/`expect` in tests are setup assertions, not shipped failure paths.
+# The workspace lints enable `unwrap_used`/`expect_used` for production code,
+# where the CI clippy job denies the warnings.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

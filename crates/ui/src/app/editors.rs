@@ -8,7 +8,7 @@ impl ShadowPlayerApp {
         if self.smart_playlist_editor.is_open && self.smart_playlist_editor.draft_dirty {
             let draft = self.smart_playlist_editor.draft.clone();
             self.library_state
-                .evaluate_smart(&self.smart_playlist_repo, &draft);
+                .evaluate_smart(&self.repos.smart_playlist, &draft);
             self.smart_playlist_editor.draft_dirty = false;
         }
         let sp_actions = show_smart_playlist_editor(
@@ -20,9 +20,9 @@ impl ShadowPlayerApp {
         );
         let mut sp_changed = false;
         if let Some(sp) = sp_actions.save {
-            match self.smart_playlist_repo.save(&sp) {
+            match self.repos.smart_playlist.save(&sp) {
                 Ok(saved) => {
-                    self.app_state.active_nav = NavItem::SmartPlaylist(saved.id);
+                    self.app_state.shell.active_nav = NavItem::SmartPlaylist(saved.id);
                     self.smart_playlist_editor.is_new = false;
                     self.smart_playlist_editor.draft = saved;
                     sp_changed = true;
@@ -36,10 +36,10 @@ impl ShadowPlayerApp {
             }
         }
         if let Some(id) = sp_actions.delete {
-            match self.smart_playlist_repo.delete(&id) {
+            match self.repos.smart_playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                        self.app_state.active_nav = NavItem::Home;
+                    if self.app_state.shell.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.shell.active_nav = NavItem::Home;
                     }
                     if !self.smart_playlist_editor.is_new
                         && self.smart_playlist_editor.draft.id == id
@@ -74,13 +74,13 @@ impl ShadowPlayerApp {
         }
 
         // Playlist manager: create / rename / delete / add songs.
-        if self.app_state.open_playlist_editor {
-            self.app_state.open_playlist_editor = false;
-            self.app_state.playlist_editor.open(None);
+        if self.app_state.modals.open_playlist_editor {
+            self.app_state.modals.open_playlist_editor = false;
+            self.app_state.modals.playlist_editor.open(None);
         }
         let pl_actions = show_playlist_editor(
             ctx,
-            &mut self.app_state.playlist_editor,
+            &mut self.app_state.modals.playlist_editor,
             &self.library_state.playlists,
             &self.library_state.all_tracks,
             &self.playlist_editor_tracks,
@@ -89,9 +89,9 @@ impl ShadowPlayerApp {
         );
         let mut pl_changed = false;
         if let Some(name) = pl_actions.create {
-            match self.playlist_repo.create(&name, None) {
+            match self.repos.playlist.create(&name, None) {
                 Ok(new_pl) => {
-                    self.app_state.playlist_editor.selected = Some(new_pl.id);
+                    self.app_state.modals.playlist_editor.selected = Some(new_pl.id);
                     self.playlist_editor_tracks.clear();
                     pl_changed = true;
                 }
@@ -103,7 +103,7 @@ impl ShadowPlayerApp {
             }
         }
         if let Some((id, name)) = pl_actions.rename {
-            match self.playlist_repo.rename(&id, &name) {
+            match self.repos.playlist.rename(&id, &name) {
                 Ok(()) => pl_changed = true,
                 Err(e) => {
                     log::warn!("Could not rename the playlist: {e}");
@@ -113,10 +113,10 @@ impl ShadowPlayerApp {
             }
         }
         if let Some(id) = pl_actions.delete {
-            match self.playlist_repo.delete(&id) {
+            match self.repos.playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.playlist_editor.selected == Some(id) {
-                        self.app_state.playlist_editor.selected = None;
+                    if self.app_state.modals.playlist_editor.selected == Some(id) {
+                        self.app_state.modals.playlist_editor.selected = None;
                     }
                     self.playlist_editor_tracks.clear();
                     pl_changed = true;
@@ -129,7 +129,7 @@ impl ShadowPlayerApp {
             }
         }
         if let Some((pl, tr)) = pl_actions.add_track {
-            match self.playlist_repo.add_track(&pl, &tr) {
+            match self.repos.playlist.add_track(&pl, &tr) {
                 Ok(()) => pl_changed = true,
                 Err(e) => {
                     log::warn!("Could not add the track to the playlist: {e}");
@@ -138,20 +138,20 @@ impl ShadowPlayerApp {
                     );
                 }
             }
-            self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
+            self.playlist_editor_tracks = load_playlist_tracks(&self.repos.playlist, &pl);
         }
         if let Some((pl, linked)) = pl_actions.link_playlist {
-            match self.playlist_repo.add_link(&pl, &linked) {
+            match self.repos.playlist.add_link(&pl, &linked) {
                 Ok(()) => self.toasts.success(tr!(Msg::S087398277D809E0D)),
                 Err(e) => self
                     .toasts
                     .warning(tr_args!("Could not link the playlist: {error}", "error" => e)),
             }
-            self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
+            self.playlist_editor_tracks = load_playlist_tracks(&self.repos.playlist, &pl);
             pl_changed = true;
         }
         if let Some((pl, tr)) = pl_actions.remove_track {
-            match self.playlist_repo.remove_track(&pl, &tr) {
+            match self.repos.playlist.remove_track(&pl, &tr) {
                 Ok(()) => pl_changed = true,
                 Err(e) => {
                     log::warn!("Could not remove the track from the playlist: {e}");
@@ -159,10 +159,10 @@ impl ShadowPlayerApp {
                         .error(tr_args!("Could not remove the track from the playlist: {error}", "error" => e));
                 }
             }
-            self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
+            self.playlist_editor_tracks = load_playlist_tracks(&self.repos.playlist, &pl);
         }
         if let Some((pl, from, to)) = pl_actions.move_track {
-            match self.playlist_repo.move_track(&pl, from, to) {
+            match self.repos.playlist.move_track(&pl, from, to) {
                 Ok(()) => pl_changed = true,
                 Err(e) => {
                     log::warn!("Could not reorder the playlist: {e}");
@@ -170,13 +170,13 @@ impl ShadowPlayerApp {
                         .error(tr_args!("Could not reorder the playlist: {error}", "error" => e));
                 }
             }
-            self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &pl);
+            self.playlist_editor_tracks = load_playlist_tracks(&self.repos.playlist, &pl);
         }
         if let Some(id) = pl_actions.select_changed {
-            self.playlist_editor_tracks = load_playlist_tracks(&self.playlist_repo, &id);
+            self.playlist_editor_tracks = load_playlist_tracks(&self.repos.playlist, &id);
         }
         if let Some(format) = pl_actions.export {
-            if let Some(id) = self.app_state.playlist_editor.selected {
+            if let Some(id) = self.app_state.modals.playlist_editor.selected {
                 let name = self
                     .library_state
                     .playlists
@@ -202,13 +202,13 @@ impl ShadowPlayerApp {
             if ids.is_empty() {
                 self.toasts
                     .info(tr!("Select the duplicates to remove first"));
-            } else if self.file_tasks.is_busy() {
+            } else if self.services.file_tasks.is_busy() {
                 self.toasts.info(tr!("Another file task is still running"));
             } else {
                 // Unlinking files and deleting their rows is disk work; the
                 // worker reports what it managed, and the poll side refreshes.
                 let delete_from_disk = self.duplicates.delete_from_disk;
-                if !self.file_tasks.submit(FileTask::DeleteTracks {
+                if !self.services.file_tasks.submit(FileTask::DeleteTracks {
                     ids,
                     delete_from_disk,
                 }) {
@@ -227,16 +227,17 @@ impl ShadowPlayerApp {
             self.organize.set_destination(None);
         }
         if organize_actions.pick_destination {
-            self.import_service.request_organize_destination();
+            self.services.import.request_organize_destination();
         }
         if organize_actions.apply {
             self.apply_organize_plan();
         }
 
         // Edit Song Info dialog.
-        let edit_actions = show_edit_track_modal(ctx, &mut self.app_state.edit_track, &self.theme);
+        let edit_actions =
+            show_edit_track_modal(ctx, &mut self.app_state.modals.edit_track, &self.theme);
         if let Some(track) = edit_actions.save {
-            if let Err(e) = self.track_repo.update_metadata(&track) {
+            if let Err(e) = self.repos.track.update_metadata(&track) {
                 log::warn!("Could not save track metadata: {}", e);
                 self.toasts
                     .error(tr_args!("Could not save the track info: {error}", "error" => e));
@@ -256,7 +257,7 @@ impl ShadowPlayerApp {
                 };
                 // Writing tags is a file write. It runs on the worker and
                 // reports back, so a slow disk cannot stall this frame.
-                if !self.file_tasks.submit(FileTask::WriteTags {
+                if !self.services.file_tasks.submit(FileTask::WriteTags {
                     path: track.path.clone(),
                     tags,
                     success_message: Some(tr_args!(
@@ -281,6 +282,7 @@ impl ShadowPlayerApp {
             // only the one that happens to be playing.
             let dsp_track = self
                 .app_state
+                .modals
                 .track_dsp_modal
                 .track_id
                 .and_then(|id| {
@@ -323,8 +325,8 @@ impl ShadowPlayerApp {
 
             let dsp_actions = crate::modals::track_dsp_modal::show_track_dsp_modal(
                 ctx,
-                &mut self.app_state.track_dsp_modal,
-                &self.track_dsp_repo,
+                &mut self.app_state.modals.track_dsp_modal,
+                &self.repos.track_dsp,
                 dsp_track.as_ref(),
                 crate::modals::track_dsp_modal::TrackDspContext {
                     current_chain: &current_chain,
@@ -336,16 +338,17 @@ impl ShadowPlayerApp {
             if let Some(replaygain) = dsp_actions.replaygain_override {
                 if let Some(track) = dsp_track.clone() {
                     let mut profile = self
-                        .track_dsp_repo
+                        .repos
+                        .track_dsp
                         .get(&track.id)
                         .ok()
                         .flatten()
                         .unwrap_or_default();
                     profile.replaygain_override_db = replaygain;
                     let result = if profile.is_neutral() {
-                        self.track_dsp_repo.clear(&track.id)
+                        self.repos.track_dsp.clear(&track.id)
                     } else {
-                        self.track_dsp_repo.set(&track.id, &profile)
+                        self.repos.track_dsp.set(&track.id, &profile)
                     };
                     match result {
                         Ok(()) => {
@@ -374,7 +377,8 @@ impl ShadowPlayerApp {
                     // ReplayGain field, and the applied gain must not leak
                     // into the chain diff (it would then be applied twice).
                     let replaygain = self
-                        .track_dsp_repo
+                        .repos
+                        .track_dsp
                         .get(&track.id)
                         .ok()
                         .flatten()
@@ -388,7 +392,7 @@ impl ShadowPlayerApp {
                         &chain_for_diff,
                     );
                     profile.replaygain_override_db = replaygain;
-                    match self.track_dsp_repo.set(&track.id, &profile) {
+                    match self.repos.track_dsp.set(&track.id, &profile) {
                         Ok(()) => {
                             let count = profile
                                 .overrides
@@ -429,7 +433,7 @@ impl ShadowPlayerApp {
             }
             if dsp_actions.clear_profile {
                 if let Some(track) = dsp_track.clone() {
-                    match self.track_dsp_repo.clear(&track.id) {
+                    match self.repos.track_dsp.clear(&track.id) {
                         Ok(()) => {
                             self.toasts
                                 .info(tr_args!("{title} uses the global settings again", "title" => &track.title));

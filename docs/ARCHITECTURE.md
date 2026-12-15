@@ -110,6 +110,11 @@ consumer, as this table does.
 outer crates (`recommendation`, `media-tools`, `library`) consume analysis
 results through that boundary rather than linking engine DSP code.
 
+The `app` binary is the one exception, and it is a composition root: it enables
+engine features for the shipped binary (the Windows-only WASAPI/ASIO backends)
+and prints the engine's name and version at startup, but it calls no engine
+API. A new capability still arrives through `audio-session` first.
+
 As of this revision `media-tools`, `metadata` and `ui` also reach the engine
 only through `audio-session` (the `config` crate via `audio_session::engine`).
 

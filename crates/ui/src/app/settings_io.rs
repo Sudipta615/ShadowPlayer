@@ -2,7 +2,7 @@ use super::*;
 
 impl ShadowPlayerApp {
     pub fn load_persisted_settings(&mut self) {
-        if let Ok(app_settings) = self.settings_repo.load() {
+        if let Ok(app_settings) = self.repos.settings.load() {
             // The language is decided before anything is rendered, so the
             // first frame is already in the right language. An empty
             // preference means "ask the environment"; the POSIX locale
@@ -15,7 +15,8 @@ impl ShadowPlayerApp {
                 Theme::light()
             };
             let active_theme_pref = self
-                .settings_repo
+                .repos
+                .settings
                 .get_value("active_theme")
                 .ok()
                 .flatten()
@@ -27,11 +28,12 @@ impl ShadowPlayerApp {
                     .theme_manager
                     .resolve_theme(&theme_name, !app_settings.theme_dark);
             }
-            self.app_state.volume = app_settings.volume;
-            self.app_state.is_muted = app_settings.is_muted;
-            self.app_state.current_sort = app_settings.sort_field;
-            self.app_state.current_sort_order = app_settings.sort_order;
-            self.app_state.is_grid_view = app_settings.view_mode == domain::models::ViewMode::Grid;
+            self.app_state.playback.volume = app_settings.volume;
+            self.app_state.playback.is_muted = app_settings.is_muted;
+            self.app_state.library.current_sort = app_settings.sort_field;
+            self.app_state.library.current_sort_order = app_settings.sort_order;
+            self.app_state.library.is_grid_view =
+                app_settings.view_mode == domain::models::ViewMode::Grid;
             self.library_state.collection_view = app_settings.collection_view;
             self.window_size = (
                 app_settings
@@ -71,12 +73,12 @@ impl ShadowPlayerApp {
         // 1b. Song-table layout: column shares and row density. Stored as its
         // own JSON blob so adding a column in a later version does not make
         // older settings fail to deserialize.
-        if let Ok(Some(json)) = self.settings_repo.get_value("song_table_prefs") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("song_table_prefs") {
             match serde_json::from_str::<crate::components::songs_table::SongTablePrefs>(&json) {
                 Ok(prefs) => {
-                    self.app_state.column_widths = prefs.widths;
-                    self.app_state.rating_width = prefs.rating_width;
-                    self.app_state.row_density = prefs.density;
+                    self.app_state.library.column_widths = prefs.widths;
+                    self.app_state.library.rating_width = prefs.rating_width;
+                    self.app_state.library.row_density = prefs.density;
                     let mut presets = if prefs.presets.is_empty() {
                         // Settings from a build before column presets have no
                         // preset list, but do have the user's Title/Artist/Album
@@ -97,16 +99,16 @@ impl ShadowPlayerApp {
                     for preset in &mut presets {
                         *preset = preset.clone().normalized();
                     }
-                    self.app_state.active_column_preset =
+                    self.app_state.library.active_column_preset =
                         prefs.active_preset.min(presets.len().saturating_sub(1));
-                    self.app_state.column_presets = presets;
+                    self.app_state.library.column_presets = presets;
                 }
                 Err(e) => log::warn!("Could not read the saved song-table layout: {e}"),
             }
         }
 
         // 2. Persistent Eq Settings (EQ layout, bands, gains, preamp, tone controls, custom presets, window position)
-        if let Ok(Some(json)) = self.settings_repo.get_value("eq_settings") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("eq_settings") {
             if let Ok(saved_eq) =
                 serde_json::from_str::<crate::components::eq_panel::PersistentEqState>(&json)
             {
@@ -115,7 +117,7 @@ impl ShadowPlayerApp {
         }
 
         // 3. Persistent Audio / DSP Settings (Speed, pitch, crossfade, spatial acoustics, dac config)
-        if let Ok(Some(json)) = self.settings_repo.get_value("dsp_settings") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("dsp_settings") {
             match serde_json::from_str::<crate::components::settings_tab::SettingsTabState>(&json) {
                 Ok(saved) => {
                     // Presets and the live CLAP summary are skipped by serde:
@@ -142,7 +144,7 @@ impl ShadowPlayerApp {
         // above, where the value is still in scope.
 
         // 4. Directories of individually imported song files (shown in Settings)
-        if let Ok(Some(json)) = self.settings_repo.get_value("imported_file_dirs") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("imported_file_dirs") {
             if let Ok(dirs) = serde_json::from_str::<Vec<PathBuf>>(&json) {
                 self.app_state.imported_dirs = dirs;
             }
@@ -150,7 +152,7 @@ impl ShadowPlayerApp {
 
         // 5. Whole-chain DSP presets. Stored separately from the live EQ/DSP
         // state: a preset outlives the settings it was captured from.
-        if let Ok(Some(json)) = self.settings_repo.get_value("chain_presets") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("chain_presets") {
             match serde_json::from_str::<Vec<crate::state::ChainPreset>>(&json) {
                 Ok(presets) => self.dsp_state.settings_tab.chain_presets = presets,
                 Err(e) => log::warn!("Ignoring unreadable chain presets: {}", e),
@@ -158,7 +160,7 @@ impl ShadowPlayerApp {
         }
 
         // 6. Batch-organizer preferences (last pattern and destination).
-        if let Ok(Some(json)) = self.settings_repo.get_value("organize_prefs") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("organize_prefs") {
             match serde_json::from_str::<crate::modals::OrganizePrefs>(&json) {
                 Ok(prefs) => {
                     self.organize.pattern = prefs.pattern;
@@ -171,7 +173,7 @@ impl ShadowPlayerApp {
         // 7. CLAP plugin rack presets. The plugin itself is restored by the
         // engine (it owns the insert); what lives here is the named snapshots
         // the user saved, which the engine knows nothing about.
-        if let Ok(Some(json)) = self.settings_repo.get_value("clap_rack") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("clap_rack") {
             match serde_json::from_str::<crate::state::clap_rack::ClapRackPrefs>(&json) {
                 Ok(prefs) => {
                     self.dsp_state.clap_rack.presets = prefs.presets;
@@ -182,11 +184,11 @@ impl ShadowPlayerApp {
         }
 
         // 8. Speaker setup & acoustic alignment state
-        if let Ok(Some(json)) = self.settings_repo.get_value("speaker_setup_state") {
+        if let Ok(Some(json)) = self.repos.settings.get_value("speaker_setup_state") {
             match serde_json::from_str::<crate::modals::SpeakerSetupModalState>(&json) {
                 Ok(mut state) => {
                     state.apply_to_session(&self.session);
-                    self.app_state.speaker_setup_modal = state;
+                    self.app_state.modals.speaker_setup_modal = state;
                 }
                 Err(e) => log::warn!("Ignoring unreadable speaker setup state: {e}"),
             }
@@ -212,7 +214,7 @@ impl ShadowPlayerApp {
         self.locale = preference.clone();
         crate::i18n::init(&preference);
         self.settings_dirty = true;
-        if let Some(ctx) = &self.wake_ctx {
+        if let Some(ctx) = &self.watcher_hub.wake_ctx {
             ctx.request_repaint();
         }
     }
@@ -266,11 +268,11 @@ impl ShadowPlayerApp {
         // 1. Save AppSettings
         let app_settings = domain::models::AppSettings {
             theme_dark: !self.theme.is_light,
-            volume: self.app_state.volume,
-            is_muted: self.app_state.is_muted,
-            sort_field: self.app_state.current_sort,
-            sort_order: self.app_state.current_sort_order,
-            view_mode: if self.app_state.is_grid_view {
+            volume: self.app_state.playback.volume,
+            is_muted: self.app_state.playback.is_muted,
+            sort_field: self.app_state.library.current_sort,
+            sort_order: self.app_state.library.current_sort_order,
+            view_mode: if self.app_state.library.is_grid_view {
                 domain::models::ViewMode::Grid
             } else {
                 domain::models::ViewMode::List
@@ -288,12 +290,12 @@ impl ShadowPlayerApp {
             allow_multiple_instances: self.multi_instance_allowed,
             // Read from the live window, not a fixed pair of numbers: the value
             // written here is what the next launch restores.
-            window_width: if self.app_state.mini_player {
+            window_width: if self.app_state.shell.mini_player {
                 self.normal_window_size.0
             } else {
                 self.window_size.0
             },
-            window_height: if self.app_state.mini_player {
+            window_height: if self.app_state.shell.mini_player {
                 self.normal_window_size.1
             } else {
                 self.window_size.1
@@ -301,7 +303,7 @@ impl ShadowPlayerApp {
             ui_scale: self.dsp_state.settings_tab.ui_scale,
             locale: self.locale.clone(),
         };
-        if let Err(e) = self.settings_repo.save(&app_settings) {
+        if let Err(e) = self.repos.settings.save(&app_settings) {
             log::warn!("Could not persist app settings: {e}");
         }
 
@@ -309,7 +311,7 @@ impl ShadowPlayerApp {
         let eq_persisted =
             crate::components::eq_panel::PersistentEqState::from(&self.dsp_state.eq_panel);
         if let Ok(json) = serde_json::to_string(&eq_persisted) {
-            if let Err(e) = self.settings_repo.set_value("eq_settings", &json) {
+            if let Err(e) = self.repos.settings.set_value("eq_settings", &json) {
                 log::warn!("Could not save the EQ settings: {e}");
             }
         }
@@ -317,7 +319,7 @@ impl ShadowPlayerApp {
         // 3. Save DSP & Settings Tab State
         match serde_json::to_string(&self.dsp_state.settings_tab) {
             Ok(json) => {
-                if let Err(e) = self.settings_repo.set_value("dsp_settings", &json) {
+                if let Err(e) = self.repos.settings.set_value("dsp_settings", &json) {
                     log::warn!("Could not save the audio settings: {e}");
                 }
             }
@@ -326,14 +328,14 @@ impl ShadowPlayerApp {
 
         // 4. Save imported-file directory list
         if let Ok(json) = serde_json::to_string(&self.app_state.imported_dirs) {
-            if let Err(e) = self.settings_repo.set_value("imported_file_dirs", &json) {
+            if let Err(e) = self.repos.settings.set_value("imported_file_dirs", &json) {
                 log::warn!("Could not save the imported-file list: {e}");
             }
         }
 
         // 5. Save whole-chain DSP presets
         if let Ok(json) = serde_json::to_string(&self.dsp_state.settings_tab.chain_presets) {
-            if let Err(e) = self.settings_repo.set_value("chain_presets", &json) {
+            if let Err(e) = self.repos.settings.set_value("chain_presets", &json) {
                 log::warn!("Could not save the chain presets: {e}");
             }
         }
@@ -344,7 +346,7 @@ impl ShadowPlayerApp {
             destination: self.organize.destination.clone(),
         };
         if let Ok(json) = serde_json::to_string(&organize_prefs) {
-            if let Err(e) = self.settings_repo.set_value("organize_prefs", &json) {
+            if let Err(e) = self.repos.settings.set_value("organize_prefs", &json) {
                 log::warn!("Could not save the organizer preferences: {e}");
             }
         }
@@ -355,28 +357,28 @@ impl ShadowPlayerApp {
             last_library: self.dsp_state.clap_rack.last_library.clone(),
         };
         if let Ok(json) = serde_json::to_string(&clap_prefs) {
-            if let Err(e) = self.settings_repo.set_value("clap_rack", &json) {
+            if let Err(e) = self.repos.settings.set_value("clap_rack", &json) {
                 log::warn!("Could not save the CLAP rack presets: {e}");
             }
         }
 
         // 8. Song-table layout (column shares and row density)
         let table_prefs = crate::components::songs_table::SongTablePrefs {
-            widths: self.app_state.column_widths,
-            density: self.app_state.row_density,
-            rating_width: self.app_state.rating_width,
-            presets: self.app_state.column_presets.clone(),
-            active_preset: self.app_state.active_column_preset,
+            widths: self.app_state.library.column_widths,
+            density: self.app_state.library.row_density,
+            rating_width: self.app_state.library.rating_width,
+            presets: self.app_state.library.column_presets.clone(),
+            active_preset: self.app_state.library.active_column_preset,
         };
         if let Ok(json) = serde_json::to_string(&table_prefs) {
-            if let Err(e) = self.settings_repo.set_value("song_table_prefs", &json) {
+            if let Err(e) = self.repos.settings.set_value("song_table_prefs", &json) {
                 log::warn!("Could not save the song-table layout: {e}");
             }
         }
 
         // 9. Speaker setup & acoustic alignment state
-        if let Ok(json) = serde_json::to_string(&self.app_state.speaker_setup_modal) {
-            if let Err(e) = self.settings_repo.set_value("speaker_setup_state", &json) {
+        if let Ok(json) = serde_json::to_string(&self.app_state.modals.speaker_setup_modal) {
+            if let Err(e) = self.repos.settings.set_value("speaker_setup_state", &json) {
                 log::warn!("Could not save the speaker setup state: {e}");
             }
         }

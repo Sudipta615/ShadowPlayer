@@ -59,16 +59,16 @@ impl ShadowPlayerApp {
                 }
 
                 if i.key_pressed(egui::Key::N) {
-                    self.app_state.open_playlist_editor = true;
+                    self.app_state.modals.open_playlist_editor = true;
                 }
                 if i.key_pressed(egui::Key::B) {
                     self.toggle_bit_perfect();
                 }
                 if i.key_pressed(egui::Key::P) {
-                    self.app_state.active_nav = NavItem::Settings;
+                    self.app_state.shell.active_nav = NavItem::Settings;
                 }
                 if i.key_pressed(egui::Key::O) {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
                 if i.key_pressed(egui::Key::E) {
                     self.dsp_state.eq_panel.is_open = !self.dsp_state.eq_panel.is_open;
@@ -77,7 +77,7 @@ impl ShadowPlayerApp {
                     self.request_search_focus();
                 }
                 if i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::K) {
-                    self.app_state.command_palette_open = true;
+                    self.app_state.modals.command_palette_open = true;
                 }
                 // Ctrl+A selects the visible list — except in a text
                 // field, where it keeps its select-all-text meaning.
@@ -89,7 +89,7 @@ impl ShadowPlayerApp {
             if i.key_pressed(egui::Key::Escape) {
                 // The full-screen Now Playing mode is the outermost surface:
                 // Escape leaves it, and only then does the chain below run.
-                if self.app_state.now_playing_full {
+                if self.app_state.shell.now_playing_full {
                     self.set_now_playing_full(ctx, false);
                     return;
                 }
@@ -148,18 +148,18 @@ impl ShadowPlayerApp {
                 self.request_search_focus();
             }
             if i.key_pressed(egui::Key::F) {
-                let next = !self.app_state.now_playing_full;
+                let next = !self.app_state.shell.now_playing_full;
                 self.set_now_playing_full(ctx, next);
             }
             if i.key_pressed(egui::Key::L) {
                 self.coordinator.next();
             }
             if i.key_pressed(egui::Key::M) {
-                self.app_state.is_muted = !self.app_state.is_muted;
-                let target_vol = if self.app_state.is_muted {
+                self.app_state.playback.is_muted = !self.app_state.playback.is_muted;
+                let target_vol = if self.app_state.playback.is_muted {
                     0.0
                 } else {
-                    self.app_state.volume
+                    self.app_state.playback.volume
                 };
                 self.session.set_volume(target_vol);
                 self.settings_dirty = true;
@@ -190,15 +190,15 @@ impl ShadowPlayerApp {
             // Volume on the arrows — unless the track list owns them
             // this frame (handled above), in which case both must not fire.
             if i.key_pressed(egui::Key::ArrowUp) && !row_focused {
-                self.app_state.volume = (self.app_state.volume + 0.05).min(1.0);
-                self.app_state.is_muted = false;
-                self.session.set_volume(self.app_state.volume);
+                self.app_state.playback.volume = (self.app_state.playback.volume + 0.05).min(1.0);
+                self.app_state.playback.is_muted = false;
+                self.session.set_volume(self.app_state.playback.volume);
                 self.settings_dirty = true;
             }
             if i.key_pressed(egui::Key::ArrowDown) && !row_focused {
-                self.app_state.volume = (self.app_state.volume - 0.05).max(0.0);
-                self.app_state.is_muted = false;
-                self.session.set_volume(self.app_state.volume);
+                self.app_state.playback.volume = (self.app_state.playback.volume - 0.05).max(0.0);
+                self.app_state.playback.is_muted = false;
+                self.session.set_volume(self.app_state.playback.volume);
                 self.settings_dirty = true;
             }
         });

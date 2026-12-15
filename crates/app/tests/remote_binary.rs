@@ -2,6 +2,10 @@
 //! This test starts a loopback listener, writes the endpoint file the app would
 //! write, and runs the real `shadowplayer-remote` process against it.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;

@@ -1,15 +1,18 @@
 [package]
 name = "metadata"
-version = "0.36.2"
-edition = "2021"
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
 
+[lints]
+workspace = true
 
 [dependencies]
-audio-session = { path = "../audio-session" }
-domain = { path = "../domain" }
-log = "0.4"
-thiserror = "2.0"
+audio-session.workspace = true
+domain.workspace = true
+log.workspace = true
+thiserror.workspace = true
 # Reads embedded lyrics. Symphonia's readers surface Vorbis comments but no
 # ID3, so anything MP3/WAV/MP4 needs a real tag library. Same crate+version the
 # engine already pulls in for tag write-back, so it costs no extra build.

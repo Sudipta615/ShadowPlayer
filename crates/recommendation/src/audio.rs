@@ -285,13 +285,10 @@ pub(crate) fn downmix_and_resample_into(
         return Ok(());
     }
 
-    let cache_matches = cache.as_ref().is_some_and(|plan| {
-        plan.input_rate == pcm.sample_rate && plan.output_rate == target_sample_rate
-    });
-    if !cache_matches {
-        *cache = Some(get_plan(pcm.sample_rate, target_sample_rate));
+    let plan = cache.get_or_insert_with(|| get_plan(pcm.sample_rate, target_sample_rate));
+    if plan.input_rate != pcm.sample_rate || plan.output_rate != target_sample_rate {
+        *plan = get_plan(pcm.sample_rate, target_sample_rate);
     }
-    let plan = cache.as_ref().expect("resample plan was just initialized");
     plan.resample_into(mono, output);
     Ok(())
 }

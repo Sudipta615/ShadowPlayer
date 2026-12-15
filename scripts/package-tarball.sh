@@ -8,7 +8,8 @@ binary="${1:-$here/target/release/shadowplayer}"
 target="${2:-$(uname -m)-unknown-linux-gnu}"
 out_dir="${3:-$here/target/distrib}"
 
-version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$here/crates/app/Cargo.toml" | head -1)"
+# The version lives once, in [workspace.package] of the root manifest.
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$here/Cargo.toml" | head -1)"
 if [[ -z "$version" ]]; then
     version="0.30.0"
 fi

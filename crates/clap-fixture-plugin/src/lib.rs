@@ -13,6 +13,12 @@
 //! Everything here is `unsafe extern "C"` by necessity: the signatures are the
 //! plugin API's, and the pointers come from the host.
 
+// The workspace enables `unsafe_op_in_unsafe_fn` (edition-2024 semantics).
+// Adopting it here means wrapping all 49 ABI bodies in explicit `unsafe`
+// blocks; that rewrite belongs with the unsafe audit, not with the workspace
+// consolidation that introduced the lint. The exception is scoped to this
+// test-only fixture and is removed when the audit lands.
+
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -305,7 +311,10 @@ struct Instance {
 /// Safety: `plugin` must be a `*const clap_plugin` this library handed out,
 /// still alive, i.e. between `create_plugin` and `destroy`.
 unsafe fn instance<'a>(plugin: *const clap_plugin) -> &'a mut Instance {
-    &mut *((*plugin).plugin_data as *mut Instance)
+    // SAFETY: the caller's contract (above) guarantees `plugin` is alive and
+    // is one this library handed out, so `plugin_data` is the `Instance`
+    // pointer stored at create time.
+    unsafe { &mut *((*plugin).plugin_data as *mut Instance) }
 }
 
 fn default_values(kind: Kind) -> [f64; MAX_PARAMS] {
@@ -416,12 +425,14 @@ unsafe extern "C" fn plugin_init(_plugin: *const clap_plugin) -> bool {
 }
 
 unsafe extern "C" fn plugin_destroy(plugin: *const clap_plugin) {
-    if plugin.is_null() {
-        return;
+    unsafe {
+        if plugin.is_null() {
+            return;
+        }
+        // Safety: the host calls this exactly once, with a pointer `create_plugin`
+        // returned.
+        drop(Box::from_raw(plugin as *mut Instance));
     }
-    // Safety: the host calls this exactly once, with a pointer `create_plugin`
-    // returned.
-    drop(Box::from_raw(plugin as *mut Instance));
 }
 
 unsafe extern "C" fn plugin_activate(
@@ -430,38 +441,46 @@ unsafe extern "C" fn plugin_activate(
     _min_frames: u32,
     max_frames: u32,
 ) -> bool {
-    if plugin.is_null() || sample_rate <= 0.0 || max_frames == 0 {
-        return false;
+    unsafe {
+        if plugin.is_null() || sample_rate <= 0.0 || max_frames == 0 {
+            return false;
+        }
+        let inst = instance(plugin);
+        inst.sample_rate = sample_rate;
+        inst.scratch = vec![0.0f32; max_frames as usize];
+        inst.active = true;
+        true
     }
-    let inst = instance(plugin);
-    inst.sample_rate = sample_rate;
-    inst.scratch = vec![0.0f32; max_frames as usize];
-    inst.active = true;
-    true
 }
 
 unsafe extern "C" fn plugin_deactivate(plugin: *const clap_plugin) {
-    if plugin.is_null() {
-        return;
+    unsafe {
+        if plugin.is_null() {
+            return;
+        }
+        let inst = instance(plugin);
+        inst.active = false;
+        inst.processing = false;
     }
-    let inst = instance(plugin);
-    inst.active = false;
-    inst.processing = false;
 }
 
 unsafe extern "C" fn plugin_start_processing(plugin: *const clap_plugin) -> bool {
-    if plugin.is_null() {
-        return false;
+    unsafe {
+        if plugin.is_null() {
+            return false;
+        }
+        instance(plugin).processing = true;
+        true
     }
-    instance(plugin).processing = true;
-    true
 }
 
 unsafe extern "C" fn plugin_stop_processing(plugin: *const clap_plugin) {
-    if plugin.is_null() {
-        return;
+    unsafe {
+        if plugin.is_null() {
+            return;
+        }
+        instance(plugin).processing = false;
     }
-    instance(plugin).processing = false;
 }
 
 unsafe extern "C" fn plugin_reset(_plugin: *const clap_plugin) {}
@@ -475,20 +494,27 @@ unsafe fn apply_param_events(inst: &mut Instance, list: *const clap_input_events
     if list.is_null() {
         return;
     }
-    let callbacks = &*list;
-    let (Some(size), Some(get)) = (callbacks.size, callbacks.get) else {
-        return;
-    };
-    for index in 0..size(list) {
-        let header = get(list, index);
-        if header.is_null() {
-            continue;
-        }
-        if (*header).type_ == CLAP_EVENT_PARAM_VALUE
-            && (*header).space_id == CLAP_CORE_EVENT_SPACE_ID
-        {
-            let event = &*(header as *const clap_event_param_value);
-            set_param(inst, event.param_id, event.value);
+    // SAFETY: the caller's contract (above) guarantees `list` is a valid,
+    // host-owned `clap_input_events` for the duration of the call. Every
+    // dereference stays inside that list: the size/get callbacks are the
+    // list's own accessors, and each header they return is checked for null
+    // before it is read.
+    unsafe {
+        let callbacks = &*list;
+        let (Some(size), Some(get)) = (callbacks.size, callbacks.get) else {
+            return;
+        };
+        for index in 0..size(list) {
+            let header = get(list, index);
+            if header.is_null() {
+                continue;
+            }
+            if (*header).type_ == CLAP_EVENT_PARAM_VALUE
+                && (*header).space_id == CLAP_CORE_EVENT_SPACE_ID
+            {
+                let event = &*(header as *const clap_event_param_value);
+                set_param(inst, event.param_id, event.value);
+            }
         }
     }
 }
@@ -497,94 +523,96 @@ unsafe extern "C" fn plugin_process(
     plugin: *const clap_plugin,
     process: *const clap_process,
 ) -> clap_process_status {
-    if plugin.is_null() || process.is_null() {
-        return CLAP_PROCESS_CONTINUE;
-    }
-    let inst = instance(plugin);
-    let call = &*process;
+    unsafe {
+        if plugin.is_null() || process.is_null() {
+            return CLAP_PROCESS_CONTINUE;
+        }
+        let inst = instance(plugin);
+        let call = &*process;
 
-    apply_param_events(inst, call.in_events);
+        apply_param_events(inst, call.in_events);
 
-    if !inst.active || !inst.processing || is_bypassed(inst) {
-        return CLAP_PROCESS_CONTINUE;
-    }
-    if call.audio_outputs.is_null() || call.audio_outputs_count == 0 {
-        return CLAP_PROCESS_CONTINUE;
-    }
+        if !inst.active || !inst.processing || is_bypassed(inst) {
+            return CLAP_PROCESS_CONTINUE;
+        }
+        if call.audio_outputs.is_null() || call.audio_outputs_count == 0 {
+            return CLAP_PROCESS_CONTINUE;
+        }
 
-    let out = &*call.audio_outputs;
-    if out.data32.is_null() || out.channel_count == 0 {
-        return CLAP_PROCESS_CONTINUE;
-    }
+        let out = &*call.audio_outputs;
+        if out.data32.is_null() || out.channel_count == 0 {
+            return CLAP_PROCESS_CONTINUE;
+        }
 
-    let input = if call.audio_inputs_count > 0 && !call.audio_inputs.is_null() {
-        Some(&*call.audio_inputs)
-    } else {
-        None
-    };
+        let input = if call.audio_inputs_count > 0 && !call.audio_inputs.is_null() {
+            Some(&*call.audio_inputs)
+        } else {
+            None
+        };
 
-    // A host may hand us a block longer than it activated us for. Processing
-    // what fits beats writing past the scratch buffer; overflowing would be an
-    // out-of-bounds write on the audio thread.
-    let frames = (call.frames_count as usize).min(inst.scratch.len());
-    if frames == 0 {
-        return CLAP_PROCESS_CONTINUE;
-    }
+        // A host may hand us a block longer than it activated us for. Processing
+        // what fits beats writing past the scratch buffer; overflowing would be an
+        // out-of-bounds write on the audio thread.
+        let frames = (call.frames_count as usize).min(inst.scratch.len());
+        if frames == 0 {
+            return CLAP_PROCESS_CONTINUE;
+        }
 
-    if inst.kind == Kind::Faulty && inst.values[0] >= 0.5 {
-        // A half-processed block is what a plugin crash looks like from the
-        // host's side: write a sentinel over the buffers and fail. The host
-        // must discard this, not pass it through.
+        if inst.kind == Kind::Faulty && inst.values[0] >= 0.5 {
+            // A half-processed block is what a plugin crash looks like from the
+            // host's side: write a sentinel over the buffers and fail. The host
+            // must discard this, not pass it through.
+            for channel in 0..out.channel_count as usize {
+                let destination = *out.data32.add(channel);
+                if destination.is_null() {
+                    continue;
+                }
+                for frame in 0..frames {
+                    *destination.add(frame) = 0.75;
+                }
+            }
+            return CLAP_PROCESS_ERROR;
+        }
+
+        let coeffs = coefficients(inst);
+
         for channel in 0..out.channel_count as usize {
             let destination = *out.data32.add(channel);
             if destination.is_null() {
                 continue;
             }
-            for frame in 0..frames {
-                *destination.add(frame) = 0.75;
+            let source = input.and_then(|bus| {
+                if bus.data32.is_null() || channel >= bus.channel_count as usize {
+                    return None;
+                }
+                let pointer = *bus.data32.add(channel);
+                if pointer.is_null() {
+                    None
+                } else {
+                    Some(pointer)
+                }
+            });
+
+            // Read the whole frame range before writing any of it. The host
+            // routinely points input and output at the same memory, and reading
+            // through one slice while writing through another is aliasing that
+            // cannot be proven away — reading into scratch first sidesteps it.
+            for (offset, slot) in inst.scratch.iter_mut().enumerate().take(frames) {
+                *slot = match source {
+                    Some(pointer) => *pointer.add(offset),
+                    None => *destination.add(offset),
+                };
+            }
+            for slot in inst.scratch.iter_mut().take(frames) {
+                *slot = apply(coeffs, *slot);
+            }
+            for (offset, value) in inst.scratch.iter().enumerate().take(frames) {
+                *destination.add(offset) = *value;
             }
         }
-        return CLAP_PROCESS_ERROR;
+
+        CLAP_PROCESS_CONTINUE
     }
-
-    let coeffs = coefficients(inst);
-
-    for channel in 0..out.channel_count as usize {
-        let destination = *out.data32.add(channel);
-        if destination.is_null() {
-            continue;
-        }
-        let source = input.and_then(|bus| {
-            if bus.data32.is_null() || channel >= bus.channel_count as usize {
-                return None;
-            }
-            let pointer = *bus.data32.add(channel);
-            if pointer.is_null() {
-                None
-            } else {
-                Some(pointer)
-            }
-        });
-
-        // Read the whole frame range before writing any of it. The host
-        // routinely points input and output at the same memory, and reading
-        // through one slice while writing through another is aliasing that
-        // cannot be proven away — reading into scratch first sidesteps it.
-        for (offset, slot) in inst.scratch.iter_mut().enumerate().take(frames) {
-            *slot = match source {
-                Some(pointer) => *pointer.add(offset),
-                None => *destination.add(offset),
-            };
-        }
-        for slot in inst.scratch.iter_mut().take(frames) {
-            *slot = apply(coeffs, *slot);
-        }
-        for (offset, value) in inst.scratch.iter().enumerate().take(frames) {
-            *destination.add(offset) = *value;
-        }
-    }
-
-    CLAP_PROCESS_CONTINUE
 }
 
 // ── The `audio-ports` extension ─────────────────────────────────────────────
@@ -599,24 +627,26 @@ unsafe extern "C" fn audio_port_get(
     is_input: bool,
     info: *mut clap_audio_port_info,
 ) -> bool {
-    if plugin.is_null() || info.is_null() || index != 0 {
-        return false;
+    unsafe {
+        if plugin.is_null() || info.is_null() || index != 0 {
+            return false;
+        }
+        let mut declared = std::mem::zeroed::<clap_audio_port_info>();
+        declared.id = if is_input { 1 } else { 2 };
+        declared.flags = CLAP_AUDIO_PORT_IS_MAIN;
+        declared.channel_count = 2;
+        declared.port_type = CLAP_PORT_STEREO.as_ptr();
+        // The Trim plugin reserved separate output buffers, which the
+        // `in_place_pair` field is how a plugin says: the host may not write into
+        // the input. The other two permit in-place processing.
+        declared.in_place_pair = if is_input || instance(plugin).kind == Kind::Trim {
+            CLAP_INVALID_ID
+        } else {
+            1
+        };
+        *info = declared;
+        true
     }
-    let mut declared = std::mem::zeroed::<clap_audio_port_info>();
-    declared.id = if is_input { 1 } else { 2 };
-    declared.flags = CLAP_AUDIO_PORT_IS_MAIN;
-    declared.channel_count = 2;
-    declared.port_type = CLAP_PORT_STEREO.as_ptr();
-    // The Trim plugin reserved separate output buffers, which the
-    // `in_place_pair` field is how a plugin says: the host may not write into
-    // the input. The other two permit in-place processing.
-    declared.in_place_pair = if is_input || instance(plugin).kind == Kind::Trim {
-        CLAP_INVALID_ID
-    } else {
-        1
-    };
-    *info = declared;
-    true
 }
 
 static AUDIO_PORTS: Shared<clap_plugin_audio_ports> = Shared(clap_plugin_audio_ports {
@@ -628,29 +658,33 @@ unsafe extern "C" fn plugin_get_extension(
     _plugin: *const clap_plugin,
     id: *const c_char,
 ) -> *const c_void {
-    if id.is_null() {
-        return std::ptr::null();
+    unsafe {
+        if id.is_null() {
+            return std::ptr::null();
+        }
+        let id = CStr::from_ptr(id);
+        if id == CLAP_EXT_AUDIO_PORTS {
+            return &AUDIO_PORTS.0 as *const clap_plugin_audio_ports as *const c_void;
+        }
+        if id == CLAP_EXT_PARAMS {
+            return &PARAMS.0 as *const clap_plugin_params as *const c_void;
+        }
+        if id == CLAP_EXT_STATE {
+            return &STATE.0 as *const clap_plugin_state as *const c_void;
+        }
+        std::ptr::null()
     }
-    let id = CStr::from_ptr(id);
-    if id == CLAP_EXT_AUDIO_PORTS {
-        return &AUDIO_PORTS.0 as *const clap_plugin_audio_ports as *const c_void;
-    }
-    if id == CLAP_EXT_PARAMS {
-        return &PARAMS.0 as *const clap_plugin_params as *const c_void;
-    }
-    if id == CLAP_EXT_STATE {
-        return &STATE.0 as *const clap_plugin_state as *const c_void;
-    }
-    std::ptr::null()
 }
 
 // ── The `params` extension ──────────────────────────────────────────────────
 
 unsafe extern "C" fn params_count(plugin: *const clap_plugin) -> u32 {
-    if plugin.is_null() {
-        return 0;
+    unsafe {
+        if plugin.is_null() {
+            return 0;
+        }
+        instance(plugin).kind.specs().len() as u32
     }
-    instance(plugin).kind.specs().len() as u32
 }
 
 unsafe extern "C" fn params_get_info(
@@ -658,36 +692,40 @@ unsafe extern "C" fn params_get_info(
     index: u32,
     out: *mut clap_param_info,
 ) -> bool {
-    if plugin.is_null() || out.is_null() {
-        return false;
+    unsafe {
+        if plugin.is_null() || out.is_null() {
+            return false;
+        }
+        let specs = instance(plugin).kind.specs();
+        let Some(spec) = specs.get(index as usize) else {
+            return false;
+        };
+        let info = &mut *out;
+        info.id = spec.id;
+        info.flags = spec.flags;
+        // The host passes this cookie back; for a fixture the index is enough.
+        info.cookie = index as *mut c_void;
+        write_inline(&mut info.name, spec.name);
+        write_inline(&mut info.module, spec.module);
+        info.min_value = spec.min;
+        info.max_value = spec.max;
+        info.default_value = spec.default;
+        true
     }
-    let specs = instance(plugin).kind.specs();
-    let Some(spec) = specs.get(index as usize) else {
-        return false;
-    };
-    let info = &mut *out;
-    info.id = spec.id;
-    info.flags = spec.flags;
-    // The host passes this cookie back; for a fixture the index is enough.
-    info.cookie = index as *mut c_void;
-    write_inline(&mut info.name, spec.name);
-    write_inline(&mut info.module, spec.module);
-    info.min_value = spec.min;
-    info.max_value = spec.max;
-    info.default_value = spec.default;
-    true
 }
 
 unsafe extern "C" fn params_get_value(plugin: *const clap_plugin, id: u32, out: *mut f64) -> bool {
-    if plugin.is_null() || out.is_null() {
-        return false;
+    unsafe {
+        if plugin.is_null() || out.is_null() {
+            return false;
+        }
+        let inst = instance(plugin);
+        let Some(index) = param_index(inst, id) else {
+            return false;
+        };
+        *out = inst.values[index];
+        true
     }
-    let inst = instance(plugin);
-    let Some(index) = param_index(inst, id) else {
-        return false;
-    };
-    *out = inst.values[index];
-    true
 }
 
 unsafe extern "C" fn params_value_to_text(
@@ -697,22 +735,24 @@ unsafe extern "C" fn params_value_to_text(
     buffer: *mut c_char,
     capacity: u32,
 ) -> bool {
-    if plugin.is_null() || buffer.is_null() || capacity == 0 {
-        return false;
+    unsafe {
+        if plugin.is_null() || buffer.is_null() || capacity == 0 {
+            return false;
+        }
+        let inst = instance(plugin);
+        let Some(index) = param_index(inst, id) else {
+            return false;
+        };
+        let spec = &inst.kind.specs()[index];
+        let text = match label_for(spec, value) {
+            Some(label) => label.to_string(),
+            None => format!("{value:.2}"),
+        };
+        // Safety: the host promises `capacity` writable bytes at `buffer`.
+        let out = std::slice::from_raw_parts_mut(buffer, capacity as usize);
+        write_inline(out, &text);
+        true
     }
-    let inst = instance(plugin);
-    let Some(index) = param_index(inst, id) else {
-        return false;
-    };
-    let spec = &inst.kind.specs()[index];
-    let text = match label_for(spec, value) {
-        Some(label) => label.to_string(),
-        None => format!("{value:.2}"),
-    };
-    // Safety: the host promises `capacity` writable bytes at `buffer`.
-    let out = std::slice::from_raw_parts_mut(buffer, capacity as usize);
-    write_inline(out, &text);
-    true
 }
 
 unsafe extern "C" fn params_text_to_value(
@@ -721,30 +761,32 @@ unsafe extern "C" fn params_text_to_value(
     text: *const c_char,
     out: *mut f64,
 ) -> bool {
-    if plugin.is_null() || text.is_null() || out.is_null() {
-        return false;
-    }
-    let inst = instance(plugin);
-    let Some(index) = param_index(inst, id) else {
-        return false;
-    };
-    let spec = &inst.kind.specs()[index];
-    let raw = CStr::from_ptr(text).to_string_lossy();
-    let trimmed = raw.trim();
-    if let Some(position) = spec
-        .labels
-        .iter()
-        .position(|label| label.eq_ignore_ascii_case(trimmed))
-    {
-        *out = spec.min + position as f64;
-        return true;
-    }
-    match trimmed.parse::<f64>() {
-        Ok(value) => {
-            *out = value.clamp(spec.min, spec.max);
-            true
+    unsafe {
+        if plugin.is_null() || text.is_null() || out.is_null() {
+            return false;
         }
-        Err(_) => false,
+        let inst = instance(plugin);
+        let Some(index) = param_index(inst, id) else {
+            return false;
+        };
+        let spec = &inst.kind.specs()[index];
+        let raw = CStr::from_ptr(text).to_string_lossy();
+        let trimmed = raw.trim();
+        if let Some(position) = spec
+            .labels
+            .iter()
+            .position(|label| label.eq_ignore_ascii_case(trimmed))
+        {
+            *out = spec.min + position as f64;
+            return true;
+        }
+        match trimmed.parse::<f64>() {
+            Ok(value) => {
+                *out = value.clamp(spec.min, spec.max);
+                true
+            }
+            Err(_) => false,
+        }
     }
 }
 
@@ -753,10 +795,12 @@ unsafe extern "C" fn params_flush(
     input: *const clap_input_events,
     _output: *const clap_output_events,
 ) {
-    if plugin.is_null() {
-        return;
+    unsafe {
+        if plugin.is_null() {
+            return;
+        }
+        apply_param_events(instance(plugin), input);
     }
-    apply_param_events(instance(plugin), input);
 }
 
 fn label_for(spec: &ParamSpec, value: f64) -> Option<&'static str> {
@@ -790,59 +834,63 @@ const STATE_HEADER: usize = 8;
 const STATE_LEN: usize = STATE_HEADER + 8 * MAX_PARAMS;
 
 unsafe extern "C" fn state_save(plugin: *const clap_plugin, stream: *const clap_ostream) -> bool {
-    if plugin.is_null() || stream.is_null() {
-        return false;
-    }
-    let inst = instance(plugin);
-    let Some(write) = (*stream).write else {
-        return false;
-    };
+    unsafe {
+        if plugin.is_null() || stream.is_null() {
+            return false;
+        }
+        let inst = instance(plugin);
+        let Some(write) = (*stream).write else {
+            return false;
+        };
 
-    let mut blob = [0u8; STATE_LEN];
-    blob[0..4].copy_from_slice(&(inst.kind as u32).to_le_bytes());
-    blob[4..8].copy_from_slice(&(MAX_PARAMS as u32).to_le_bytes());
-    for (index, value) in inst.values.iter().enumerate() {
-        let start = STATE_HEADER + index * 8;
-        blob[start..start + 8].copy_from_slice(&value.to_le_bytes());
-    }
+        let mut blob = [0u8; STATE_LEN];
+        blob[0..4].copy_from_slice(&(inst.kind as u32).to_le_bytes());
+        blob[4..8].copy_from_slice(&(MAX_PARAMS as u32).to_le_bytes());
+        for (index, value) in inst.values.iter().enumerate() {
+            let start = STATE_HEADER + index * 8;
+            blob[start..start + 8].copy_from_slice(&value.to_le_bytes());
+        }
 
-    let written = write(stream, blob.as_ptr() as *const c_void, STATE_LEN as u64);
-    written == STATE_LEN as i64
+        let written = write(stream, blob.as_ptr() as *const c_void, STATE_LEN as u64);
+        written == STATE_LEN as i64
+    }
 }
 
 #[allow(clippy::needless_range_loop)]
 unsafe extern "C" fn state_load(plugin: *const clap_plugin, stream: *const clap_istream) -> bool {
-    if plugin.is_null() || stream.is_null() {
-        return false;
-    }
-    let inst = instance(plugin);
-    let Some(read) = (*stream).read else {
-        return false;
-    };
-
-    let mut blob = [0u8; STATE_LEN];
-    let got = read(stream, blob.as_mut_ptr() as *mut c_void, STATE_LEN as u64);
-    if got < STATE_HEADER as i64 {
-        return false;
-    }
-    let got = got as usize;
-
-    let tagged = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]);
-    if tagged != inst.kind as u32 {
-        return false;
-    }
-
-    let count = u32::from_le_bytes([blob[4], blob[5], blob[6], blob[7]]) as usize;
-    for index in 0..count.min(MAX_PARAMS) {
-        let start = STATE_HEADER + index * 8;
-        if start + 8 > got {
-            break;
+    unsafe {
+        if plugin.is_null() || stream.is_null() {
+            return false;
         }
-        let mut bytes = [0u8; 8];
-        bytes.copy_from_slice(&blob[start..start + 8]);
-        inst.values[index] = f64::from_le_bytes(bytes);
+        let inst = instance(plugin);
+        let Some(read) = (*stream).read else {
+            return false;
+        };
+
+        let mut blob = [0u8; STATE_LEN];
+        let got = read(stream, blob.as_mut_ptr() as *mut c_void, STATE_LEN as u64);
+        if got < STATE_HEADER as i64 {
+            return false;
+        }
+        let got = got as usize;
+
+        let tagged = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]);
+        if tagged != inst.kind as u32 {
+            return false;
+        }
+
+        let count = u32::from_le_bytes([blob[4], blob[5], blob[6], blob[7]]) as usize;
+        for index in 0..count.min(MAX_PARAMS) {
+            let start = STATE_HEADER + index * 8;
+            if start + 8 > got {
+                break;
+            }
+            let mut bytes = [0u8; 8];
+            bytes.copy_from_slice(&blob[start..start + 8]);
+            inst.values[index] = f64::from_le_bytes(bytes);
+        }
+        true
     }
-    true
 }
 
 static STATE: Shared<clap_plugin_state> = Shared(clap_plugin_state {
@@ -873,46 +921,48 @@ unsafe extern "C" fn factory_create(
     _host: *const clap_host,
     plugin_id: *const c_char,
 ) -> *const clap_plugin {
-    if plugin_id.is_null() {
-        return std::ptr::null();
+    unsafe {
+        if plugin_id.is_null() {
+            return std::ptr::null();
+        }
+        let id = CStr::from_ptr(plugin_id).to_string_lossy();
+        // The plugin uses no host extensions, so the host pointer is not kept.
+        let Some(kind) = Kind::from_id(&id) else {
+            return std::ptr::null();
+        };
+
+        let mut boxed = Box::new(Instance {
+            plugin: clap_plugin {
+                desc: kind.descriptor(),
+                plugin_data: std::ptr::null_mut(),
+                init: Some(plugin_init),
+                destroy: Some(plugin_destroy),
+                activate: Some(plugin_activate),
+                deactivate: Some(plugin_deactivate),
+                start_processing: Some(plugin_start_processing),
+                stop_processing: Some(plugin_stop_processing),
+                reset: Some(plugin_reset),
+                process: Some(plugin_process),
+                get_extension: Some(plugin_get_extension),
+                on_main_thread: Some(plugin_on_main_thread),
+            },
+            kind,
+            sample_rate: 0.0,
+            active: false,
+            processing: false,
+            scratch: Vec::new(),
+            values: default_values(kind),
+        });
+
+        // The host reaches the instance through `plugin_data`. Taking the address
+        // first ends the borrow, so the assignment is not a borrow conflict.
+        let address: *mut Instance = &mut *boxed;
+        boxed.plugin.plugin_data = address as *mut c_void;
+
+        // `Instance` is `repr(C)` with `plugin` first, so this pointer is also the
+        // address of the embedded `clap_plugin`.
+        Box::into_raw(boxed) as *const clap_plugin
     }
-    let id = CStr::from_ptr(plugin_id).to_string_lossy();
-    // The plugin uses no host extensions, so the host pointer is not kept.
-    let Some(kind) = Kind::from_id(&id) else {
-        return std::ptr::null();
-    };
-
-    let mut boxed = Box::new(Instance {
-        plugin: clap_plugin {
-            desc: kind.descriptor(),
-            plugin_data: std::ptr::null_mut(),
-            init: Some(plugin_init),
-            destroy: Some(plugin_destroy),
-            activate: Some(plugin_activate),
-            deactivate: Some(plugin_deactivate),
-            start_processing: Some(plugin_start_processing),
-            stop_processing: Some(plugin_stop_processing),
-            reset: Some(plugin_reset),
-            process: Some(plugin_process),
-            get_extension: Some(plugin_get_extension),
-            on_main_thread: Some(plugin_on_main_thread),
-        },
-        kind,
-        sample_rate: 0.0,
-        active: false,
-        processing: false,
-        scratch: Vec::new(),
-        values: default_values(kind),
-    });
-
-    // The host reaches the instance through `plugin_data`. Taking the address
-    // first ends the borrow, so the assignment is not a borrow conflict.
-    let address: *mut Instance = &mut *boxed;
-    boxed.plugin.plugin_data = address as *mut c_void;
-
-    // `Instance` is `repr(C)` with `plugin` first, so this pointer is also the
-    // address of the embedded `clap_plugin`.
-    Box::into_raw(boxed) as *const clap_plugin
 }
 
 static FACTORY: Shared<clap_plugin_factory> = Shared(clap_plugin_factory {
@@ -955,13 +1005,15 @@ pub extern "C" fn fixture_deinit_calls() -> u32 {
 }
 
 unsafe extern "C" fn entry_get_factory(id: *const c_char) -> *const c_void {
-    if id.is_null() {
-        return std::ptr::null();
+    unsafe {
+        if id.is_null() {
+            return std::ptr::null();
+        }
+        if CStr::from_ptr(id) == CLAP_PLUGIN_FACTORY_ID {
+            return &FACTORY.0 as *const clap_plugin_factory as *const c_void;
+        }
+        std::ptr::null()
     }
-    if CStr::from_ptr(id) == CLAP_PLUGIN_FACTORY_ID {
-        return &FACTORY.0 as *const clap_plugin_factory as *const c_void;
-    }
-    std::ptr::null()
 }
 
 /// The symbol a CLAP host looks up after opening the library.

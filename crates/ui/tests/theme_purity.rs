@@ -5,6 +5,10 @@
 //! exceptions below are palette-independent primitives, not colours chosen by
 //! a theme — document them in `docs/THEMING.md` whenever this list changes.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

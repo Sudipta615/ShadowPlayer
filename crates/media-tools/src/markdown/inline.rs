@@ -17,7 +17,11 @@ pub fn parse_inline(input: &str) -> Vec<Inline> {
     };
 
     while index < bytes.len() {
-        let ch = input[index..].chars().next().unwrap();
+        // `index` only advances by whole characters, so the slice is never
+        // empty here; `break` keeps that invariant panic-free if it changes.
+        let Some(ch) = input[index..].chars().next() else {
+            break;
+        };
         match ch {
             '\\' => {
                 index += '\\'.len_utf8();

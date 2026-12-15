@@ -6,6 +6,10 @@
 //! script — are plain files. These tests keep those inputs honest instead of
 //! letting a platform claim outlive the asset that backed it.
 
+// A test binary's helpers are test code too; `allow-unwrap-in-tests` in
+// clippy.toml only recognises `#[test]` functions and `#[cfg(test)]` modules.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

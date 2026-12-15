@@ -225,7 +225,14 @@ impl ShadowPlayerApp {
         // palette and the page can never disagree about what a setting is
         // called. Only with a query: seventy rows would bury the commands
         // when the palette first opens.
-        if !self.app_state.command_palette.query.trim().is_empty() {
+        if !self
+            .app_state
+            .modals
+            .command_palette
+            .query
+            .trim()
+            .is_empty()
+        {
             for entry in crate::components::settings_tab::settings_index().iter() {
                 entries.push(
                     PaletteEntry::new(
@@ -248,7 +255,7 @@ impl ShadowPlayerApp {
         // so searching an artist name finds their tracks — previously only
         // titles were scored and the artist in the hint was a dead end.
         // Only the best few are ever turned into rows.
-        let query = self.app_state.command_palette.query.trim();
+        let query = self.app_state.modals.command_palette.query.trim();
         if !query.is_empty() {
             let mut scored: Vec<(i32, &Track)> = self
                 .library_state
@@ -288,7 +295,7 @@ impl ShadowPlayerApp {
     pub(super) fn run_palette_action(&mut self, action: PaletteAction) {
         match action {
             PaletteAction::Nav(item) => {
-                self.app_state.active_nav = item;
+                self.app_state.shell.active_nav = item;
                 self.library_state.selected_album = None;
                 self.library_state.selected_artist = None;
                 self.library_state.selected_genre = None;
@@ -314,11 +321,11 @@ impl ShadowPlayerApp {
                 self.settings_dirty = true;
             }
             PaletteAction::ToggleMute => {
-                self.app_state.is_muted = !self.app_state.is_muted;
-                let target_vol = if self.app_state.is_muted {
+                self.app_state.playback.is_muted = !self.app_state.playback.is_muted;
+                let target_vol = if self.app_state.playback.is_muted {
                     0.0
                 } else {
-                    self.app_state.volume
+                    self.app_state.playback.volume
                 };
                 self.session.set_volume(target_vol);
                 self.settings_dirty = true;
@@ -331,23 +338,23 @@ impl ShadowPlayerApp {
                 self.dsp_state.eq_panel.is_open = true;
             }
             PaletteAction::OpenPlaylistEditor => {
-                self.app_state.open_playlist_editor = true;
+                self.app_state.modals.open_playlist_editor = true;
             }
             PaletteAction::OpenAutoEq => {
                 self.dsp_state.autoeq.is_open = true;
             }
             PaletteAction::OpenBitPerfect => {
-                self.app_state.bit_perfect_modal_open = true;
+                self.app_state.modals.bit_perfect_modal_open = true;
             }
             PaletteAction::OpenSpeakerSetup => {
-                self.app_state.speaker_setup_modal.open();
+                self.app_state.modals.speaker_setup_modal.open();
             }
             PaletteAction::OpenCrossfeed => {
                 self.dsp_state.eq_panel.active_tab = crate::components::eq_panel::EqTab::Filters;
                 self.dsp_state.eq_panel.is_open = true;
             }
             PaletteAction::OpenZones => {
-                self.app_state.zone_manager_modal.is_open = true;
+                self.app_state.modals.zone_manager_modal.is_open = true;
             }
             PaletteAction::OpenLoudness => {
                 self.open_loudness_inspector();
@@ -361,13 +368,13 @@ impl ShadowPlayerApp {
                 }
             }
             PaletteAction::OpenScrobbleLog => {
-                self.app_state.scrobble_log_open = true;
+                self.app_state.modals.scrobble_log_open = true;
             }
             PaletteAction::OpenListening => {
-                self.app_state.listening_modal.open();
+                self.app_state.modals.listening_modal.open();
             }
             PaletteAction::JumpToSetting(category, label) => {
-                self.app_state.active_nav = NavItem::Settings;
+                self.app_state.shell.active_nav = NavItem::Settings;
                 self.refresh_view();
                 self.dsp_state.settings_tab.active_category = category;
                 crate::components::settings_tab::request_settings_jump(label);
@@ -385,7 +392,7 @@ impl ShadowPlayerApp {
                 );
             }
             PaletteAction::OpenFolders => {
-                self.app_state.active_nav = NavItem::Folders;
+                self.app_state.shell.active_nav = NavItem::Folders;
                 self.refresh_view();
             }
             PaletteAction::ImportFiles => {
@@ -398,7 +405,7 @@ impl ShadowPlayerApp {
                 self.request_search_focus();
             }
             PaletteAction::ClosePalette => {
-                self.app_state.command_palette_open = false;
+                self.app_state.modals.command_palette_open = false;
             }
             PaletteAction::PlayTrack(id) => {
                 if let Some(track) = self
@@ -419,17 +426,17 @@ impl ShadowPlayerApp {
     pub(super) fn render_command_palette(&mut self, ctx: &egui::Context) {
         // The command palette. It is a modal, so it traps the keyboard and
         // the background stays inert while it is open.
-        if self.app_state.command_palette_open {
+        if self.app_state.modals.command_palette_open {
             let entries = self.command_palette_entries();
             if let Some(action) = crate::components::command_palette::show_command_palette(
                 ctx,
-                &mut self.app_state.command_palette,
+                &mut self.app_state.modals.command_palette,
                 &entries,
                 &self.theme,
             ) {
-                self.app_state.command_palette_open = false;
-                self.app_state.command_palette.query.clear();
-                self.app_state.command_palette.selected = 0;
+                self.app_state.modals.command_palette_open = false;
+                self.app_state.modals.command_palette.query.clear();
+                self.app_state.modals.command_palette.selected = 0;
                 self.run_palette_action(action);
             }
         }

@@ -12,8 +12,8 @@ impl ShadowPlayerApp {
             },
         );
         if let Some(volume) = outcome.volume {
-            self.app_state.volume = volume;
-            self.app_state.is_muted = false;
+            self.app_state.playback.volume = volume;
+            self.app_state.playback.is_muted = false;
             self.settings_dirty = true;
         }
         if outcome.raise {
@@ -32,11 +32,11 @@ impl ShadowPlayerApp {
     /// requests and publish the current player state to both surfaces.
     pub(super) fn handle_mpris(&mut self, ctx: &egui::Context) {
         if !self.desktop_ctx_attached {
-            if let Some(control) = &self.control_service {
+            if let Some(control) = &self.services.control {
                 control.attach_context(ctx);
             }
-            if self.mpris_service.is_active() {
-                self.mpris_service.attach_context(ctx);
+            if self.services.mpris.is_active() {
+                self.services.mpris.attach_context(ctx);
             }
             self.desktop_ctx_attached = true;
         }
@@ -51,7 +51,7 @@ impl ShadowPlayerApp {
         let key = MprisPublishKey {
             track_id,
             playing,
-            volume_milli: (self.app_state.volume.clamp(0.0, 1.0) * 1000.0).round() as u32,
+            volume_milli: (self.app_state.playback.volume.clamp(0.0, 1.0) * 1000.0).round() as u32,
             pos_quarter_secs: (position_secs.max(0.0) * 4.0).round() as u32,
             repeat_mode: repeat_mode as u8,
             shuffle,
@@ -66,7 +66,8 @@ impl ShadowPlayerApp {
                             cached_url.clone()
                         } else {
                             let p = self
-                                .artwork_service
+                                .services
+                                .artwork
                                 .manager()
                                 .get_cached_thumbnail_path(&t.id);
                             let url = if p.exists() {
@@ -79,7 +80,8 @@ impl ShadowPlayerApp {
                         }
                     } else {
                         let p = self
-                            .artwork_service
+                            .services
+                            .artwork
                             .manager()
                             .get_cached_thumbnail_path(&t.id);
                         let url = if p.exists() {
@@ -101,26 +103,27 @@ impl ShadowPlayerApp {
                 album: track.map(|t| t.album.clone()).unwrap_or_default(),
                 length_secs: track.map(|t| t.duration_secs as f64).unwrap_or(0.0),
                 position_secs,
-                volume: self.app_state.volume,
+                volume: self.app_state.playback.volume,
                 loop_status: crate::services::transport::loop_status_mpris(repeat_mode).to_string(),
                 shuffle,
                 rate,
                 art_url,
             };
-            self.mpris_service.publish(snapshot.clone());
-            if let Some(control) = &self.control_service {
+            self.services.mpris.publish(snapshot.clone());
+            if let Some(control) = &self.services.control {
                 control.publish(snapshot);
             }
             self.mpris_last_key = Some(key);
         }
 
-        if self.mpris_service.is_active() {
-            while let Some(cmd) = self.mpris_service.try_recv() {
+        if self.services.mpris.is_active() {
+            while let Some(cmd) = self.services.mpris.try_recv() {
                 self.apply_transport_command(ctx, cmd);
             }
         }
         while let Some(cmd) = self
-            .control_service
+            .services
+            .control
             .as_ref()
             .and_then(|control| control.try_recv())
         {
@@ -134,7 +137,7 @@ impl ShadowPlayerApp {
     pub(super) fn update_sleep_timer(&mut self, ctx: &egui::Context) {
         let current_id = self.coordinator.current_track().map(|t| t.id);
 
-        let Some(mut timer) = self.app_state.sleep_timer.clone() else {
+        let Some(mut timer) = self.app_state.playback.sleep_timer.clone() else {
             self.prev_track_id = current_id;
             self.prev_playing = self.session.is_playing();
             return;
@@ -150,25 +153,26 @@ impl ShadowPlayerApp {
                 if timer.remaining <= 0.0 {
                     // Restore the user's volume before pausing: the next
                     // playback must not inherit a faded level.
-                    self.session.set_volume(if self.app_state.is_muted {
-                        0.0
-                    } else {
-                        self.app_state.volume
-                    });
+                    self.session
+                        .set_volume(if self.app_state.playback.is_muted {
+                            0.0
+                        } else {
+                            self.app_state.playback.volume
+                        });
                     self.session.pause();
-                    self.app_state.sleep_timer = None;
+                    self.app_state.playback.sleep_timer = None;
                     log::info!("Sleep timer elapsed — playback paused");
                 } else {
                     if timer.fade_secs > 0.0 {
                         let factor = (timer.remaining / timer.fade_secs).clamp(0.0, 1.0) as f32;
-                        let target = if self.app_state.is_muted {
+                        let target = if self.app_state.playback.is_muted {
                             0.0
                         } else {
-                            self.app_state.volume * factor
+                            self.app_state.playback.volume * factor
                         };
                         self.session.set_volume(target);
                     }
-                    self.app_state.sleep_timer = Some(timer);
+                    self.app_state.playback.sleep_timer = Some(timer);
                 }
             }
             SleepTimerMode::EndOfTrack => {
@@ -177,11 +181,11 @@ impl ShadowPlayerApp {
                     self.prev_track_id.is_some() && current_id != self.prev_track_id;
                 if track_changed {
                     self.session.pause();
-                    self.app_state.sleep_timer = None;
+                    self.app_state.playback.sleep_timer = None;
                     log::info!("Sleep timer reached end of track — playback paused");
                 } else if self.prev_playing && !self.session.is_playing() {
                     // Playback ended by itself; timer has done its job.
-                    self.app_state.sleep_timer = None;
+                    self.app_state.playback.sleep_timer = None;
                 }
             }
         }

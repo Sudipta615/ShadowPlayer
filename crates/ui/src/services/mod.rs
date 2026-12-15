@@ -49,3 +49,19 @@ pub use transport::{
     TransportOutcome, MAX_MPRIS_RATE, MIN_MPRIS_RATE,
 };
 pub use waveform_service::WaveformService;
+
+/// Spawn a named background worker, or abort with the reason.
+///
+/// Thread creation only fails when the process cannot allocate one (resource
+/// exhaustion). A service whose progress state says "running" while its worker
+/// never started would be a lie to the user, so this fails loudly and names
+/// the worker instead of letting the UI pretend.
+pub(crate) fn spawn_worker(
+    name: &str,
+    work: impl FnOnce() + Send + 'static,
+) -> std::thread::JoinHandle<()> {
+    std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(work)
+        .unwrap_or_else(|e| panic!("failed to spawn {name} worker: {e}"))
+}

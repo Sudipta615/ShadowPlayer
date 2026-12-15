@@ -43,6 +43,8 @@ struct CddbDisc {
 impl Drop for CddbDisc {
     fn drop(&mut self) {
         if !self.handle.is_null() {
+            // SAFETY: `handle` is non-null and owned by this guard; destroy
+            // consumes it exactly once because `Drop` runs once.
             unsafe { (self.destroy)(self.handle) };
         }
     }
@@ -58,6 +60,9 @@ impl Cddb {
             vec!["libcddb.so.2", "libcddb.so"]
         };
         let library = dynlib::open("CDDB lookup", "libcddb", &names)?;
+        // SAFETY: `Library::get` is unsafe because the caller must know each
+        // symbol's true signature. The types passed to `sym!` are libcddb's
+        // declared C prototypes, and `library` is kept in the returned struct.
         unsafe {
             macro_rules! sym {
                 ($name:literal, $ty:ty) => {
@@ -135,6 +140,9 @@ impl Cddb {
     }
 
     fn lookup(&self, tracks: &[CdTrack]) -> Result<(DiscMetadata, Vec<CdTrack>), MediaError> {
+        // SAFETY: every pointer below comes from a libcddb constructor and is
+        // checked for null before use; `conn` is destroyed at the end of this
+        // block, and the CddbDisc guards own (and destroy) the disc handles.
         unsafe {
             let conn = (self.conn_new)();
             if conn.is_null() {
@@ -219,6 +227,9 @@ fn cstr_opt(pointer: *const c_char) -> Option<String> {
     if pointer.is_null() {
         return None;
     }
+    // SAFETY: `pointer` is non-null (checked above) and is a NUL-terminated
+    // string owned by the libcddb object it came from; it is only read here,
+    // never freed.
     let value = unsafe { CStr::from_ptr(pointer) }
         .to_string_lossy()
         .trim()

@@ -12,7 +12,7 @@ use crate::state::{StoredCurve, StoredPreset};
 impl ShadowPlayerApp {
     /// Read every stored preset and hand the decoded rows to the panel.
     pub(super) fn reload_eq_presets(&mut self) {
-        match self.eq_presets_repo.list() {
+        match self.repos.eq_presets.list() {
             Ok(records) => {
                 self.dsp_state
                     .eq_panel
@@ -44,7 +44,7 @@ impl ShadowPlayerApp {
                 return;
             }
         };
-        match self.eq_presets_repo.insert(
+        match self.repos.eq_presets.insert(
             &request.name,
             database::SOURCE_USER,
             &json,
@@ -74,7 +74,7 @@ impl ShadowPlayerApp {
 
     /// Install a stored preset and push it to the engine.
     pub(super) fn apply_eq_preset(&mut self, id: &str) {
-        let record = match self.eq_presets_repo.get(id) {
+        let record = match self.repos.eq_presets.get(id) {
             Ok(Some(record)) => record,
             Ok(None) => {
                 self.reload_eq_presets();
@@ -116,7 +116,7 @@ impl ShadowPlayerApp {
             .find(|preset| preset.id == id)
             .map(|preset| preset.name.clone())
             .unwrap_or_else(|| tr!("EQ preset"));
-        match self.eq_presets_repo.delete(id) {
+        match self.repos.eq_presets.delete(id) {
             Ok(true) => {
                 if self.dsp_state.eq_panel.library.binding_edit.as_deref() == Some(id) {
                     self.dsp_state.eq_panel.library.binding_edit = None;
@@ -139,7 +139,7 @@ impl ShadowPlayerApp {
     }
 
     pub(super) fn set_default_eq_preset(&mut self, id: &str) {
-        match self.eq_presets_repo.set_default(id) {
+        match self.repos.eq_presets.set_default(id) {
             Ok(()) => self.reload_eq_presets(),
             Err(e) => {
                 log::warn!("Could not set the default EQ preset: {e}");
@@ -153,7 +153,7 @@ impl ShadowPlayerApp {
 
     /// Change (or clear) the output-device pattern of a preset.
     pub(super) fn bind_eq_preset(&mut self, request: PresetBindRequest) {
-        let mut record = match self.eq_presets_repo.get(&request.id) {
+        let mut record = match self.repos.eq_presets.get(&request.id) {
             Ok(Some(record)) => record,
             Ok(None) => {
                 self.reload_eq_presets();
@@ -173,7 +173,7 @@ impl ShadowPlayerApp {
             .map(|pattern| pattern.trim().to_string())
             .filter(|pattern| !pattern.is_empty());
 
-        match self.eq_presets_repo.update(&record) {
+        match self.repos.eq_presets.update(&record) {
             Ok(()) => {
                 self.dsp_state.eq_panel.library.binding_edit = None;
                 self.reload_eq_presets();
@@ -201,7 +201,11 @@ impl ShadowPlayerApp {
             self.dsp_state.eq_panel.library.track_binding = None;
             return;
         };
-        let binding = match self.eq_presets_repo.preset_for_track(&track_id.to_string()) {
+        let binding = match self
+            .repos
+            .eq_presets
+            .preset_for_track(&track_id.to_string())
+        {
             Ok(record) => record.map(|record| record.id),
             Err(e) => {
                 log::warn!("Could not read the track's EQ preset binding: {e}");
@@ -227,17 +231,17 @@ impl ShadowPlayerApp {
             .map(|preset| preset.name.clone())
             .unwrap_or_else(|| tr!("EQ preset"));
 
-        match self.eq_presets_repo.bind_track(&track_id.to_string(), id) {
+        match self.repos.eq_presets.bind_track(&track_id.to_string(), id) {
             Ok(()) => {
                 self.refresh_track_preset_binding();
                 // Make the pointer audible now when the track is not also
                 // carrying a full profile (a profile outranks the pointer).
                 let profile_active = matches!(
-                    self.track_dsp_repo.get(&track_id),
+                    self.repos.track_dsp.get(&track_id),
                     Ok(Some(profile)) if !profile.is_neutral()
                 );
                 if !profile_active {
-                    if let Ok(Some(record)) = self.eq_presets_repo.get(id) {
+                    if let Ok(Some(record)) = self.repos.eq_presets.get(id) {
                         if let Ok(preset) = StoredPreset::from_record(&record) {
                             self.install_stored_preset(&preset);
                         }
@@ -264,7 +268,7 @@ impl ShadowPlayerApp {
             self.toasts.warning(tr!("No track is playing"));
             return;
         };
-        match self.eq_presets_repo.unbind_track(&track_id.to_string()) {
+        match self.repos.eq_presets.unbind_track(&track_id.to_string()) {
             Ok(_) => {
                 self.refresh_track_preset_binding();
                 // Put the device/default curve back so the track does not
@@ -299,13 +303,13 @@ impl ShadowPlayerApp {
         if self.current_track_override_wins() {
             return;
         }
-        let record = match self.eq_presets_repo.find_for_output(device) {
+        let record = match self.repos.eq_presets.find_for_output(device) {
             Ok(Some(record)) => record,
             Ok(None) => {
                 // No device pattern matched. A preset explicitly marked as
                 // the default is the global fallback; without one, the
                 // restored manual chain stays in place.
-                match self.eq_presets_repo.default_preset() {
+                match self.repos.eq_presets.default_preset() {
                     Ok(Some(record)) => record,
                     Ok(None) => return,
                     Err(e) => {
@@ -356,13 +360,15 @@ impl ShadowPlayerApp {
             return false;
         };
         if matches!(
-            self.track_dsp_repo.get(&track_id),
+            self.repos.track_dsp.get(&track_id),
             Ok(Some(profile)) if !profile.is_neutral()
         ) {
             return true;
         }
         matches!(
-            self.eq_presets_repo.preset_for_track(&track_id.to_string()),
+            self.repos
+                .eq_presets
+                .preset_for_track(&track_id.to_string()),
             Ok(Some(_))
         )
     }

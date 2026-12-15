@@ -8,7 +8,7 @@ impl ShadowPlayerApp {
     /// request is taken out of the state for the frame and put back
     /// only when the dialog is still open with no decision.
     pub(super) fn render_confirm_dialog(&mut self, ctx: &egui::Context) {
-        let Some(req) = self.app_state.pending_confirm.take() else {
+        let Some(req) = self.app_state.modals.pending_confirm.take() else {
             return;
         };
         let mut confirmed = false;
@@ -52,7 +52,7 @@ impl ShadowPlayerApp {
             self.execute_confirm(req.action);
         } else if !cancelled && !closed {
             // Still open, no decision yet: park it back for the next frame.
-            self.app_state.pending_confirm = Some(req);
+            self.app_state.modals.pending_confirm = Some(req);
         }
     }
 
@@ -67,7 +67,7 @@ impl ShadowPlayerApp {
                 let mut removed = 0usize;
                 let mut first_err: Option<String> = None;
                 for id in &ids {
-                    match self.track_repo.delete(id) {
+                    match self.repos.track.delete(id) {
                         Ok(()) => removed += 1,
                         Err(e) => {
                             log::warn!("Could not remove track {id} from the library: {e}");
@@ -99,10 +99,10 @@ impl ShadowPlayerApp {
                 }
                 self.reload_library();
             }
-            ConfirmAction::DeletePlaylist(id) => match self.playlist_repo.delete(&id) {
+            ConfirmAction::DeletePlaylist(id) => match self.repos.playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.active_nav == NavItem::Playlist(id) {
-                        self.app_state.active_nav = NavItem::Home;
+                    if self.app_state.shell.active_nav == NavItem::Playlist(id) {
+                        self.app_state.shell.active_nav = NavItem::Home;
                     }
                     self.reload_library();
                     self.toasts.success(tr!("Playlist deleted"));
@@ -113,10 +113,10 @@ impl ShadowPlayerApp {
                         .error(tr_args!("Could not delete the playlist: {error}", "error" => e));
                 }
             },
-            ConfirmAction::DeleteSmartPlaylist(id) => match self.smart_playlist_repo.delete(&id) {
+            ConfirmAction::DeleteSmartPlaylist(id) => match self.repos.smart_playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                        self.app_state.active_nav = NavItem::Home;
+                    if self.app_state.shell.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.shell.active_nav = NavItem::Home;
                     }
                     self.reload_library();
                     self.toasts.success(tr!("Smart playlist deleted"));
@@ -133,9 +133,9 @@ impl ShadowPlayerApp {
                 self.toasts.info(tr!("Queue cleared"));
             }
             ConfirmAction::RestoreStaged(src) => {
-                if self.file_tasks.is_busy() {
+                if self.services.file_tasks.is_busy() {
                     self.toasts.info(tr!("Another file task is still running"));
-                } else if !self.file_tasks.submit(FileTask::StageRestore(src)) {
+                } else if !self.services.file_tasks.submit(FileTask::StageRestore(src)) {
                     self.toasts
                         .warning(tr!("Could not start the background task"));
                 }
@@ -180,14 +180,14 @@ impl ShadowPlayerApp {
         self.dsp_state
             .handle_eq_panel_actions(&self.session, eq_actions);
         if want_speaker_setup {
-            self.app_state.speaker_setup_modal.open();
+            self.app_state.modals.speaker_setup_modal.open();
         }
         if want_import {
-            self.preset_io.request_import();
+            self.services.preset_io.request_import();
         }
         if want_export {
             let (name, text) = self.dsp_state.eq_panel.export_curve_text();
-            self.preset_io.request_export(name, text);
+            self.services.preset_io.request_export(name, text);
         }
         if let Some(request) = preset_save {
             self.save_eq_preset(request);
@@ -270,7 +270,7 @@ impl ShadowPlayerApp {
                         "Measurement saved to {path}",
                         "path" => dest.display().to_string()
                     );
-                    if !self.file_tasks.submit(FileTask::CopyFile {
+                    if !self.services.file_tasks.submit(FileTask::CopyFile {
                         source,
                         destination: dest,
                         success_message,
@@ -300,7 +300,7 @@ impl ShadowPlayerApp {
             self.media_tools.is_open = false;
         }
         if tool_actions.cancel {
-            self.media_tools_service.cancel();
+            self.services.media_tools.cancel();
         }
         if tool_actions.pick_cd_output {
             if let Some(dir) = rfd::FileDialog::new()
@@ -345,7 +345,7 @@ impl ShadowPlayerApp {
         if tool_actions.probe_disc {
             self.media_tools.cd_error = None;
             self.media_tools.cd_progress = None;
-            self.media_tools_service.probe_disc(
+            self.services.media_tools.probe_disc(
                 self.media_tools.cd_device.clone(),
                 self.media_tools.cd_fetch_metadata,
             );
@@ -353,7 +353,7 @@ impl ShadowPlayerApp {
         if tool_actions.rip_disc {
             self.media_tools.cd_error = None;
             self.media_tools.cd_progress = None;
-            self.media_tools_service.rip_disc(
+            self.services.media_tools.rip_disc(
                 self.media_tools.cd_device.clone(),
                 self.media_tools.cd_output_dir.clone(),
                 self.media_tools.cd_format,
@@ -364,7 +364,7 @@ impl ShadowPlayerApp {
         if tool_actions.start_export {
             self.media_tools.export_error = None;
             self.media_tools.export_progress = None;
-            self.media_tools_service.transcode_files(
+            self.services.media_tools.transcode_files(
                 self.media_tools.export_inputs.clone(),
                 self.media_tools.export_output_dir.clone(),
                 self.media_tools.update_format(),
@@ -388,7 +388,7 @@ impl ShadowPlayerApp {
             self.media_tools.update_error = None;
             self.media_tools.update_check = None;
             self.media_tools.update_download = None;
-            self.media_tools_service.check_for_update(
+            self.services.media_tools.check_for_update(
                 self.media_tools.update_enabled,
                 env!("CARGO_PKG_VERSION").to_string(),
             );
@@ -398,7 +398,7 @@ impl ShadowPlayerApp {
                 if let Some(asset) = check.recommended_asset.clone() {
                     self.media_tools.update_error = None;
                     self.media_tools.update_download = None;
-                    self.media_tools_service.download_update(
+                    self.services.media_tools.download_update(
                         self.media_tools.update_enabled,
                         check.release,
                         asset,
@@ -434,7 +434,7 @@ impl ShadowPlayerApp {
 
         show_bit_perfect_modal(
             ctx,
-            &mut self.app_state.bit_perfect_modal_open,
+            &mut self.app_state.modals.bit_perfect_modal_open,
             current_track,
             &self.session,
             &mut self.dsp_state,
@@ -443,39 +443,41 @@ impl ShadowPlayerApp {
 
         show_speaker_setup_modal(
             ctx,
-            &mut self.app_state.speaker_setup_modal,
+            &mut self.app_state.modals.speaker_setup_modal,
             &self.session,
             &self.theme,
         );
-        if self.app_state.speaker_setup_modal.is_open {
+        if self.app_state.modals.speaker_setup_modal.is_open {
             self.settings_dirty = true;
         }
 
-        let available_devices = if self.app_state.zone_manager_modal.is_open {
-            let needs_refresh = !self.app_state.zone_manager_modal.was_open
+        let available_devices = if self.app_state.modals.zone_manager_modal.is_open {
+            let needs_refresh = !self.app_state.modals.zone_manager_modal.was_open
                 || self
                     .app_state
+                    .modals
                     .zone_manager_modal
                     .devices_cached_at
                     .is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(5));
             if needs_refresh {
-                self.app_state.zone_manager_modal.cached_devices = self.session.available_devices();
-                self.app_state.zone_manager_modal.devices_cached_at =
+                self.app_state.modals.zone_manager_modal.cached_devices =
+                    self.session.available_devices();
+                self.app_state.modals.zone_manager_modal.devices_cached_at =
                     Some(std::time::Instant::now());
             }
-            std::mem::take(&mut self.app_state.zone_manager_modal.cached_devices)
+            std::mem::take(&mut self.app_state.modals.zone_manager_modal.cached_devices)
         } else {
             Vec::new()
         };
         let zone_actions = crate::modals::show_zone_manager_modal(
             ctx,
-            &mut self.app_state.zone_manager_modal,
+            &mut self.app_state.modals.zone_manager_modal,
             &self.zone_coordinator,
             &available_devices,
             &self.theme,
         );
-        if self.app_state.zone_manager_modal.is_open {
-            self.app_state.zone_manager_modal.cached_devices = available_devices;
+        if self.app_state.modals.zone_manager_modal.is_open {
+            self.app_state.modals.zone_manager_modal.cached_devices = available_devices;
         }
         for action in zone_actions {
             self.handle_zone_action(action);
@@ -483,8 +485,8 @@ impl ShadowPlayerApp {
 
         show_track_properties_modal(
             ctx,
-            self.app_state.track_properties_track.as_ref(),
-            &mut self.app_state.track_properties_open,
+            self.app_state.modals.track_properties_track.as_ref(),
+            &mut self.app_state.modals.track_properties_open,
             &self.theme,
         );
     }
@@ -506,17 +508,17 @@ impl ShadowPlayerApp {
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_secs();
-                let _ = self.zone_repo.save_zone(&cfg);
+                let _ = self.repos.zone.save_zone(&cfg);
                 self.zone_coordinator.add_zone(cfg);
             }
             ZoneManagerAction::DeleteZone(id) => {
-                let _ = self.zone_repo.delete_zone(id);
+                let _ = self.repos.zone.delete_zone(id);
                 self.zone_coordinator.remove_zone(id);
             }
             ZoneManagerAction::SetOutputDevice { zone_id, device } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.config.output_device = device.clone();
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
                 if self.zone_coordinator.active_zone_id() == zone_id {
                     self.session.set_output_device(device);
@@ -525,7 +527,7 @@ impl ShadowPlayerApp {
             ZoneManagerAction::SetVolume { zone_id, volume } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.set_volume(volume);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
                 if self.zone_coordinator.active_zone_id() == zone_id {
                     self.session.set_volume(volume);
@@ -534,7 +536,7 @@ impl ShadowPlayerApp {
             ZoneManagerAction::SetMuted { zone_id, muted } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.set_muted(muted);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
                 if self.zone_coordinator.active_zone_id() == zone_id {
                     let vol = if muted {
@@ -554,42 +556,42 @@ impl ShadowPlayerApp {
             } => {
                 self.zone_coordinator.link_zones(master, slave, offset_ms);
                 if let Some(slave_zone) = self.zone_coordinator.get_zone(slave) {
-                    let _ = self.zone_repo.save_zone(&slave_zone.config);
+                    let _ = self.repos.zone.save_zone(&slave_zone.config);
                 }
             }
             ZoneManagerAction::UnlinkZone(slave) => {
                 self.zone_coordinator.unlink_zone(slave);
                 if let Some(slave_zone) = self.zone_coordinator.get_zone(slave) {
-                    let _ = self.zone_repo.save_zone(&slave_zone.config);
+                    let _ = self.repos.zone.save_zone(&slave_zone.config);
                 }
             }
             ZoneManagerAction::SetTimingOffset { zone_id, offset_ms } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.config.set_timing_offset(offset_ms);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
             }
             ZoneManagerAction::SetClockDrift { zone_id, drift_pct } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.config.set_clock_drift(drift_pct);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
             }
             ZoneManagerAction::SaveRule(rule) => {
-                let _ = self.zone_repo.save_rule(&rule);
-                let rules = self.zone_repo.list_rules().unwrap_or_default();
+                let _ = self.repos.zone.save_rule(&rule);
+                let rules = self.repos.zone.list_rules().unwrap_or_default();
                 self.zone_coordinator.set_rules(rules);
             }
             ZoneManagerAction::DeleteRule(id) => {
-                let _ = self.zone_repo.delete_rule(&id);
-                let rules = self.zone_repo.list_rules().unwrap_or_default();
+                let _ = self.repos.zone.delete_rule(&id);
+                let rules = self.repos.zone.list_rules().unwrap_or_default();
                 self.zone_coordinator.set_rules(rules);
             }
             ZoneManagerAction::ToggleRule { rule_id, enabled } => {
-                if let Ok(mut rules) = self.zone_repo.list_rules() {
+                if let Ok(mut rules) = self.repos.zone.list_rules() {
                     if let Some(r) = rules.iter_mut().find(|r| r.id == rule_id) {
                         r.enabled = enabled;
-                        let _ = self.zone_repo.save_rule(r);
+                        let _ = self.repos.zone.save_rule(r);
                     }
                     self.zone_coordinator.set_rules(rules);
                 }
@@ -601,14 +603,14 @@ impl ShadowPlayerApp {
         // The library statistics.
         crate::modals::library_stats_modal::show_library_stats_modal(
             ctx,
-            &mut self.app_state.library_stats_modal,
+            &mut self.app_state.modals.library_stats_modal,
             &self.theme,
         );
 
         // The loudness inspector.
         crate::modals::loudness_modal::show_loudness_modal(
             ctx,
-            &mut self.app_state.loudness_modal,
+            &mut self.app_state.modals.loudness_modal,
             self.coordinator.current_track(),
             &self.theme,
         );

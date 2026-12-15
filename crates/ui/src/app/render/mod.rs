@@ -25,9 +25,9 @@ impl ShadowPlayerApp {
         ui.spacing_mut().item_spacing.x = 6.0;
         let wide = window_w >= 1100.0;
         let queue_active = if wide {
-            self.app_state.right_panel_visible
+            self.app_state.shell.right_panel_visible
         } else {
-            self.app_state.right_overlay_open
+            self.app_state.shell.right_overlay_open
         };
         if show_queue
             && render_action_button(
@@ -39,19 +39,20 @@ impl ShadowPlayerApp {
             )
         {
             if wide {
-                self.app_state.right_panel_visible = !self.app_state.right_panel_visible;
+                self.app_state.shell.right_panel_visible =
+                    !self.app_state.shell.right_panel_visible;
             } else {
-                self.app_state.right_overlay_open = !self.app_state.right_overlay_open;
+                self.app_state.shell.right_overlay_open = !self.app_state.shell.right_overlay_open;
             }
         }
         if render_action_button(
             ui,
             TopbarAction::MiniPlayer,
-            self.app_state.mini_player,
+            self.app_state.shell.mini_player,
             &self.theme,
             "Mini player",
         ) {
-            self.set_mini_player(!self.app_state.mini_player);
+            self.set_mini_player(!self.app_state.shell.mini_player);
         }
     }
 }
@@ -78,10 +79,10 @@ impl ShadowPlayerApp {
     ) -> bool {
         // The full-screen Now Playing mode: the window gives itself over to
         // the artwork, the visualiser and the lyrics.
-        if self.app_state.now_playing_full {
+        if self.app_state.shell.now_playing_full {
             let art = playback
                 .current_track
-                .and_then(|t| self.artwork_service.get_texture(&t.id))
+                .and_then(|t| self.services.artwork.get_texture(&t.id))
                 .cloned();
             let full_events = crate::components::now_playing_full::NowPlayingFull {
                 title: playback
@@ -103,7 +104,7 @@ impl ShadowPlayerApp {
                 spectrum_db: &playback.telemetry.spectrum.spectrum_db,
                 waveform: playback
                     .current_track
-                    .and_then(|t| self.waveform_service.peaks(&t.id)),
+                    .and_then(|t| self.services.waveform.peaks(&t.id)),
                 lyrics_lines: playback.active_lyrics,
                 active_lyric: playback.active_lyric_idx,
                 theme: &self.theme,
@@ -138,10 +139,10 @@ impl ShadowPlayerApp {
     ) -> bool {
         // Mini player: a dedicated 320x110 shell instead of squeezing the
         // library chrome into a window that cannot hold it.
-        if self.app_state.mini_player {
+        if self.app_state.shell.mini_player {
             let art = playback
                 .current_track
-                .and_then(|t| self.artwork_service.get_texture(&t.id))
+                .and_then(|t| self.services.artwork.get_texture(&t.id))
                 .cloned();
             let mini_events = MiniPlayer {
                 title: playback

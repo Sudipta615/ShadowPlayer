@@ -112,8 +112,27 @@ polls its progress rather than blocking on it. These numbers exclude decoder
 seek and I/O, which depend on the file and the disk. The full synthetic
 benchmarks live in `crates/recommendation/examples/`.
 
+## Memory
+
+`crates/ui/tests/library_budget.rs` also asserts two memory budgets. They are
+measured with a counting global allocator (the same technique the engine's
+realtime test uses), so the number is *retained heap bytes*, deterministic and
+independent of the process's RSS:
+
+| Budget | What it catches |
+| --- | --- |
+| Bytes per track, for the library + search index + visible list | A second deep copy, or a per-frame clone that is retained |
+| Growth after repeated rebuilds | A cache that replaces its contents but never drops the old ones |
+
+They are loose multiples of today's measured values, like the time budgets:
+they catch an order-of-magnitude regression, not a machine difference.
+
 ## What is not measured
 
+- **Startup time.** It is dominated by engine/device negotiation and the
+  database read, both environment-dependent; a CI wall-clock budget would be
+  a flaky test rather than a guarantee. `-v` startup logging is the
+  measurement tool for now.
 - **Decoding and the audio thread.** The engine has its own benchmarks
   (`crates/engine/benches`), and its frame budget is a different question.
 - **The GPU.** The numbers above cover the UI thread's work: the layout and

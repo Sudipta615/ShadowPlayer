@@ -90,82 +90,78 @@ impl RecommendationAnalysisService {
         };
 
         let cancel = self.cancel.clone();
-        std::thread::Builder::new()
-            .name("shadowplayer-recommend-analysis".into())
-            .spawn(move || {
-                let repo = RecommendationRepo::new(db);
-                let targets = match repo.list_tracks_missing_features(FEATURE_SCHEMA_VERSION) {
-                    Ok(targets) => targets,
-                    Err(error) => {
-                        let _ = tx.send(RecommendationAnalysisEvent::Error(error.to_string()));
-                        return;
+        super::spawn_worker("shadowplayer-recommend-analysis", move || {
+            let repo = RecommendationRepo::new(db);
+            let targets = match repo.list_tracks_missing_features(FEATURE_SCHEMA_VERSION) {
+                Ok(targets) => targets,
+                Err(error) => {
+                    let _ = tx.send(RecommendationAnalysisEvent::Error(error.to_string()));
+                    return;
+                }
+            };
+            let total = targets.len();
+            let config = AnalysisConfig::for_profile(profile);
+            let mut done = 0;
+            let mut failed = 0;
+            let _ = tx.send(RecommendationAnalysisEvent::Progress {
+                done,
+                total,
+                failed,
+                current: String::new(),
+            });
+
+            for target in targets {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                let current = display_name(&target.path);
+                let result = DecoderWindowSource::open(&target.path).and_then(|mut source| {
+                    analyze_track(&mut source, &config)
+                        .map_err(|error| media_tools::MediaError::InvalidInput(error.to_string()))
+                });
+                match result {
+                    Ok(analysis) => {
+                        match repo.put_feature(
+                            &target.track_id,
+                            &analysis.features,
+                            FEATURE_SCHEMA_VERSION,
+                        ) {
+                            Ok(()) => done += 1,
+                            Err(error) => {
+                                failed += 1;
+                                log::warn!(
+                                    "Could not store recommendation features for {}: {error}",
+                                    target.path.display()
+                                );
+                            }
+                        }
                     }
-                };
-                let total = targets.len();
-                let config = AnalysisConfig::for_profile(profile);
-                let mut done = 0;
-                let mut failed = 0;
+                    Err(error) => {
+                        failed += 1;
+                        log::debug!(
+                            "Recommendation analysis skipped {}: {error}",
+                            target.path.display()
+                        );
+                    }
+                }
                 let _ = tx.send(RecommendationAnalysisEvent::Progress {
                     done,
                     total,
                     failed,
-                    current: String::new(),
+                    current,
                 });
+                // Analysis is deliberately low priority: let the audio
+                // thread and the UI run before the next file.
+                std::thread::yield_now();
+            }
 
-                for target in targets {
-                    if cancel.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    let current = display_name(&target.path);
-                    let result = DecoderWindowSource::open(&target.path).and_then(|mut source| {
-                        analyze_track(&mut source, &config).map_err(|error| {
-                            media_tools::MediaError::InvalidInput(error.to_string())
-                        })
-                    });
-                    match result {
-                        Ok(analysis) => {
-                            match repo.put_feature(
-                                &target.track_id,
-                                &analysis.features,
-                                FEATURE_SCHEMA_VERSION,
-                            ) {
-                                Ok(()) => done += 1,
-                                Err(error) => {
-                                    failed += 1;
-                                    log::warn!(
-                                        "Could not store recommendation features for {}: {error}",
-                                        target.path.display()
-                                    );
-                                }
-                            }
-                        }
-                        Err(error) => {
-                            failed += 1;
-                            log::debug!(
-                                "Recommendation analysis skipped {}: {error}",
-                                target.path.display()
-                            );
-                        }
-                    }
-                    let _ = tx.send(RecommendationAnalysisEvent::Progress {
-                        done,
-                        total,
-                        failed,
-                        current,
-                    });
-                    // Analysis is deliberately low priority: let the audio
-                    // thread and the UI run before the next file.
-                    std::thread::yield_now();
-                }
-
-                let _ = tx.send(RecommendationAnalysisEvent::Finished {
-                    done,
-                    total,
-                    failed,
-                    cancelled: cancel.load(Ordering::Relaxed),
-                });
-            })
-            .expect("spawn recommendation analysis worker");
+            let _ = tx.send(RecommendationAnalysisEvent::Finished {
+                done,
+                total,
+                failed,
+                cancelled: cancel.load(Ordering::Relaxed),
+            });
+        });
         true
     }
 
@@ -217,7 +213,10 @@ impl RecommendationAnalysisService {
 
 impl Default for RecommendationAnalysisService {
     fn default() -> Self {
-        Self::new(Database::in_memory().expect("in-memory database"))
+        Self::new(
+            Database::in_memory()
+                .unwrap_or_else(|e| panic!("in-memory database for the default service: {e}")),
+        )
     }
 }
 

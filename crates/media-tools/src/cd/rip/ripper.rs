@@ -37,8 +37,12 @@ impl CdRipper {
         let api = Cdda::load()?;
         let mut warnings = Vec::new();
         let raw = api.raw_open(&self.device)?;
+        // SAFETY: `raw` is a live drive handle returned by `raw_open`; the
+        // call only reads its state.
         let count = unsafe { (api.tracks)(raw) };
         if count <= 0 {
+            // SAFETY: `raw` is live and consumed here; the error path does not
+            // use it again.
             unsafe { (api.close)(raw) };
             return Err(MediaError::Cd(
                 "the drive reports no audio tracks; is an audio CD inserted?".to_string(),
@@ -47,9 +51,13 @@ impl CdRipper {
         let count = count as u32;
         let mut tracks = Vec::with_capacity(count as usize);
         for number in 1..=count {
+            // SAFETY: `raw` is live and `number` is within the track count the
+            // drive just reported; both calls only read drive state.
             let first = unsafe { (api.track_first)(raw, number) };
+            // SAFETY: same handle and track number as above.
             let last = unsafe { (api.track_last)(raw, number) };
             if last < first {
+                // SAFETY: `raw` is live and consumed on this error path.
                 unsafe { (api.close)(raw) };
                 return Err(MediaError::Cd(format!(
                     "track {number} reports an impossible sector range {first}..{last}"
@@ -64,6 +72,7 @@ impl CdRipper {
                 duration_secs: (last - first + 1) as f64 / CD_FRAMES_PER_SEC as f64,
             });
         }
+        // SAFETY: `raw` is live and no longer used after this point.
         unsafe { (api.close)(raw) };
 
         let metadata = if fetch_metadata {
@@ -195,14 +204,20 @@ impl CdRipper {
         let api = Cdda::load()?;
         let paranoia = Paranoia::load()?;
         let raw = api.raw_open(&self.device)?;
+        // SAFETY: `raw` is a live, opened drive handle; init either returns a
+        // live paranoia handle or null, checked below.
         let handle = unsafe { (paranoia.init)(raw) };
         if handle.is_null() {
+            // SAFETY: paranoia failed to initialise, so the drive handle is
+            // still ours alone to close.
             unsafe { (api.close)(raw) };
             return Err(MediaError::Cd(
                 "libcdio-paranoia could not initialise this drive".to_string(),
             ));
         }
         let outcome = (|| {
+            // SAFETY: `handle` is a live paranoia handle; seeking with SEEK_SET
+            // to a sector offset is its documented interface.
             let seek = unsafe { (paranoia.seek)(handle, track.first_sector, SEEK_SET) };
             if seek < 0 {
                 return Err(MediaError::Cd(format!(
@@ -236,6 +251,8 @@ impl CdRipper {
             file.write_all(&(data_len as u32).to_le_bytes())?;
             let mut sector_bytes = Vec::with_capacity(CD_SAMPLES_PER_SECTOR * 2);
             for sector in 0..total {
+                // SAFETY: `handle` is live; a null second argument selects the
+                // library's default callback, as documented.
                 let pointer = unsafe { (paranoia.read)(handle, std::ptr::null_mut()) };
                 if pointer.is_null() {
                     return Err(MediaError::Cd(format!(
@@ -244,6 +261,10 @@ impl CdRipper {
                         track.first_sector + sector
                     )));
                 }
+                // SAFETY: a successful paranoia read returns a non-null (checked
+                // above) pointer to one full raw sector, i.e. exactly
+                // CD_SAMPLES_PER_SECTOR i16 samples, valid until the next read;
+                // the slice is consumed before that.
                 let samples = unsafe { std::slice::from_raw_parts(pointer, CD_SAMPLES_PER_SECTOR) };
                 sector_bytes.clear();
                 for sample in samples {
@@ -264,6 +285,9 @@ impl CdRipper {
             file.flush()?;
             Ok(())
         })();
+        // SAFETY: both handles are live and owned here: the paranoia handle is
+        // freed first (it borrows the drive), then the drive handle is closed.
+        // Neither is used afterwards.
         unsafe {
             (paranoia.free)(handle);
             (api.close)(raw);
