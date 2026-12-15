@@ -13,6 +13,13 @@
 //! Everything here is `unsafe extern "C"` by necessity: the signatures are the
 //! plugin API's, and the pointers come from the host.
 
+// The workspace enables `unsafe_op_in_unsafe_fn` (edition-2024 semantics).
+// Adopting it here means wrapping all 49 ABI bodies in explicit `unsafe`
+// blocks; that rewrite belongs with the unsafe audit, not with the workspace
+// consolidation that introduced the lint. The exception is scoped to this
+// test-only fixture and is removed when the audit lands.
+#![allow(unsafe_op_in_unsafe_fn)]
+
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -305,7 +312,10 @@ struct Instance {
 /// Safety: `plugin` must be a `*const clap_plugin` this library handed out,
 /// still alive, i.e. between `create_plugin` and `destroy`.
 unsafe fn instance<'a>(plugin: *const clap_plugin) -> &'a mut Instance {
-    &mut *((*plugin).plugin_data as *mut Instance)
+    // SAFETY: the caller's contract (above) guarantees `plugin` is alive and
+    // is one this library handed out, so `plugin_data` is the `Instance`
+    // pointer stored at create time.
+    unsafe { &mut *((*plugin).plugin_data as *mut Instance) }
 }
 
 fn default_values(kind: Kind) -> [f64; MAX_PARAMS] {
@@ -475,20 +485,27 @@ unsafe fn apply_param_events(inst: &mut Instance, list: *const clap_input_events
     if list.is_null() {
         return;
     }
-    let callbacks = &*list;
-    let (Some(size), Some(get)) = (callbacks.size, callbacks.get) else {
-        return;
-    };
-    for index in 0..size(list) {
-        let header = get(list, index);
-        if header.is_null() {
-            continue;
-        }
-        if (*header).type_ == CLAP_EVENT_PARAM_VALUE
-            && (*header).space_id == CLAP_CORE_EVENT_SPACE_ID
-        {
-            let event = &*(header as *const clap_event_param_value);
-            set_param(inst, event.param_id, event.value);
+    // SAFETY: the caller's contract (above) guarantees `list` is a valid,
+    // host-owned `clap_input_events` for the duration of the call. Every
+    // dereference stays inside that list: the size/get callbacks are the
+    // list's own accessors, and each header they return is checked for null
+    // before it is read.
+    unsafe {
+        let callbacks = &*list;
+        let (Some(size), Some(get)) = (callbacks.size, callbacks.get) else {
+            return;
+        };
+        for index in 0..size(list) {
+            let header = get(list, index);
+            if header.is_null() {
+                continue;
+            }
+            if (*header).type_ == CLAP_EVENT_PARAM_VALUE
+                && (*header).space_id == CLAP_CORE_EVENT_SPACE_ID
+            {
+                let event = &*(header as *const clap_event_param_value);
+                set_param(inst, event.param_id, event.value);
+            }
         }
     }
 }

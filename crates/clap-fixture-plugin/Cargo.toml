@@ -1,10 +1,14 @@
 [package]
 name = "clap-fixture-plugin"
-version = "0.36.2"
-edition = "2021"
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
 publish = false
 description = "A tiny CLAP plugin used only by this repository's tests and eval hooks."
+
+[lints]
+workspace = true
 
 [lib]
 # A CLAP plugin *is* a dynamic library: the host opens it with `dlopen` and

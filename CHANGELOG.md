@@ -4,6 +4,17 @@ All notable changes to **ShadowPlayer** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Workspace consolidation (Phase 0).** The player workspace now inherits
+  `version`, `edition`, `license` and `rust-version` from `[workspace.package]`,
+  shares internal crates and cross-crate dependencies through
+  `[workspace.dependencies]`, and applies one `[workspace.lints]` policy to
+  every member (`unsafe_op_in_unsafe_fn`, `dbg_macro`, `todo`,
+  `unimplemented`). The repository pins Rust 1.98.1 in `rust-toolchain.toml`:
+  the floor the engine workspace already declares.
+
 ## [0.36.2] - 2026-12-14
 
 *Released with audio-engine 1.17.2. The player and the engine are versioned

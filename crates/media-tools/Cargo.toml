@@ -1,19 +1,23 @@
 [package]
 name = "media-tools"
-version = "0.36.2"
-edition = "2021"
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
-audio-session = { path = "../audio-session" }
-domain = { path = "../domain" }
-recommendation = { package = "shadow-recommender", path = "../recommendation" }
+audio-session.workspace = true
+domain.workspace = true
+recommendation.workspace = true
 libloading = "0.8"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde.workspace = true
+serde_json.workspace = true
 sha2 = "0.10"
-thiserror = "2.0"
+thiserror.workspace = true
 ring = "0.17"
-ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
+ureq.workspace = true
 
 [dev-dependencies]

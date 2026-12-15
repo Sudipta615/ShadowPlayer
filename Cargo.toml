@@ -20,6 +20,62 @@ exclude = [
     "crates/app/assets/rasterizer",
 ]
 
+# ── Shared package fields ─────────────────────────────────────────────────────
+# Every player crate inherits these instead of repeating them. `rust-version` is
+# the floor the engine workspace already declares (crates/engine/Cargo.toml):
+# the player links the engine, so it cannot build below that. It is a
+# conservative promise, not a measured minimum for the engine-free crates
+# (`recommendation` keeps its own verified 1.70).
+[workspace.package]
+version = "0.36.2"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.98"
+
+# ── Shared dependencies ─────────────────────────────────────────────────────
+# Internal crates first (paths are relative to this file), then every external
+# crate used by more than one player crate. A member adds features on top with
+# `{ workspace = true, features = [...] }`; it never repeats a version.
+[workspace.dependencies]
+domain = { path = "crates/domain" }
+audio-session = { path = "crates/audio-session" }
+database = { path = "crates/database" }
+metadata = { path = "crates/metadata" }
+lyrics = { path = "crates/lyrics" }
+search = { path = "crates/search" }
+library = { path = "crates/library" }
+playback = { path = "crates/playback" }
+recommendation = { package = "shadow-recommender", path = "crates/recommendation" }
+media-tools = { path = "crates/media-tools" }
+ui = { path = "crates/ui" }
+# The engine is a separate workspace, consumed here by path.
+engine = { package = "audio-engine", path = "crates/engine" }
+
+crossbeam = "0.8"
+dirs = "7.0"
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+image = { version = "0.25", default-features = false }
+log = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
+uuid = { version = "1.10", features = ["v4", "v5", "serde"] }
+
+# ── Shared lint policy ─────────────────────────────────────────────────────
+# Members opt in with `[lints] workspace = true`. The CI clippy job runs with
+# `-D warnings`, so every `warn` here is enforced.
+[workspace.lints.rust]
+# Edition-2024 semantics, adopted early: an unsafe operation inside an
+# `unsafe fn` still needs its own `unsafe` block.
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# Stubs and debugging leftovers must not reach main.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+
 # ── Distribution ──────────────────────────────────────────────────────────────
 # How the player is packaged and released.
 #

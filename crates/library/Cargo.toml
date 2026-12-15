@@ -1,17 +1,20 @@
 [package]
 name = "library"
-version = "0.36.2"
-edition = "2021"
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
 
+[lints]
+workspace = true
 
 [dependencies]
-dirs = "7.0"
-domain = { path = "../domain" }
-database = { path = "../database" }
-metadata = { path = "../metadata" }
-crossbeam = "0.8"
+dirs.workspace = true
+domain.workspace = true
+database.workspace = true
+metadata.workspace = true
+crossbeam.workspace = true
 notify = "8.0"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { workspace = true, features = ["png", "jpeg"] }
 walkdir = "2.5"
-log = "0.4"
+log.workspace = true

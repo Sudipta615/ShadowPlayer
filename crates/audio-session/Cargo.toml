@@ -1,12 +1,15 @@
 [package]
 name = "audio-session"
-version = "0.36.2"
-edition = "2021"
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
 
+[lints]
+workspace = true
 
 [dependencies]
-domain = { path = "../domain" }
+domain.workspace = true
 # `clap-host` is enabled here rather than left to each front end: hosting CLAP
 # plugins is a capability of the player, not an experiment, and the rack is only
 # real if the UI can reach it. Enabling it anywhere in the graph enables it
@@ -15,8 +18,8 @@ domain = { path = "../domain" }
 # `tag-write` is needed because the player's tag write-back runs through this
 # crate: it is the only player crate that may speak to the engine (AGENTS.md
 # §1), and every other crate reaches the engine through the re-export below.
-engine = { package = "audio-engine", path = "../engine", features = ["clap-host", "tag-write"] }
+engine = { workspace = true, features = ["clap-host", "tag-write"] }
 config = { package = "config", path = "../engine/crates/config" }
-crossbeam = "0.8"
-log = "0.4"
-thiserror = "2.0"
+crossbeam.workspace = true
+log.workspace = true
+thiserror.workspace = true

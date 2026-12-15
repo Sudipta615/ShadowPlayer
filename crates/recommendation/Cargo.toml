@@ -1,10 +1,15 @@
 [package]
 name = "shadow-recommender"
-version = "0.36.2"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
+# Kept local, not inherited: this crate has no engine dependency and its MSRV
+# was verified independently at 1.70.
 rust-version = "1.70"
-license = "Apache-2.0"
+license.workspace = true
 description = "Lightweight, local-first music recommendation core for ShadowPlayer"
+
+[lints]
+workspace = true
 
 [lib]
 name = "shadow_recommender"
