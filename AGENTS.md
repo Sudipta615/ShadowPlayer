@@ -43,6 +43,12 @@ The engine boundary is deliberately narrow: `audio-session` is the only crate
 that may speak FFI to `crates/engine`. If UI code needs a new engine
 capability, the capability is added to `audio-session` first.
 
+`crates/app` is the one named exception, and it is a composition root rather
+than a second bridge: it may enable engine features for the shipped binary
+(the Windows-only WASAPI/ASIO backends) and print `engine::NAME` /
+`engine::VERSION` in the startup log, but it calls no engine API. Everything
+else goes through `audio-session`.
+
 ### Layering rules
 
 1. **State is data, services are behaviour.** `ui::state` holds `Serialize`
