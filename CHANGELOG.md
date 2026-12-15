@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-15
+
+*Released with audio-engine 1.18.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
 ### Changed
 - **Multichannel DSP coverage (engine).** The EQ (including dynamic EQ),
   multiband compressor, convolution, bass enhancer, creative FX,
@@ -18,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   metadata, and the engine README's known limitations now say exactly
   that — the previous claim that the whole filter chain was front-pair
   only no longer holds.
+- **Talkback feedback suppression (engine).** `TalkbackConfig` gains an
+  opt-in `feedback_suppression` flag (off by default): a Goertzel-bank
+  detector watches the microphone signal for a sustained narrowband howl
+  and the monitor notches that frequency and ducks its gain (up to
+  −12 dB) until it clears, reported via
+  `EngineSettings::talkback_suppression_active`. It is a howl suppressor,
+  not an echo canceller — push-to-talk remains the intended control.
 - **Matrix-FIR worker affinity (engine).** `ChannelRoutingConfig` gains
   `fir_workers_pinned`: when set, the matrix-FIR helpers are pinned to
   distinct cores if the OS allows it (a refused pin leaves them unpinned).

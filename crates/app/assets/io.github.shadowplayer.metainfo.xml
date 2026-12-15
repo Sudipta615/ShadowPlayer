@@ -40,6 +40,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.0" date="2026-12-15">
+      <description>
+        <p>Engine DSP expansions: matrix-FIR worker affinity control, per-channel multichannel coverage for the EQ, multiband compressor, convolution, bass enhancer, creative FX, time-stretch, mixer, and aux bus, and opt-in talkback feedback suppression; plus accessible names for interactive controls, application façade decomposition, FFI safety audit, panic policy, and workspace consolidation.</p>
+      </description>
+    </release>
     <release version="0.36.2" date="2026-12-14">
       <description>
         <p>Further background and foreground CPU optimizations: 4-way SIMD true-peak FIR evaluation and per-block kernel hoisting, fast stereo block limiter path (including BassSafe), block-batched resampler and limiter processing, adaptive engine tick pacing, zero-allocation biquad identity bypass, Arc-shared lyrics cache, zero-clone MPRIS rate reads, and throttled UI/visualizer repaint rates.</p>
