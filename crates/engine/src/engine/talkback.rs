@@ -14,12 +14,16 @@
 //! - **Primary output only.** Physical endpoint workers receive the unmodified
 //!   program. Sending a control-room microphone to every zone is not a
 //!   default this engine will invent.
-//! - **No automatic feedback suppression or ducking.** The input is live only
-//!   while [`config::TalkbackConfig::enabled`] is true (push-to-talk is the
-//!   intended host control). A monitor speaker that can hear the microphone
-//!   can still feed back; suppressing that automatically would require a
-//!   model of the room and the playback material, which this stage does not
-//!   claim.
+//! - **Feedback suppression is opt-in and is a howl suppressor, not AEC.**
+//!   The input is live only while [`config::TalkbackConfig::enabled`] is true
+//!   (push-to-talk is the intended host control). With
+//!   [`config::TalkbackConfig::feedback_suppression`] enabled, a detector
+//!   watches the microphone signal for a sustained narrowband howl and the
+//!   mixer notches that frequency and ducks the monitor gain until it
+//!   clears. It has no model of the room or the playback material, cannot
+//!   remove program bleed from the microphone, and can mistake a sustained
+//!   pure tone sung into the microphone for feedback — which is why it is
+//!   off by default and why engagement is reported, never silent.
 //! - **No per-endpoint talkback routing yet.** Gain is one monitor level; the
 //!   input is downmixed to mono by averaging its channels.
 //!
@@ -59,6 +63,95 @@ const FIFO_CAPACITY: usize = 2_048;
 /// once, when the monitor opens.
 const DRAIN_CHUNK_FRAMES: usize = 1_024;
 
+/// Howl-detector bank size: Goertzel bins log-spaced over the speech band
+/// where monitor feedback actually lives.
+const HOWL_BINS: usize = 24;
+/// Lowest/howest detector bin edges in Hz.
+const HOWL_MIN_HZ: f64 = 100.0;
+const HOWL_MAX_HZ: f64 = 12_000.0;
+/// A bin must hold this share of the block's bin energy for the block to
+/// count as howl-like. A pure tone concentrates nearly all of it; speech
+/// and music spread it across bins. Deliberately conservative: the cost of
+/// a false negative is a howl the host can still kill with push-to-talk,
+/// the cost of a false positive is ducking someone's voice.
+const HOWL_CONCENTRATION: f64 = 0.45;
+/// Minimum block RMS (linear) before the detector will engage at all.
+const HOWL_MIN_RMS: f32 = 0.02;
+/// Consecutive howl-like blocks at the same bin before suppression engages.
+const HOWL_PERSIST_BLOCKS: u32 = 3;
+/// Consecutive non-howl blocks before suppression releases.
+const HOWL_RELEASE_BLOCKS: u32 = 40;
+/// Deepest the duck will pull the monitor gain (−12 dB ≈ 0.251).
+const HOWL_DUCK_MIN: f32 = 0.251_188_6;
+/// Q of the suppression notch. Wide enough to cover the detector's
+/// log-spaced bin error (adjacent bins are ~23% apart), narrow enough to
+/// leave the rest of the voice alone.
+const HOWL_NOTCH_Q: f64 = 6.0;
+
+/// One RBJ notch biquad (direct form I) with a mutable centre frequency —
+/// the feedback suppressor's cutter. Identity when `freq_hz == 0`.
+#[derive(Debug, Clone, Copy)]
+struct NotchBiquad {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+    z1: f32,
+    z2: f32,
+    freq_hz: f32,
+}
+
+impl NotchBiquad {
+    fn identity() -> Self {
+        Self {
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            z1: 0.0,
+            z2: 0.0,
+            freq_hz: 0.0,
+        }
+    }
+
+    fn is_active(&self) -> bool {
+        self.freq_hz > 0.0
+    }
+
+    /// Aim the notch at `freq_hz` (RBJ cookbook notch, quality `q`),
+    /// preserving filter state so retargeting does not click. A
+    /// non-positive frequency deactivates back to identity.
+    fn set_freq(&mut self, freq_hz: f32, q: f64, sample_rate: f64) {
+        if freq_hz <= 0.0 || !freq_hz.is_finite() || sample_rate <= 0.0 {
+            *self = Self::identity();
+            return;
+        }
+        let w = 2.0 * std::f64::consts::PI * f64::from(freq_hz) / sample_rate;
+        let alpha = w.sin() / (2.0 * q);
+        let cos = w.cos();
+        let a0 = 1.0 + alpha;
+        self.b0 = (1.0 / a0) as f32;
+        self.b1 = (-2.0 * cos / a0) as f32;
+        self.b2 = (1.0 / a0) as f32;
+        self.a1 = (-2.0 * cos / a0) as f32;
+        self.a2 = ((1.0 - alpha) / a0) as f32;
+        self.freq_hz = freq_hz;
+    }
+
+    #[inline]
+    fn process(&mut self, x: f32) -> f32 {
+        if !self.is_active() {
+            return x;
+        }
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        y
+    }
+}
+
 /// The pure monitor mixer: input frames in, front-pair monitor samples out.
 ///
 /// Kept separate from the device handle so the gain, downmix, rate conversion
@@ -76,6 +169,29 @@ pub(crate) struct MonitorMixer {
     mix: Vec<f32>,
     underrun_frames: u64,
     overrun_frames: u64,
+    // ── Howl suppression (opt-in; inert unless `suppression_enabled`) ──
+    output_rate: u32,
+    suppression_enabled: bool,
+    /// Raw (pre-notch, pre-duck) mono mic samples of the current block,
+    /// analysed by the detector after the block renders.
+    detect_buf: Vec<f32>,
+    /// Goertzel coefficients `2·cos(2πf/fs)` per bin, and the bin freqs.
+    goertzel_coeffs: [f32; HOWL_BINS],
+    goertzel_freqs: [f32; HOWL_BINS],
+    /// Dominant bin of the last howl-like block (−1 = none) and how many
+    /// consecutive blocks it has persisted for.
+    howl_last_bin: i32,
+    howl_persist: u32,
+    /// Consecutive non-howl blocks since suppression last engaged.
+    quiet_blocks: u32,
+    /// Current suppression duck (linear, 1.0 = untouched) and its target.
+    duck_current: f32,
+    duck_target: f32,
+    /// Per-sample duck smoothing coefficients (fast attack, slow release).
+    duck_attack_alpha: f32,
+    duck_release_alpha: f32,
+    /// The suppression notch (identity until a howl is locked).
+    notch: NotchBiquad,
 }
 
 impl MonitorMixer {
@@ -89,6 +205,23 @@ impl MonitorMixer {
         // sit at its cap while the input clock runs fast, so that heuristic
         // would drop the correction exactly when it is needed.
         drift.set_loss_of_clock_detection(None);
+        let fs = f64::from(output_rate.max(1));
+        let mut goertzel_coeffs = [0.0f32; HOWL_BINS];
+        let mut goertzel_freqs = [0.0f32; HOWL_BINS];
+        for (i, (coeff, freq)) in goertzel_coeffs
+            .iter_mut()
+            .zip(goertzel_freqs.iter_mut())
+            .enumerate()
+        {
+            let f =
+                HOWL_MIN_HZ * (HOWL_MAX_HZ / HOWL_MIN_HZ).powf(i as f64 / (HOWL_BINS - 1) as f64);
+            *freq = f as f32;
+            *coeff = (2.0 * (2.0 * std::f64::consts::PI * f / fs).cos()) as f32;
+        }
+        // One-pole duck smoothing: ~5 ms attack (a howl must die faster
+        // than it can build), ~200 ms release (a voice must not pump).
+        let attack_alpha = (1.0 - (-1.0 / (0.005 * fs)).exp()) as f32;
+        let release_alpha = (1.0 - (-1.0 / (0.200 * fs)).exp()) as f32;
         Self {
             fifo_l: VecDeque::with_capacity(FIFO_CAPACITY),
             fifo_r: VecDeque::with_capacity(FIFO_CAPACITY),
@@ -100,6 +233,141 @@ impl MonitorMixer {
             mix: vec![0.0; MAX_AUDIO_BLOCK_FRAMES * crate::buffer::MAX_CHANNELS],
             underrun_frames: 0,
             overrun_frames: 0,
+            output_rate,
+            suppression_enabled: false,
+            detect_buf: vec![0.0; MAX_AUDIO_BLOCK_FRAMES],
+            goertzel_coeffs,
+            goertzel_freqs,
+            howl_last_bin: -1,
+            howl_persist: 0,
+            quiet_blocks: 0,
+            duck_current: 1.0,
+            duck_target: 1.0,
+            duck_attack_alpha: attack_alpha,
+            duck_release_alpha: release_alpha,
+            notch: NotchBiquad::identity(),
+        }
+    }
+
+    /// Toggle automatic feedback (howl) suppression. Disabling restores
+    /// unity duck and bypasses the notch immediately — suppression is a
+    /// monitor-path insert, never a latched state the host cannot undo.
+    pub(crate) fn set_feedback_suppression(&mut self, enabled: bool) {
+        self.suppression_enabled = enabled;
+        if !enabled {
+            self.duck_current = 1.0;
+            self.duck_target = 1.0;
+            self.notch = NotchBiquad::identity();
+            self.howl_last_bin = -1;
+            self.howl_persist = 0;
+            self.quiet_blocks = 0;
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn feedback_suppression_enabled(&self) -> bool {
+        self.suppression_enabled
+    }
+
+    /// Current suppression duck (linear; 1.0 = untouched).
+    #[cfg(test)]
+    pub(crate) fn duck_gain(&self) -> f32 {
+        self.duck_current
+    }
+
+    /// Whether suppression is presently engaged (ducking or notching) —
+    /// the figure the settings snapshot reports, so a duck is never silent.
+    pub(crate) fn suppression_active(&self) -> bool {
+        self.suppression_enabled && (self.duck_current < 0.999 || self.notch.is_active())
+    }
+
+    /// Advance the duck one sample toward its target and return it.
+    #[inline]
+    fn duck_step(&mut self) -> f32 {
+        let alpha = if self.duck_target < self.duck_current {
+            self.duck_attack_alpha
+        } else {
+            self.duck_release_alpha
+        };
+        self.duck_current += alpha * (self.duck_target - self.duck_current);
+        if (self.duck_target - self.duck_current).abs() < 1e-4 {
+            self.duck_current = self.duck_target;
+        }
+        self.duck_current
+    }
+
+    /// Analyse one rendered block of raw mic samples for a howl and update
+    /// the notch/duck targets for the *next* block. Runs on the monitor
+    /// path once per block — 24 Goertzel passes over at most
+    /// `MAX_AUDIO_BLOCK_FRAMES` samples, allocation-free.
+    fn update_howl_detector(&mut self, samples: &[f32]) {
+        if !self.suppression_enabled || samples.len() < 256 {
+            return;
+        }
+        let mut sum_sq = 0.0f64;
+        for &s in samples {
+            let v = if s.is_finite() { f64::from(s) } else { 0.0 };
+            sum_sq += v * v;
+        }
+        let rms = (sum_sq / samples.len() as f64).sqrt() as f32;
+
+        let mut total = 0.0f64;
+        let mut best_bin = 0usize;
+        let mut best_power = 0.0f64;
+        for (bin, &coeff) in self.goertzel_coeffs.iter().enumerate() {
+            let c = f64::from(coeff);
+            let (mut s1, mut s2) = (0.0f64, 0.0f64);
+            for &s in samples {
+                let x = if s.is_finite() { f64::from(s) } else { 0.0 };
+                let s0 = x + c * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+            let power = s1 * s1 + s2 * s2 - c * s1 * s2;
+            let power = if power.is_finite() && power > 0.0 {
+                power
+            } else {
+                0.0
+            };
+            total += power;
+            if power > best_power {
+                best_power = power;
+                best_bin = bin;
+            }
+        }
+
+        let concentration = if total > 0.0 { best_power / total } else { 0.0 };
+        let howl_like = rms >= HOWL_MIN_RMS && concentration >= HOWL_CONCENTRATION;
+
+        if howl_like {
+            if self.howl_last_bin == best_bin as i32 {
+                self.howl_persist = self.howl_persist.saturating_add(1);
+            } else {
+                self.howl_last_bin = best_bin as i32;
+                self.howl_persist = 1;
+            }
+            if self.howl_persist >= HOWL_PERSIST_BLOCKS {
+                self.quiet_blocks = 0;
+                self.duck_target = HOWL_DUCK_MIN;
+                let freq = self.goertzel_freqs[best_bin];
+                let fs = f64::from(self.output_rate.max(1));
+                if !self.notch.is_active()
+                    || (self.notch.freq_hz - freq).abs() > 0.03 * freq.max(1.0)
+                {
+                    self.notch.set_freq(freq, HOWL_NOTCH_Q, fs);
+                }
+            }
+        } else {
+            self.howl_persist = 0;
+            self.howl_last_bin = -1;
+            if self.duck_target < 1.0 || self.notch.is_active() {
+                self.quiet_blocks = self.quiet_blocks.saturating_add(1);
+                if self.quiet_blocks >= HOWL_RELEASE_BLOCKS {
+                    self.duck_target = 1.0;
+                    self.notch = NotchBiquad::identity();
+                    self.quiet_blocks = 0;
+                }
+            }
         }
     }
 
@@ -218,13 +486,27 @@ impl MonitorMixer {
             let frac = (self.pos - index as f64) as f32;
             let sample = self.fifo_l[index] * (1.0 - frac) + self.fifo_l[index + 1] * frac;
             let gain = start + increment * (generated + 1) as f32;
+            // Howl suppression (inert unless enabled — the disabled path
+            // below is the historical expression, bit-identical): the raw
+            // mic sample is banked for the detector, the notch cuts the
+            // locked howl frequency, and the duck scales the monitor gain.
+            let (shaped, eff_gain) = if self.suppression_enabled {
+                if generated < self.detect_buf.len() {
+                    self.detect_buf[generated] = sample;
+                }
+                let shaped = self.notch.process(sample);
+                let duck = self.duck_step();
+                (shaped, gain * duck)
+            } else {
+                (sample, gain)
+            };
             let base = generated * channels;
-            self.mix[base] += sample * gain;
+            self.mix[base] += shaped * eff_gain;
             if channels >= 2 {
                 // Front L/R. Centre, surrounds, and LFE are deliberately left
                 // to the program: a talkback mic belongs in the control-room
                 // pair, not spread across the room.
-                self.mix[base + 1] += sample * gain;
+                self.mix[base + 1] += shaped * eff_gain;
             }
             generated += 1;
             self.pos += step;
@@ -241,6 +523,15 @@ impl MonitorMixer {
             self.underrun_frames = self
                 .underrun_frames
                 .saturating_add((frames - generated) as u64);
+        }
+        // Analyse this block's raw mic signal for the NEXT block's
+        // suppression state (the detector never reacts within the block
+        // it measured — a howl is, by definition, sustained).
+        if self.suppression_enabled {
+            let buf = std::mem::take(&mut self.detect_buf);
+            let n = generated.min(buf.len());
+            self.update_howl_detector(&buf[..n]);
+            self.detect_buf = buf;
         }
         // Finish the gain ramp even on a short block, so the next block starts
         // from the level the host asked for rather than a stale one.
@@ -294,7 +585,7 @@ impl TalkbackMonitor {
             output_rate,
             clamp_gain_db(config.gain_db)
         );
-        Ok(Self {
+        let mut monitor = Self {
             capture,
             mixer: MonitorMixer::new(input_rate, output_rate, config.gain_db),
             input_channels,
@@ -303,7 +594,11 @@ impl TalkbackMonitor {
             scratch: vec![0.0; DRAIN_CHUNK_FRAMES * input_channels],
             device_name,
             last_idle_pump: None,
-        })
+        };
+        monitor
+            .mixer
+            .set_feedback_suppression(config.feedback_suppression);
+        Ok(monitor)
     }
 
     pub(crate) fn requested_device(&self) -> Option<&str> {
@@ -332,6 +627,15 @@ impl TalkbackMonitor {
 
     pub(crate) fn set_gain_db(&mut self, gain_db: f32) {
         self.mixer.set_gain_db(gain_db);
+    }
+
+    pub(crate) fn set_feedback_suppression(&mut self, enabled: bool) {
+        self.mixer.set_feedback_suppression(enabled);
+    }
+
+    /// Whether howl suppression is presently engaged on the monitor path.
+    pub(crate) fn suppression_active(&self) -> bool {
+        self.mixer.suppression_active()
     }
 
     /// Drain everything the capture thread has produced into the mixer FIFO.
@@ -413,6 +717,7 @@ impl AudioEngine {
                 && monitor.requested_device() == desired.device.as_deref()
             {
                 monitor.set_gain_db(desired.gain_db);
+                monitor.set_feedback_suppression(desired.feedback_suppression);
                 self.talkback_error = None;
                 return;
             }
@@ -598,6 +903,125 @@ mod tests {
             mixer.drift_ratio() < 1.0,
             "a full FIFO must slow output production, ratio was {}",
             mixer.drift_ratio()
+        );
+    }
+
+    /// Drive a mixer with `blocks` renders of `frames` stereo frames,
+    /// feeding `gen(sample_index)` as mono mic input ahead of each block.
+    /// Returns the per-block RMS of the rendered front-left channel
+    /// (program is silent, so the output is the monitor alone).
+    fn drive_blocks(
+        mixer: &mut MonitorMixer,
+        blocks: usize,
+        frames: usize,
+        mut gen: impl FnMut(usize) -> f32,
+    ) -> Vec<f32> {
+        let mut index = 0usize;
+        let mut rms_per_block = Vec::with_capacity(blocks);
+        for _ in 0..blocks {
+            // Feed ahead of the drain so the interpolator never starves.
+            let mut chunk = Vec::with_capacity(frames * 2);
+            for _ in 0..frames * 2 {
+                chunk.push(gen(index));
+                index += 1;
+            }
+            mixer.push_input(&chunk, 1);
+            let silent = vec![0.0f32; frames * 2];
+            let out = mixer.render(&silent, 2, true);
+            let mut sum_sq = 0.0f64;
+            for frame in out.chunks(2) {
+                sum_sq += frame[0] as f64 * frame[0] as f64;
+            }
+            rms_per_block.push((sum_sq / frames as f64).sqrt() as f32);
+        }
+        rms_per_block
+    }
+
+    #[test]
+    fn suppression_ducks_and_notches_a_sustained_howl() {
+        let mut mixer = MonitorMixer::new(RATE, RATE, 0.0);
+        mixer.set_feedback_suppression(true);
+        let rms = drive_blocks(&mut mixer, 10, 512, |i| {
+            (2.0 * std::f32::consts::PI * 3000.0 * i as f32 / RATE as f32).sin() * 0.5
+        });
+        assert!(
+            mixer.duck_gain() < 0.4,
+            "a sustained 3 kHz howl must duck the monitor, duck = {}",
+            mixer.duck_gain()
+        );
+        assert!(
+            mixer.suppression_active(),
+            "engaged suppression must be reported, not silent"
+        );
+        let last = rms[rms.len() - 1];
+        assert!(
+            last < 0.3 * rms[0],
+            "the howl must be attenuated (notch + duck): first {} last {last}",
+            rms[0]
+        );
+    }
+
+    #[test]
+    fn suppression_releases_after_the_howl_clears() {
+        let mut mixer = MonitorMixer::new(RATE, RATE, 0.0);
+        mixer.set_feedback_suppression(true);
+        let mut state = 0x1234_5678u32;
+        let mut noise = move |_: usize| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            ((state >> 9) as f32 / 8_388_608.0 - 1.0) * 0.5
+        };
+        let _ = drive_blocks(&mut mixer, 6, 512, |i| {
+            (2.0 * std::f32::consts::PI * 3000.0 * i as f32 / RATE as f32).sin() * 0.5
+        });
+        assert!(mixer.suppression_active(), "howl must engage first");
+        // 40 blocks to clear the release hysteresis, then ~180 blocks
+        // (≈1.9 s ≈ 9 release time constants) for the duck to recover.
+        let _ = drive_blocks(&mut mixer, 220, 512, &mut noise);
+        assert!(
+            mixer.duck_gain() > 0.99,
+            "suppression must release once the howl clears, duck = {}",
+            mixer.duck_gain()
+        );
+        assert!(!mixer.suppression_active());
+    }
+
+    #[test]
+    fn suppression_leaves_broadband_signal_alone() {
+        let mut mixer = MonitorMixer::new(RATE, RATE, 0.0);
+        mixer.set_feedback_suppression(true);
+        let mut state = 0x9e37_79b9u32;
+        let rms = drive_blocks(&mut mixer, 6, 512, move |_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            ((state >> 9) as f32 / 8_388_608.0 - 1.0) * 0.5
+        });
+        assert!(
+            mixer.duck_gain() > 0.99 && !mixer.suppression_active(),
+            "broadband speech-like input must not be ducked (duck = {})",
+            mixer.duck_gain()
+        );
+        // Uniform ±0.5 noise has RMS ≈ 0.289; the monitor must pass it at
+        // unity gain, not merely avoid the duck.
+        assert!(
+            rms[rms.len() - 1] > 0.2,
+            "broadband monitor level must pass through, got {}",
+            rms[rms.len() - 1]
+        );
+    }
+
+    #[test]
+    fn suppression_is_inert_when_disabled() {
+        // Default state: no detector, no notch, no duck — the historical
+        // path, even for a signal that is exactly howl-shaped.
+        let mut mixer = MonitorMixer::new(RATE, RATE, 0.0);
+        assert!(!mixer.feedback_suppression_enabled());
+        let rms = drive_blocks(&mut mixer, 6, 512, |i| {
+            (2.0 * std::f32::consts::PI * 3000.0 * i as f32 / RATE as f32).sin() * 0.5
+        });
+        assert_eq!(mixer.duck_gain(), 1.0);
+        assert!(!mixer.suppression_active());
+        assert!(
+            rms[rms.len() - 1] > 0.8 * rms[0],
+            "unsuppressed monitor must pass the tone at unity gain"
         );
     }
 }

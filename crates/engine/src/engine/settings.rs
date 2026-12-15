@@ -225,6 +225,10 @@ pub struct EngineSettings {
     /// Why the last monitor open failed, if it did. Cleared by a successful
     /// open or by disabling the monitor.
     pub talkback_error: Option<String>,
+    /// Whether automatic feedback (howl) suppression is presently engaged
+    /// on the monitor path (notching and/or ducking). Always `false` while
+    /// `config::TalkbackConfig::feedback_suppression` is off.
+    pub talkback_suppression_active: bool,
 
     // ── Spatial ───────────────────────────────────────────────────────
     pub spatial_enabled: bool,
@@ -311,6 +315,7 @@ impl Default for EngineSettings {
             talkback_underruns: 0,
             talkback_overruns: 0,
             talkback_error: None,
+            talkback_suppression_active: false,
 
             spatial_enabled: false,
             spatial_quality: config::SpatialQuality::default(),
@@ -511,6 +516,11 @@ impl crate::engine::AudioEngine {
                 .map(|monitor| monitor.overrun_frames())
                 .unwrap_or(0),
             talkback_error: self.talkback_error.clone(),
+            talkback_suppression_active: self
+                .talkback
+                .as_ref()
+                .map(|monitor| monitor.suppression_active())
+                .unwrap_or(false),
 
             spatial_enabled: ctl.spatial_enabled(),
             spatial_quality: cfg.spatial.quality,

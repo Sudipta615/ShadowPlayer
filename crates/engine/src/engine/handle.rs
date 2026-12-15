@@ -1215,13 +1215,17 @@ impl EngineHandle {
     /// (`None` = platform default) and gain. Replaces the previous device/gain
     /// selection.
     ///
-    /// PCM primary output only. There is no automatic feedback suppression or
-    /// ducking — the microphone is live exactly while this is enabled.
+    /// PCM primary output only. This push-to-talk path never enables
+    /// automatic feedback suppression — the microphone is live exactly
+    /// while this is enabled. For the opt-in howl suppressor, use
+    /// [`Self::set_talkback`] with
+    /// [`config::TalkbackConfig::feedback_suppression`] set.
     pub fn start_talkback(&self, device: Option<String>, gain_db: f32) {
         self.set_talkback(config::TalkbackConfig {
             enabled: true,
             device,
             gain_db,
+            feedback_suppression: false,
         });
     }
 

@@ -1230,11 +1230,11 @@ pub struct DacCorrectionConfig {
 /// mix, not a second input path through the program DSP: the program chain,
 /// loudness meters, and endpoint fan-out are untouched.
 ///
-/// There is deliberately no automatic feedback suppression or ducking. The
-/// microphone is live only while [`Self::enabled`] is true (push-to-talk is
-/// the intended host control), and a monitor speaker that can hear the
-/// microphone can still feed back — that is a room decision, not something
-/// this config silently guesses at.
+/// The microphone is live only while [`Self::enabled`] is true (push-to-talk
+/// is the intended host control). A monitor speaker that can hear the
+/// microphone can still feed back; [`Self::feedback_suppression`] opts into
+/// an automatic howl suppressor for that case — see its docs for exactly
+/// what it does and does not claim.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TalkbackConfig {
@@ -1249,6 +1249,22 @@ pub struct TalkbackConfig {
     /// Monitor gain in dB, clamped to `-60.0 ..= 12.0`.
     #[serde(default)]
     pub gain_db: f32,
+    /// Automatic feedback (howl) suppression for the monitor path.
+    ///
+    /// When enabled, a detector watches the microphone signal for the
+    /// signature of acoustic feedback — a sustained, narrowband tone
+    /// dominating the spectrum — and responds by notching that frequency
+    /// and ducking the monitor gain (up to −12 dB) until the howl clears.
+    /// It is a howl suppressor, not an acoustic echo canceller: it has no
+    /// model of the room or of the program material, it cannot remove
+    /// program bleed from the microphone, and a sustained pure musical
+    /// tone sung into the microphone can be mistaken for feedback and
+    /// ducked. That false-positive cost is why it is opt-in and off by
+    /// default, matching the push-to-talk discipline the rest of this
+    /// config assumes. While suppression is engaged the engine reports it
+    /// (`EngineSettings::talkback_suppression_active`).
+    #[serde(default)]
+    pub feedback_suppression: bool,
 }
 
 fn default_talkback_gain_db() -> f32 {
@@ -1261,6 +1277,7 @@ impl Default for TalkbackConfig {
             enabled: false,
             device: None,
             gain_db: default_talkback_gain_db(),
+            feedback_suppression: false,
         }
     }
 }
