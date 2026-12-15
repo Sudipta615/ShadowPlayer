@@ -503,3 +503,134 @@ fn the_table_renders_a_hundred_thousand_tracks_inside_a_frame() {
         ms(mean)
     );
 }
+
+// ── Memory budgets ──────────────────────────────────────────────────────────
+//
+// Frame time is half the story: a library that stays fast because it keeps
+// copying itself is still the wrong shape. These budgets measure *retained
+// heap bytes*, not the process's RSS, so they are deterministic: a counting
+// allocator wraps the system one, and each measurement is a delta around the
+// operation under test.
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Live heap bytes, kept exact by the allocator below.
+static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
+
+struct CountingAllocator;
+
+// SAFETY: every method delegates to `System` with the caller's own pointer
+// and layout, and only updates a counter in between. The counter operations
+// are atomic, so concurrent allocations from test threads cannot race.
+unsafe impl GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: delegating to the system allocator with the same layout.
+        let pointer = unsafe { System.alloc(layout) };
+        if !pointer.is_null() {
+            LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
+        }
+        pointer
+    }
+
+    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
+        // SAFETY: `pointer` came from this allocator with the same layout.
+        unsafe { System.dealloc(pointer, layout) };
+    }
+
+    unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: delegating with the caller's own pointer and layout.
+        let new_pointer = unsafe { System.realloc(pointer, layout, new_size) };
+        if !new_pointer.is_null() {
+            LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
+            LIVE_BYTES.fetch_add(new_size, Ordering::Relaxed);
+        }
+        new_pointer
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: delegating to the system allocator with the same layout.
+        let pointer = unsafe { System.alloc_zeroed(layout) };
+        if !pointer.is_null() {
+            LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
+        }
+        pointer
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+/// Bytes of heap a 100,000-track library may retain per track, including the
+/// search index and the visible list. A budget, not a target: it is a loose
+/// multiple of today's measured cost, and it catches an order-of-magnitude
+/// regression (a per-frame clone that is retained, a second deep copy).
+const BUDGET_BYTES_PER_TRACK: usize = 4096;
+
+/// Growth allowed after repeated rebuilds: the caches may settle, they must
+/// not accumulate. Measured as retained bytes, one rebuild at a time.
+const BUDGET_SOAK_GROWTH_BYTES: usize = 8 * 1024 * 1024;
+
+/// The in-memory library stays proportional to the library.
+#[test]
+fn the_in_memory_library_costs_bounded_bytes_per_track() {
+    let before = LIVE_BYTES.load(Ordering::Relaxed);
+
+    let library = synthetic_library(LIBRARY_SIZE);
+    let (mut state, db) = state_with(library);
+    rebuild(&mut state, &db, SortField::Title);
+
+    let retained = LIVE_BYTES.load(Ordering::Relaxed) - before;
+    let per_track = retained / LIBRARY_SIZE;
+    println!(
+        "retained for {LIBRARY_SIZE} tracks: {per_track} bytes/track \
+         ({} MiB)",
+        retained / (1024 * 1024)
+    );
+
+    assert!(
+        per_track < BUDGET_BYTES_PER_TRACK,
+        "the in-memory library retains {per_track} bytes per track, which is \
+         over the {BUDGET_BYTES_PER_TRACK}-byte budget"
+    );
+
+    drop(state);
+    drop(db);
+}
+
+/// Rebuilding the same view over and over does not accumulate memory.
+///
+/// The caches (visible list, search index) are replaced, not appended to. A
+/// cache that forgot to drop its previous contents would pass every timing
+/// budget and still grow until the process dies.
+#[test]
+fn repeated_rebuilds_do_not_grow_memory() {
+    let library = synthetic_library(LIBRARY_SIZE);
+    let (mut state, db) = state_with(library);
+    rebuild(&mut state, &db, SortField::Title);
+
+    let baseline = LIVE_BYTES.load(Ordering::Relaxed);
+    for sort in [
+        SortField::Artist,
+        SortField::Album,
+        SortField::Title,
+        SortField::Year,
+        SortField::Artist,
+    ] {
+        rebuild(&mut state, &db, sort);
+        typed_query(&mut state, &db, "aurora");
+        rebuild(&mut state, &db, SortField::Title);
+    }
+    let grown = LIVE_BYTES.load(Ordering::Relaxed).saturating_sub(baseline);
+    println!("growth after repeated rebuilds: {grown} bytes");
+
+    assert!(
+        grown < BUDGET_SOAK_GROWTH_BYTES,
+        "repeated rebuilds retained {grown} more bytes, over the \
+         {BUDGET_SOAK_GROWTH_BYTES}-byte budget"
+    );
+
+    drop(state);
+    drop(db);
+}

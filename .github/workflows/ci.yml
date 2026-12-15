@@ -89,6 +89,7 @@ jobs:
           cargo test -p ui --test spacing_scale -- --test-threads=1
           cargo test -p ui --test theme_purity -- --test-threads=1
           cargo test -p ui --test ui_docs_truth -- --test-threads=1
+          cargo test -p ui --test accessibility -- --test-threads=1
           cargo test -p shadowplayer --test remote_binary -- --test-threads=1
 
       # A 100,000-track library has to stay inside the published budgets
