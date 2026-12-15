@@ -32,8 +32,7 @@ use clap_sys::ext::audio_ports::{
     CLAP_PORT_STEREO,
 };
 use clap_sys::ext::params::{
-    clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS, CLAP_PARAM_IS_AUTOMATABLE,
-    CLAP_PARAM_IS_BYPASS, CLAP_PARAM_IS_ENUM, CLAP_PARAM_IS_STEPPED,
+    clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS, CLAP_PARAM_IS_BYPASS,
 };
 use clap_sys::ext::state::{clap_plugin_state, CLAP_EXT_STATE};
 use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
@@ -45,6 +44,11 @@ use clap_sys::process::{
 };
 use clap_sys::stream::{clap_istream, clap_ostream};
 use clap_sys::version::CLAP_VERSION;
+
+#[macro_use]
+mod descriptor;
+
+use descriptor::{Kind, ParamSpec, MAX_PARAMS};
 
 // ── Shared FFI tables ───────────────────────────────────────────────────────
 //
@@ -62,13 +66,6 @@ pub struct Shared<T>(T);
 // table.
 unsafe impl<T> Sync for Shared<T> {}
 
-/// A NUL-terminated byte string a descriptor or table can point at.
-macro_rules! cstr {
-    ($s:literal) => {
-        concat!($s, "\0").as_bytes()
-    };
-}
-
 const GAIN_ID: &[u8] = cstr!("com.shadowplayer.fixture.gain");
 const TRIM_ID: &[u8] = cstr!("com.shadowplayer.fixture.trim");
 const FAULTY_ID: &[u8] = cstr!("com.shadowplayer.fixture.faulty");
@@ -78,219 +75,6 @@ const FIXTURE_VERSION: &[u8] = cstr!("1.0.0");
 
 const FEATURE_AUDIO_EFFECT: &[u8] = cstr!("audio-effect");
 const FEATURE_STEREO: &[u8] = cstr!("stereo");
-
-#[repr(transparent)]
-struct FeatureList([*const c_char; 3]);
-
-// Safety: a fixed table of pointers to `'static` byte strings.
-unsafe impl Sync for FeatureList {}
-
-static FEATURES: FeatureList = FeatureList([
-    FEATURE_AUDIO_EFFECT.as_ptr() as *const c_char,
-    FEATURE_STEREO.as_ptr() as *const c_char,
-    std::ptr::null(),
-]);
-
-// ── Parameters ──────────────────────────────────────────────────────────────
-
-/// The most parameters either fixture plugin declares; instance storage is a
-/// fixed array so the audio thread never allocates.
-const MAX_PARAMS: usize = 4;
-
-struct ParamSpec {
-    id: u32,
-    name: &'static str,
-    /// CLAP's grouping path. Used by hosts to group controls.
-    module: &'static str,
-    min: f64,
-    max: f64,
-    default: f64,
-    flags: u32,
-    /// Names for a stepped or enumerated parameter, in value order from `min`.
-    labels: &'static [&'static str],
-}
-
-static GAIN_PARAMS: [ParamSpec; 4] = [
-    ParamSpec {
-        id: 0,
-        name: "Gain",
-        module: "main",
-        min: -24.0,
-        max: 24.0,
-        default: 0.0,
-        flags: CLAP_PARAM_IS_AUTOMATABLE,
-        labels: &[],
-    },
-    ParamSpec {
-        id: 1,
-        name: "Mix",
-        module: "main",
-        min: 0.0,
-        max: 1.0,
-        default: 1.0,
-        flags: CLAP_PARAM_IS_AUTOMATABLE,
-        labels: &[],
-    },
-    ParamSpec {
-        id: 2,
-        name: "Mode",
-        module: "main",
-        min: 0.0,
-        max: 2.0,
-        default: 0.0,
-        flags: CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM,
-        labels: &["Clean", "Inverted", "Silent"],
-    },
-    ParamSpec {
-        id: 3,
-        name: "Bypass",
-        module: "main",
-        min: 0.0,
-        max: 1.0,
-        default: 0.0,
-        flags: CLAP_PARAM_IS_BYPASS | CLAP_PARAM_IS_STEPPED,
-        labels: &["Off", "On"],
-    },
-];
-
-static TRIM_PARAMS: [ParamSpec; 3] = [
-    ParamSpec {
-        id: 0,
-        name: "Input Trim",
-        module: "input",
-        min: -24.0,
-        max: 24.0,
-        default: 0.0,
-        flags: CLAP_PARAM_IS_AUTOMATABLE,
-        labels: &[],
-    },
-    ParamSpec {
-        id: 1,
-        name: "Output Trim",
-        module: "output",
-        min: -24.0,
-        max: 24.0,
-        default: 0.0,
-        flags: CLAP_PARAM_IS_AUTOMATABLE,
-        labels: &[],
-    },
-    ParamSpec {
-        id: 2,
-        name: "Bypass",
-        module: "output",
-        min: 0.0,
-        max: 1.0,
-        default: 0.0,
-        flags: CLAP_PARAM_IS_BYPASS | CLAP_PARAM_IS_STEPPED,
-        labels: &["Off", "On"],
-    },
-];
-
-/// The failing plugin has one control: arm the failure.
-static FAULTY_PARAMS: [ParamSpec; 1] = [ParamSpec {
-    id: 0,
-    name: "Fail",
-    module: "main",
-    min: 0.0,
-    max: 1.0,
-    default: 0.0,
-    flags: CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_IS_STEPPED,
-    labels: &["Off", "On"],
-}];
-
-// ── Plugin identity ─────────────────────────────────────────────────────────
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Gain = 0,
-    Trim = 1,
-    Faulty = 2,
-}
-
-impl Kind {
-    fn specs(self) -> &'static [ParamSpec] {
-        match self {
-            Kind::Gain => &GAIN_PARAMS,
-            Kind::Trim => &TRIM_PARAMS,
-            Kind::Faulty => &FAULTY_PARAMS,
-        }
-    }
-
-    fn descriptor(self) -> *const clap_plugin_descriptor {
-        match self {
-            Kind::Gain => &GAIN_DESC,
-            Kind::Trim => &TRIM_DESC,
-            Kind::Faulty => &FAULTY_DESC,
-        }
-    }
-
-    fn from_id(id: &str) -> Option<Self> {
-        if id == bare_text(GAIN_ID) {
-            Some(Kind::Gain)
-        } else if id == bare_text(TRIM_ID) {
-            Some(Kind::Trim)
-        } else if id == bare_text(FAULTY_ID) {
-            Some(Kind::Faulty)
-        } else {
-            None
-        }
-    }
-
-    fn from_index(index: u32) -> Option<Self> {
-        match index {
-            0 => Some(Kind::Gain),
-            1 => Some(Kind::Trim),
-            2 => Some(Kind::Faulty),
-            _ => None,
-        }
-    }
-}
-
-/// The text of a NUL-terminated byte string, without its terminator.
-fn bare_text(bytes: &'static [u8]) -> &'static str {
-    std::str::from_utf8(&bytes[..bytes.len().saturating_sub(1)]).unwrap_or("")
-}
-
-static GAIN_DESC: clap_plugin_descriptor = clap_plugin_descriptor {
-    clap_version: CLAP_VERSION,
-    id: GAIN_ID.as_ptr() as *const c_char,
-    name: cstr!("Fixture Gain").as_ptr() as *const c_char,
-    vendor: VENDOR.as_ptr() as *const c_char,
-    url: URL.as_ptr() as *const c_char,
-    manual_url: std::ptr::null(),
-    support_url: std::ptr::null(),
-    version: FIXTURE_VERSION.as_ptr() as *const c_char,
-    description: cstr!("A test fixture: stereo gain with a dry/wet blend.").as_ptr()
-        as *const c_char,
-    features: FEATURES.0.as_ptr(),
-};
-
-static TRIM_DESC: clap_plugin_descriptor = clap_plugin_descriptor {
-    clap_version: CLAP_VERSION,
-    id: TRIM_ID.as_ptr() as *const c_char,
-    name: cstr!("Fixture Trim").as_ptr() as *const c_char,
-    vendor: VENDOR.as_ptr() as *const c_char,
-    url: URL.as_ptr() as *const c_char,
-    manual_url: std::ptr::null(),
-    support_url: std::ptr::null(),
-    version: FIXTURE_VERSION.as_ptr() as *const c_char,
-    description: cstr!("A test fixture: input and output trim.").as_ptr() as *const c_char,
-    features: FEATURES.0.as_ptr(),
-};
-
-static FAULTY_DESC: clap_plugin_descriptor = clap_plugin_descriptor {
-    clap_version: CLAP_VERSION,
-    id: FAULTY_ID.as_ptr() as *const c_char,
-    name: cstr!("Fixture Faulty").as_ptr() as *const c_char,
-    vendor: VENDOR.as_ptr() as *const c_char,
-    url: URL.as_ptr() as *const c_char,
-    manual_url: std::ptr::null(),
-    support_url: std::ptr::null(),
-    version: FIXTURE_VERSION.as_ptr() as *const c_char,
-    description: cstr!("A test fixture: passes audio through until armed, then fails mid-block.")
-        .as_ptr() as *const c_char,
-    features: FEATURES.0.as_ptr(),
-};
 
 // ── The instance ────────────────────────────────────────────────────────────
 
