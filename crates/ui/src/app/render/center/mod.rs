@@ -36,11 +36,11 @@ impl ShadowPlayerApp {
                 let full_rect = root_ui.available_rect_before_wrap();
                 let avail_w = full_rect.width();
                 let avail_h = full_rect.height();
-                let is_help_view = self.app_state.active_nav == NavItem::Help;
+                let is_help_view = self.app_state.shell.active_nav == NavItem::Help;
                 let show_right_panel = !is_help_view
-                    && self.app_state.active_nav != NavItem::Settings
+                    && self.app_state.shell.active_nav != NavItem::Settings
                     && window_w >= crate::layout::RIGHT_PANEL_BREAKPOINT
-                    && self.app_state.right_panel_visible;
+                    && self.app_state.shell.right_panel_visible;
                 let right_w = if show_right_panel {
                     if window_w >= 1440.0 {
                         (window_w * 0.20).clamp(316.0, 380.0)
@@ -92,7 +92,7 @@ impl ShadowPlayerApp {
                 self.render_topbar_row(ui, ctx, window_w, playback, is_help_view, show_right_panel);
 
                 // Player Card: visible across Albums, Artists, Genres, Folders, and standard views (not in Settings or Help)
-                if !is_help_view && self.app_state.active_nav != NavItem::Settings {
+                if !is_help_view && self.app_state.shell.active_nav != NavItem::Settings {
                     self.render_player_card(ui, playback);
                     ui.add_space(8.0);
                 }

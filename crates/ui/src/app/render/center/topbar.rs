@@ -16,8 +16,8 @@ impl ShadowPlayerApp {
         // Top bar: search plus queue/theme/mini actions. On
         // Settings and Help the search is replaced by the
         // page title, but the actions stay reachable.
-        if !is_help_view && self.app_state.active_nav != NavItem::Settings {
-            let mut search_buf = self.app_state.search_query.clone();
+        if !is_help_view && self.app_state.shell.active_nav != NavItem::Settings {
+            let mut search_buf = self.app_state.library.search_query.clone();
             let mut search_changed = false;
             ui.horizontal(|ui| {
                 let total_w = ui.available_width();
@@ -65,15 +65,15 @@ impl ShadowPlayerApp {
                 }
             });
             if search_changed {
-                self.app_state.search_query = search_buf;
+                self.app_state.library.search_query = search_buf;
                 self.refresh_view();
             }
             // The `/` and `Ctrl+F` shortcuts park the caret in the
             // search field. The focus has to be requested after the
             // field has been laid out, otherwise egui has no widget
             // with that id to focus yet.
-            if self.app_state.focus_search {
-                self.app_state.focus_search = false;
+            if self.app_state.library.focus_search {
+                self.app_state.library.focus_search = false;
                 ctx.memory_mut(|m| m.request_focus(crate::components::topbar::search_input_id()));
             }
         } else {
@@ -143,7 +143,7 @@ impl ShadowPlayerApp {
                             .on_hover_text(tr!("Active Audio Zone — click to open Multi-Room Hub"))
                             .clicked()
                         {
-                            self.app_state.zone_manager_modal.is_open = true;
+                            self.app_state.modals.zone_manager_modal.is_open = true;
                         }
                     }
                 });

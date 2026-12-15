@@ -53,12 +53,12 @@ impl ShadowPlayerApp {
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_MINI").is_ok() {
-                self.app_state.mini_player = true;
+                self.app_state.shell.mini_player = true;
             }
             if self.app_state.frame_count == 1
                 && std::env::var("SHADOWPLAYER_EVAL_SETTINGS").is_ok()
             {
-                self.app_state.active_nav = crate::components::sidebar::NavItem::Settings;
+                self.app_state.shell.active_nav = crate::components::sidebar::NavItem::Settings;
                 self.dsp_state.eq_panel.is_open = false;
                 if let Ok(cat_str) = std::env::var("SHADOWPLAYER_EVAL_SETTINGS_CAT") {
                     match cat_str.as_str() {
@@ -408,7 +408,7 @@ impl ShadowPlayerApp {
             if self.app_state.frame_count == 1 {
                 use crate::components::sidebar::NavItem as Nav;
                 if let Ok(nav) = std::env::var("SHADOWPLAYER_EVAL_NAV") {
-                    self.app_state.active_nav = match nav.as_str() {
+                    self.app_state.shell.active_nav = match nav.as_str() {
                         "albums" => Nav::Albums,
                         "artists" => Nav::Artists,
                         "genres" => Nav::Genres,
@@ -423,11 +423,11 @@ impl ShadowPlayerApp {
                     };
                 }
                 match std::env::var("SHADOWPLAYER_EVAL_MODAL").as_deref() {
-                    Ok("bitperfect") => self.app_state.bit_perfect_modal_open = true,
+                    Ok("bitperfect") => self.app_state.modals.bit_perfect_modal_open = true,
                     Ok("autoeq") => self.dsp_state.autoeq.is_open = true,
                     Ok("room_measurement") => self.room_measurement.open(),
-                    Ok("listening") => self.app_state.listening_modal.open(),
-                    Ok("scrobble") => self.app_state.scrobble_log_open = true,
+                    Ok("listening") => self.app_state.modals.listening_modal.open(),
+                    Ok("scrobble") => self.app_state.modals.scrobble_log_open = true,
                     Ok("track_dsp") => {
                         if let Some(track) = self.library_state.displayed_tracks.first().cloned() {
                             self.open_track_dsp(&track);
@@ -435,7 +435,7 @@ impl ShadowPlayerApp {
                     }
                     Ok("playlist") => {
                         let first = self.library_state.playlists.first().map(|p| p.id);
-                        self.app_state.playlist_editor.open(first);
+                        self.app_state.modals.playlist_editor.open(first);
                     }
                     _ => {}
                 }
@@ -444,7 +444,8 @@ impl ShadowPlayerApp {
                     if let Some(track) = self.library_state.displayed_tracks.get(n).cloned() {
                         self.play_track(track, None);
                     }
-                    self.app_state.right_tab = crate::components::right_panel::RightTab::Lyrics;
+                    self.app_state.shell.right_tab =
+                        crate::components::right_panel::RightTab::Lyrics;
                 }
                 if std::env::var("SHADOWPLAYER_EVAL_TOAST").is_ok() {
                     self.toasts.success(tr!(Msg::S943B3EFDC31F6DE7));
@@ -604,7 +605,7 @@ impl ShadowPlayerApp {
                 }
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_FULL").is_ok() {
-                self.app_state.now_playing_full = true;
+                self.app_state.shell.now_playing_full = true;
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_STATS").is_ok() {
                 self.open_library_stats();
@@ -616,24 +617,24 @@ impl ShadowPlayerApp {
             if self.app_state.frame_count == 1
                 && std::env::var("SHADOWPLAYER_EVAL_SCROBBLE").is_ok()
             {
-                self.app_state.scrobble_log_open = true;
+                self.app_state.modals.scrobble_log_open = true;
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_DSP").is_ok() {
                 if let Some(track) = self.library_state.all_tracks.first().cloned() {
-                    self.app_state.track_dsp_modal.track_id = Some(track.id);
-                    self.app_state.track_dsp_modal.is_open = true;
+                    self.app_state.modals.track_dsp_modal.track_id = Some(track.id);
+                    self.app_state.modals.track_dsp_modal.is_open = true;
                 }
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_EDIT").is_ok() {
                 if let Some(track) = self.library_state.all_tracks.first().cloned() {
-                    self.app_state.edit_track.open_with(&track);
+                    self.app_state.modals.edit_track.open_with(&track);
                 }
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_PALETTE").is_ok()
             {
-                self.app_state.command_palette_open = true;
+                self.app_state.modals.command_palette_open = true;
                 if let Ok(q) = std::env::var("SHADOWPLAYER_EVAL_PALETTE_QUERY") {
-                    self.app_state.command_palette.query = q;
+                    self.app_state.modals.command_palette.query = q;
                 }
             }
             if self.app_state.frame_count == 1 {
@@ -646,7 +647,7 @@ impl ShadowPlayerApp {
                     self.theme = crate::theme::Theme::light();
                 }
                 if std::env::var("SHADOWPLAYER_EVAL_THEME_EDITOR").is_ok() {
-                    self.app_state.active_nav = crate::components::sidebar::NavItem::Settings;
+                    self.app_state.shell.active_nav = crate::components::sidebar::NavItem::Settings;
                     self.dsp_state.settings_tab.active_category =
                         crate::components::settings_tab::SettingsCategory::Appearance;
                     let active_id = self.theme_manager.active_id().to_string();
@@ -674,7 +675,7 @@ impl ShadowPlayerApp {
                 }
             }
             if self.app_state.frame_count == 1 && std::env::var("SHADOWPLAYER_EVAL_HELP").is_ok() {
-                self.app_state.active_nav = crate::components::sidebar::NavItem::Help;
+                self.app_state.shell.active_nav = crate::components::sidebar::NavItem::Help;
                 if let Ok(tab_str) = std::env::var("SHADOWPLAYER_EVAL_HELP_TAB") {
                     match tab_str.as_str() {
                         "thisbuild" => {

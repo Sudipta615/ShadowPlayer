@@ -28,11 +28,12 @@ impl ShadowPlayerApp {
                     .theme_manager
                     .resolve_theme(&theme_name, !app_settings.theme_dark);
             }
-            self.app_state.volume = app_settings.volume;
-            self.app_state.is_muted = app_settings.is_muted;
-            self.app_state.current_sort = app_settings.sort_field;
-            self.app_state.current_sort_order = app_settings.sort_order;
-            self.app_state.is_grid_view = app_settings.view_mode == domain::models::ViewMode::Grid;
+            self.app_state.playback.volume = app_settings.volume;
+            self.app_state.playback.is_muted = app_settings.is_muted;
+            self.app_state.library.current_sort = app_settings.sort_field;
+            self.app_state.library.current_sort_order = app_settings.sort_order;
+            self.app_state.library.is_grid_view =
+                app_settings.view_mode == domain::models::ViewMode::Grid;
             self.library_state.collection_view = app_settings.collection_view;
             self.window_size = (
                 app_settings
@@ -75,9 +76,9 @@ impl ShadowPlayerApp {
         if let Ok(Some(json)) = self.repos.settings.get_value("song_table_prefs") {
             match serde_json::from_str::<crate::components::songs_table::SongTablePrefs>(&json) {
                 Ok(prefs) => {
-                    self.app_state.column_widths = prefs.widths;
-                    self.app_state.rating_width = prefs.rating_width;
-                    self.app_state.row_density = prefs.density;
+                    self.app_state.library.column_widths = prefs.widths;
+                    self.app_state.library.rating_width = prefs.rating_width;
+                    self.app_state.library.row_density = prefs.density;
                     let mut presets = if prefs.presets.is_empty() {
                         // Settings from a build before column presets have no
                         // preset list, but do have the user's Title/Artist/Album
@@ -98,9 +99,9 @@ impl ShadowPlayerApp {
                     for preset in &mut presets {
                         *preset = preset.clone().normalized();
                     }
-                    self.app_state.active_column_preset =
+                    self.app_state.library.active_column_preset =
                         prefs.active_preset.min(presets.len().saturating_sub(1));
-                    self.app_state.column_presets = presets;
+                    self.app_state.library.column_presets = presets;
                 }
                 Err(e) => log::warn!("Could not read the saved song-table layout: {e}"),
             }
@@ -187,7 +188,7 @@ impl ShadowPlayerApp {
             match serde_json::from_str::<crate::modals::SpeakerSetupModalState>(&json) {
                 Ok(mut state) => {
                     state.apply_to_session(&self.session);
-                    self.app_state.speaker_setup_modal = state;
+                    self.app_state.modals.speaker_setup_modal = state;
                 }
                 Err(e) => log::warn!("Ignoring unreadable speaker setup state: {e}"),
             }
@@ -267,11 +268,11 @@ impl ShadowPlayerApp {
         // 1. Save AppSettings
         let app_settings = domain::models::AppSettings {
             theme_dark: !self.theme.is_light,
-            volume: self.app_state.volume,
-            is_muted: self.app_state.is_muted,
-            sort_field: self.app_state.current_sort,
-            sort_order: self.app_state.current_sort_order,
-            view_mode: if self.app_state.is_grid_view {
+            volume: self.app_state.playback.volume,
+            is_muted: self.app_state.playback.is_muted,
+            sort_field: self.app_state.library.current_sort,
+            sort_order: self.app_state.library.current_sort_order,
+            view_mode: if self.app_state.library.is_grid_view {
                 domain::models::ViewMode::Grid
             } else {
                 domain::models::ViewMode::List
@@ -289,12 +290,12 @@ impl ShadowPlayerApp {
             allow_multiple_instances: self.multi_instance_allowed,
             // Read from the live window, not a fixed pair of numbers: the value
             // written here is what the next launch restores.
-            window_width: if self.app_state.mini_player {
+            window_width: if self.app_state.shell.mini_player {
                 self.normal_window_size.0
             } else {
                 self.window_size.0
             },
-            window_height: if self.app_state.mini_player {
+            window_height: if self.app_state.shell.mini_player {
                 self.normal_window_size.1
             } else {
                 self.window_size.1
@@ -363,11 +364,11 @@ impl ShadowPlayerApp {
 
         // 8. Song-table layout (column shares and row density)
         let table_prefs = crate::components::songs_table::SongTablePrefs {
-            widths: self.app_state.column_widths,
-            density: self.app_state.row_density,
-            rating_width: self.app_state.rating_width,
-            presets: self.app_state.column_presets.clone(),
-            active_preset: self.app_state.active_column_preset,
+            widths: self.app_state.library.column_widths,
+            density: self.app_state.library.row_density,
+            rating_width: self.app_state.library.rating_width,
+            presets: self.app_state.library.column_presets.clone(),
+            active_preset: self.app_state.library.active_column_preset,
         };
         if let Ok(json) = serde_json::to_string(&table_prefs) {
             if let Err(e) = self.repos.settings.set_value("song_table_prefs", &json) {
@@ -376,7 +377,7 @@ impl ShadowPlayerApp {
         }
 
         // 9. Speaker setup & acoustic alignment state
-        if let Ok(json) = serde_json::to_string(&self.app_state.speaker_setup_modal) {
+        if let Ok(json) = serde_json::to_string(&self.app_state.modals.speaker_setup_modal) {
             if let Err(e) = self.repos.settings.set_value("speaker_setup_state", &json) {
                 log::warn!("Could not save the speaker setup state: {e}");
             }

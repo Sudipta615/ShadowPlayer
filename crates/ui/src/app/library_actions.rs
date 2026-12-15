@@ -16,10 +16,10 @@ impl ShadowPlayerApp {
             &self.repos.genre,
             &self.repos.scan_roots,
             &self.repos.history,
-            self.app_state.active_nav,
-            &self.app_state.search_query,
-            self.app_state.current_sort,
-            self.app_state.current_sort_order,
+            self.app_state.shell.active_nav,
+            &self.app_state.library.search_query,
+            self.app_state.library.current_sort,
+            self.app_state.library.current_sort_order,
         );
         // New or removed tracks change the ranking pool. The worker reloads
         // lazily and re-ranks only when a session is already running.
@@ -67,7 +67,10 @@ impl ShadowPlayerApp {
     /// whole 10k-track table or the collection metadata.
     pub fn refresh_view(&mut self) {
         // Settings/Help have no track table; skip the pointless 10k clone.
-        if matches!(self.app_state.active_nav, NavItem::Settings | NavItem::Help) {
+        if matches!(
+            self.app_state.shell.active_nav,
+            NavItem::Settings | NavItem::Help
+        ) {
             return;
         }
         self.library_state.update_displayed_tracks(
@@ -78,10 +81,10 @@ impl ShadowPlayerApp {
             &self.repos.artist,
             &self.repos.genre,
             &self.repos.track,
-            self.app_state.active_nav,
-            &self.app_state.search_query,
-            self.app_state.current_sort,
-            self.app_state.current_sort_order,
+            self.app_state.shell.active_nav,
+            &self.app_state.library.search_query,
+            self.app_state.library.current_sort,
+            self.app_state.library.current_sort_order,
         );
     }
 

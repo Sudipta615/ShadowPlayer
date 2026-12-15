@@ -12,7 +12,7 @@ impl ShadowPlayerApp {
     ) {
         // View Switcher
         let collection_view_before = self.library_state.collection_view;
-        match self.app_state.active_nav {
+        match self.app_state.shell.active_nav {
             NavItem::Albums => {
                 let open_folders = render_albums_view(
                     ui,
@@ -26,7 +26,7 @@ impl ShadowPlayerApp {
                     &self.repos.favorites,
                 );
                 if open_folders {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
             }
             NavItem::Artists => {
@@ -42,7 +42,7 @@ impl ShadowPlayerApp {
                     &self.repos.favorites,
                 );
                 if open_folders {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
             }
             NavItem::Genres => {
@@ -58,7 +58,7 @@ impl ShadowPlayerApp {
                     &self.repos.favorites,
                 );
                 if open_folders {
-                    self.app_state.active_nav = NavItem::Folders;
+                    self.app_state.shell.active_nav = NavItem::Folders;
                 }
             }
             NavItem::Folders => {
@@ -285,7 +285,7 @@ impl ShadowPlayerApp {
                     self.room_measurement.open();
                 }
                 if sv_actions.open_speaker_setup {
-                    self.app_state.speaker_setup_modal.open();
+                    self.app_state.modals.speaker_setup_modal.open();
                 }
                 if sv_actions.open_cd_ripper {
                     self.media_tools.open(MediaToolsTab::Cd);
@@ -434,11 +434,11 @@ impl ShadowPlayerApp {
                     self.record_recommendation_feedback(feedback);
                 }
                 if let Some(q) = view_action.search_query.take() {
-                    self.app_state.search_query = q;
+                    self.app_state.library.search_query = q;
                     self.refresh_view();
                 }
                 if let Some(nav) = view_action.switch_nav {
-                    self.app_state.active_nav = nav;
+                    self.app_state.shell.active_nav = nav;
                     self.library_state.selected_album = None;
                     self.library_state.selected_artist = None;
                     self.library_state.selected_genre = None;
@@ -446,7 +446,7 @@ impl ShadowPlayerApp {
                     self.refresh_view();
                 }
                 if view_action.create_playlist {
-                    self.app_state.open_playlist_editor = true;
+                    self.app_state.modals.open_playlist_editor = true;
                 }
                 if view_action.open_eq_panel {
                     self.dsp_state.eq_panel.is_open = !self.dsp_state.eq_panel.is_open;

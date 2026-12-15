@@ -8,7 +8,7 @@ impl ShadowPlayerApp {
     /// request is taken out of the state for the frame and put back
     /// only when the dialog is still open with no decision.
     pub(super) fn render_confirm_dialog(&mut self, ctx: &egui::Context) {
-        let Some(req) = self.app_state.pending_confirm.take() else {
+        let Some(req) = self.app_state.modals.pending_confirm.take() else {
             return;
         };
         let mut confirmed = false;
@@ -52,7 +52,7 @@ impl ShadowPlayerApp {
             self.execute_confirm(req.action);
         } else if !cancelled && !closed {
             // Still open, no decision yet: park it back for the next frame.
-            self.app_state.pending_confirm = Some(req);
+            self.app_state.modals.pending_confirm = Some(req);
         }
     }
 
@@ -101,8 +101,8 @@ impl ShadowPlayerApp {
             }
             ConfirmAction::DeletePlaylist(id) => match self.repos.playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.active_nav == NavItem::Playlist(id) {
-                        self.app_state.active_nav = NavItem::Home;
+                    if self.app_state.shell.active_nav == NavItem::Playlist(id) {
+                        self.app_state.shell.active_nav = NavItem::Home;
                     }
                     self.reload_library();
                     self.toasts.success(tr!("Playlist deleted"));
@@ -115,8 +115,8 @@ impl ShadowPlayerApp {
             },
             ConfirmAction::DeleteSmartPlaylist(id) => match self.repos.smart_playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                        self.app_state.active_nav = NavItem::Home;
+                    if self.app_state.shell.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.shell.active_nav = NavItem::Home;
                     }
                     self.reload_library();
                     self.toasts.success(tr!("Smart playlist deleted"));
@@ -180,7 +180,7 @@ impl ShadowPlayerApp {
         self.dsp_state
             .handle_eq_panel_actions(&self.session, eq_actions);
         if want_speaker_setup {
-            self.app_state.speaker_setup_modal.open();
+            self.app_state.modals.speaker_setup_modal.open();
         }
         if want_import {
             self.services.preset_io.request_import();
@@ -434,7 +434,7 @@ impl ShadowPlayerApp {
 
         show_bit_perfect_modal(
             ctx,
-            &mut self.app_state.bit_perfect_modal_open,
+            &mut self.app_state.modals.bit_perfect_modal_open,
             current_track,
             &self.session,
             &mut self.dsp_state,
@@ -443,39 +443,41 @@ impl ShadowPlayerApp {
 
         show_speaker_setup_modal(
             ctx,
-            &mut self.app_state.speaker_setup_modal,
+            &mut self.app_state.modals.speaker_setup_modal,
             &self.session,
             &self.theme,
         );
-        if self.app_state.speaker_setup_modal.is_open {
+        if self.app_state.modals.speaker_setup_modal.is_open {
             self.settings_dirty = true;
         }
 
-        let available_devices = if self.app_state.zone_manager_modal.is_open {
-            let needs_refresh = !self.app_state.zone_manager_modal.was_open
+        let available_devices = if self.app_state.modals.zone_manager_modal.is_open {
+            let needs_refresh = !self.app_state.modals.zone_manager_modal.was_open
                 || self
                     .app_state
+                    .modals
                     .zone_manager_modal
                     .devices_cached_at
                     .is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(5));
             if needs_refresh {
-                self.app_state.zone_manager_modal.cached_devices = self.session.available_devices();
-                self.app_state.zone_manager_modal.devices_cached_at =
+                self.app_state.modals.zone_manager_modal.cached_devices =
+                    self.session.available_devices();
+                self.app_state.modals.zone_manager_modal.devices_cached_at =
                     Some(std::time::Instant::now());
             }
-            std::mem::take(&mut self.app_state.zone_manager_modal.cached_devices)
+            std::mem::take(&mut self.app_state.modals.zone_manager_modal.cached_devices)
         } else {
             Vec::new()
         };
         let zone_actions = crate::modals::show_zone_manager_modal(
             ctx,
-            &mut self.app_state.zone_manager_modal,
+            &mut self.app_state.modals.zone_manager_modal,
             &self.zone_coordinator,
             &available_devices,
             &self.theme,
         );
-        if self.app_state.zone_manager_modal.is_open {
-            self.app_state.zone_manager_modal.cached_devices = available_devices;
+        if self.app_state.modals.zone_manager_modal.is_open {
+            self.app_state.modals.zone_manager_modal.cached_devices = available_devices;
         }
         for action in zone_actions {
             self.handle_zone_action(action);
@@ -483,8 +485,8 @@ impl ShadowPlayerApp {
 
         show_track_properties_modal(
             ctx,
-            self.app_state.track_properties_track.as_ref(),
-            &mut self.app_state.track_properties_open,
+            self.app_state.modals.track_properties_track.as_ref(),
+            &mut self.app_state.modals.track_properties_open,
             &self.theme,
         );
     }
@@ -601,14 +603,14 @@ impl ShadowPlayerApp {
         // The library statistics.
         crate::modals::library_stats_modal::show_library_stats_modal(
             ctx,
-            &mut self.app_state.library_stats_modal,
+            &mut self.app_state.modals.library_stats_modal,
             &self.theme,
         );
 
         // The loudness inspector.
         crate::modals::loudness_modal::show_loudness_modal(
             ctx,
-            &mut self.app_state.loudness_modal,
+            &mut self.app_state.modals.loudness_modal,
             self.coordinator.current_track(),
             &self.theme,
         );

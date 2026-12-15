@@ -22,7 +22,7 @@ impl ShadowPlayerApp {
         if let Some(sp) = sp_actions.save {
             match self.repos.smart_playlist.save(&sp) {
                 Ok(saved) => {
-                    self.app_state.active_nav = NavItem::SmartPlaylist(saved.id);
+                    self.app_state.shell.active_nav = NavItem::SmartPlaylist(saved.id);
                     self.smart_playlist_editor.is_new = false;
                     self.smart_playlist_editor.draft = saved;
                     sp_changed = true;
@@ -38,8 +38,8 @@ impl ShadowPlayerApp {
         if let Some(id) = sp_actions.delete {
             match self.repos.smart_playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
-                        self.app_state.active_nav = NavItem::Home;
+                    if self.app_state.shell.active_nav == NavItem::SmartPlaylist(id) {
+                        self.app_state.shell.active_nav = NavItem::Home;
                     }
                     if !self.smart_playlist_editor.is_new
                         && self.smart_playlist_editor.draft.id == id
@@ -74,13 +74,13 @@ impl ShadowPlayerApp {
         }
 
         // Playlist manager: create / rename / delete / add songs.
-        if self.app_state.open_playlist_editor {
-            self.app_state.open_playlist_editor = false;
-            self.app_state.playlist_editor.open(None);
+        if self.app_state.modals.open_playlist_editor {
+            self.app_state.modals.open_playlist_editor = false;
+            self.app_state.modals.playlist_editor.open(None);
         }
         let pl_actions = show_playlist_editor(
             ctx,
-            &mut self.app_state.playlist_editor,
+            &mut self.app_state.modals.playlist_editor,
             &self.library_state.playlists,
             &self.library_state.all_tracks,
             &self.playlist_editor_tracks,
@@ -91,7 +91,7 @@ impl ShadowPlayerApp {
         if let Some(name) = pl_actions.create {
             match self.repos.playlist.create(&name, None) {
                 Ok(new_pl) => {
-                    self.app_state.playlist_editor.selected = Some(new_pl.id);
+                    self.app_state.modals.playlist_editor.selected = Some(new_pl.id);
                     self.playlist_editor_tracks.clear();
                     pl_changed = true;
                 }
@@ -115,8 +115,8 @@ impl ShadowPlayerApp {
         if let Some(id) = pl_actions.delete {
             match self.repos.playlist.delete(&id) {
                 Ok(()) => {
-                    if self.app_state.playlist_editor.selected == Some(id) {
-                        self.app_state.playlist_editor.selected = None;
+                    if self.app_state.modals.playlist_editor.selected == Some(id) {
+                        self.app_state.modals.playlist_editor.selected = None;
                     }
                     self.playlist_editor_tracks.clear();
                     pl_changed = true;
@@ -176,7 +176,7 @@ impl ShadowPlayerApp {
             self.playlist_editor_tracks = load_playlist_tracks(&self.repos.playlist, &id);
         }
         if let Some(format) = pl_actions.export {
-            if let Some(id) = self.app_state.playlist_editor.selected {
+            if let Some(id) = self.app_state.modals.playlist_editor.selected {
                 let name = self
                     .library_state
                     .playlists
@@ -234,7 +234,8 @@ impl ShadowPlayerApp {
         }
 
         // Edit Song Info dialog.
-        let edit_actions = show_edit_track_modal(ctx, &mut self.app_state.edit_track, &self.theme);
+        let edit_actions =
+            show_edit_track_modal(ctx, &mut self.app_state.modals.edit_track, &self.theme);
         if let Some(track) = edit_actions.save {
             if let Err(e) = self.repos.track.update_metadata(&track) {
                 log::warn!("Could not save track metadata: {}", e);
@@ -281,6 +282,7 @@ impl ShadowPlayerApp {
             // only the one that happens to be playing.
             let dsp_track = self
                 .app_state
+                .modals
                 .track_dsp_modal
                 .track_id
                 .and_then(|id| {
@@ -323,7 +325,7 @@ impl ShadowPlayerApp {
 
             let dsp_actions = crate::modals::track_dsp_modal::show_track_dsp_modal(
                 ctx,
-                &mut self.app_state.track_dsp_modal,
+                &mut self.app_state.modals.track_dsp_modal,
                 &self.repos.track_dsp,
                 dsp_track.as_ref(),
                 crate::modals::track_dsp_modal::TrackDspContext {

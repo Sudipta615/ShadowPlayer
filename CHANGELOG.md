@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   owns fourteen repository handles or seventeen service handles as individual
   fields; they live in `app::repos::Repos` and `app::services::Services`, and
   the filesystem-watching runtime is `app::watcher_hub::LibraryWatcherHub`.
+  `AppState` is no longer a flat forty-five-field bag: shell, library-view,
+  modal and transport state each have their own owner.
 - **FFI safety audit.** Every `unsafe` block in `media-tools` (31 across CD
   ripping, transcoding and dynamic loading) now carries a `SAFETY`
   justification, and the libsndfile writer rejects a zero-channel output

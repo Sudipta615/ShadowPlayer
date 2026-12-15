@@ -3,18 +3,18 @@ use super::*;
 impl ShadowPlayerApp {
     pub(super) fn render_history_modals(&mut self, ctx: &egui::Context) {
         // The scrobble log.
-        if self.app_state.scrobble_log_open {
+        if self.app_state.modals.scrobble_log_open {
             let log_actions = crate::modals::scrobble_log_modal::show_scrobble_log_modal(
                 ctx,
                 &self.repos.scrobble,
                 &self.theme,
             );
             if log_actions.closed {
-                self.app_state.scrobble_log_open = false;
+                self.app_state.modals.scrobble_log_open = false;
             }
             if log_actions.open_listening {
-                self.app_state.scrobble_log_open = false;
-                self.app_state.listening_modal.open();
+                self.app_state.modals.scrobble_log_open = false;
+                self.app_state.modals.listening_modal.open();
             }
         }
 
@@ -22,12 +22,12 @@ impl ShadowPlayerApp {
         {
             let listening_actions = crate::modals::listening_modal::show_listening_modal(
                 ctx,
-                &mut self.app_state.listening_modal,
+                &mut self.app_state.modals.listening_modal,
                 &self.repos.scrobble,
                 &self.theme,
             );
             if listening_actions.close {
-                self.app_state.listening_modal.is_open = false;
+                self.app_state.modals.listening_modal.is_open = false;
             }
             if let Some(format) = listening_actions.export {
                 // Reading the whole history and writing it out are both work
@@ -47,13 +47,13 @@ impl ShadowPlayerApp {
         {
             let import_actions = crate::modals::import_playlists_modal::show_import_playlists_modal(
                 ctx,
-                &mut self.app_state.import_playlists_modal,
+                &mut self.app_state.modals.import_playlists_modal,
                 &self.library_state.all_tracks,
                 &self.theme,
             );
             if !import_actions.selected.is_empty() {
                 let selected = import_actions.selected.clone();
-                let found = self.app_state.import_playlists_modal.found.clone();
+                let found = self.app_state.modals.import_playlists_modal.found.clone();
                 let tracks = self.library_state.all_tracks.clone();
                 let mut imported = 0;
                 for index in selected {
@@ -93,7 +93,7 @@ impl ShadowPlayerApp {
                         tr_args!("Imported {count} playlists", "count" => imported)
                     });
                 }
-                self.app_state.import_playlists_modal.is_open = false;
+                self.app_state.modals.import_playlists_modal.is_open = false;
             }
         }
     }

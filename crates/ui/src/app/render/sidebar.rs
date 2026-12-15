@@ -22,7 +22,7 @@ impl ShadowPlayerApp {
         let mut edit_smart_playlist_id = None;
         render_sidebar(
             ui,
-            self.app_state.active_nav,
+            self.app_state.shell.active_nav,
             &self.library_state.playlists,
             &self.library_state.smart_playlists,
             &self.theme,
@@ -40,7 +40,7 @@ impl ShadowPlayerApp {
             if nav != NavItem::Settings {
                 self.services.crossfade_preview.stop();
             }
-            self.app_state.active_nav = nav;
+            self.app_state.shell.active_nav = nav;
             self.library_state.selected_album = None;
             self.library_state.selected_artist = None;
             self.library_state.selected_genre = None;
@@ -50,7 +50,7 @@ impl ShadowPlayerApp {
             }
         }
         if create_playlist_req {
-            self.app_state.open_playlist_editor = true;
+            self.app_state.modals.open_playlist_editor = true;
         }
         if create_smart_playlist_req {
             self.smart_playlist_editor.open_new();
@@ -63,7 +63,7 @@ impl ShadowPlayerApp {
                 .find(|p| p.id == id)
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| "This playlist".to_string());
-            self.app_state.pending_confirm =
+            self.app_state.modals.pending_confirm =
                 Some(crate::state::app_state::ConfirmRequest {
                     title: "Delete playlist".to_string(),
                     message: format!(
@@ -81,7 +81,7 @@ impl ShadowPlayerApp {
                 .find(|p| p.id == id)
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| "This smart playlist".to_string());
-            self.app_state.pending_confirm =
+            self.app_state.modals.pending_confirm =
                 Some(crate::state::app_state::ConfirmRequest {
                     title: "Delete smart playlist".to_string(),
                     message: format!(

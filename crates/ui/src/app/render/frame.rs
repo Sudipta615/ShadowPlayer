@@ -29,7 +29,7 @@ impl ShadowPlayerApp {
 
         // Mini-player viewport transition. The normal geometry is kept aside so
         // restoring never lands at the mini player's 320x110 floor.
-        if self.app_state.mini_player && !self.mini_applied {
+        if self.app_state.shell.mini_player && !self.mini_applied {
             self.normal_window_size = (
                 self.window_size.0.max(1080.0),
                 self.window_size.1.max(640.0),
@@ -40,7 +40,7 @@ impl ShadowPlayerApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
                 egui::WindowLevel::AlwaysOnTop,
             ));
-        } else if !self.app_state.mini_player && self.mini_applied {
+        } else if !self.app_state.shell.mini_player && self.mini_applied {
             self.mini_applied = false;
             let (w, h) = self.normal_window_size;
             ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(Vec2::new(

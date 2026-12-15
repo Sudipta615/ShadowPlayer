@@ -29,7 +29,7 @@ impl ShadowPlayerApp {
             right_rect,
         } = layout;
 
-        let is_help_view = self.app_state.active_nav == NavItem::Help;
+        let is_help_view = self.app_state.shell.active_nav == NavItem::Help;
         if show_right_panel {
             let mut right_ui = root_ui.new_child(
                 egui::UiBuilder::new()
@@ -73,9 +73,9 @@ impl ShadowPlayerApp {
         // overlay anchored below the top bar, leaving the queue button
         // reachable. Escape closes it as well.
         if !is_help_view
-            && self.app_state.active_nav != NavItem::Settings
+            && self.app_state.shell.active_nav != NavItem::Settings
             && window_w < 1100.0
-            && self.app_state.right_overlay_open
+            && self.app_state.shell.right_overlay_open
         {
             let overlay_w = (avail_w - 16.0).clamp(240.0, 320.0);
             let top = full_rect.min.y + 50.0;
@@ -136,10 +136,10 @@ impl ShadowPlayerApp {
     /// renders, so the prestigious bits (repository write, library
     /// reload, toast) happen in the app that owns them.
     fn save_queue_as_playlist_if_requested(&mut self) {
-        if !self.app_state.queue_save_requested {
+        if !self.app_state.playback.queue_save_requested {
             return;
         }
-        self.app_state.queue_save_requested = false;
+        self.app_state.playback.queue_save_requested = false;
         let ids: Vec<_> = self.coordinator.queue().iter().map(|t| t.id).collect();
         if ids.is_empty() {
             self.toasts.info(tr!("The queue is empty"));
@@ -194,27 +194,27 @@ impl ShadowPlayerApp {
         );
         vol_ui.set_clip_rect(rect);
         let action = crate::components::volume_slider::VolumeSlider::new(
-            self.app_state.volume,
-            self.app_state.is_muted,
+            self.app_state.playback.volume,
+            self.app_state.playback.is_muted,
             &self.theme,
         )
         .standalone(standalone)
         .show(&mut vol_ui);
 
         if let Some(new_vol) = action.volume_changed {
-            self.app_state.volume = new_vol;
-            self.app_state.is_muted = false;
+            self.app_state.playback.volume = new_vol;
+            self.app_state.playback.is_muted = false;
             self.session.set_volume(new_vol);
             self.settings_dirty = true;
         }
         if action.toggle_mute {
-            if self.app_state.is_muted {
-                self.app_state.is_muted = false;
-                self.app_state.volume = self.app_state.prev_volume;
-                self.session.set_volume(self.app_state.volume);
+            if self.app_state.playback.is_muted {
+                self.app_state.playback.is_muted = false;
+                self.app_state.playback.volume = self.app_state.playback.prev_volume;
+                self.session.set_volume(self.app_state.playback.volume);
             } else {
-                self.app_state.prev_volume = self.app_state.volume;
-                self.app_state.is_muted = true;
+                self.app_state.playback.prev_volume = self.app_state.playback.volume;
+                self.app_state.playback.is_muted = true;
                 self.session.set_volume(0.0);
             }
             self.settings_dirty = true;

@@ -68,7 +68,7 @@ pub fn render_main_playback_view(
 
     // Grouped search: artists, albums and playlists are first-class results
     // rather than silently discarded while only tracks reach the table.
-    if !app_state.search_query.trim().is_empty() {
+    if !app_state.library.search_query.trim().is_empty() {
         let result = &library_state.search_result;
         if !result.artists.is_empty() || !result.albums.is_empty() || !result.playlists.is_empty() {
             ui.horizontal(|ui| {
@@ -156,7 +156,7 @@ pub fn render_main_playback_view(
     }
 
     // Dynamic View Header
-    match app_state.active_nav {
+    match app_state.shell.active_nav {
         NavItem::Favorites => {
             ui.horizontal(|ui| {
                 ui.label(
@@ -263,14 +263,17 @@ pub fn render_main_playback_view(
     // Songs Table
     let cur_id = current_track.map(|t| t.id);
     let active_preset = app_state
+        .library
         .active_column_preset
-        .min(app_state.column_presets.len().saturating_sub(1));
+        .min(app_state.library.column_presets.len().saturating_sub(1));
     let preset_names: Vec<String> = app_state
+        .library
         .column_presets
         .iter()
         .map(|preset| preset.name.clone())
         .collect();
     let preset = app_state
+        .library
         .column_presets
         .get(active_preset)
         .cloned()
@@ -281,22 +284,22 @@ pub fn render_main_playback_view(
         is_playing,
         favorite_track_ids: &library_state.favorite_ids,
         playlists: &library_state.playlists,
-        current_sort: app_state.current_sort,
-        sort_order: app_state.current_sort_order,
-        is_grid_view: app_state.is_grid_view,
+        current_sort: app_state.library.current_sort,
+        sort_order: app_state.library.current_sort_order,
+        is_grid_view: app_state.library.is_grid_view,
         quick_filter: library_state.quick_filter,
         column_preset: &preset,
         column_preset_names: &preset_names,
         active_preset,
-        preset_name_draft: &mut app_state.column_preset_name,
-        rating_width: app_state.rating_width,
-        density: app_state.row_density,
+        preset_name_draft: &mut app_state.library.column_preset_name,
+        rating_width: app_state.library.rating_width,
+        density: app_state.library.row_density,
         selected_track_ids: &mut library_state.selected_track_ids,
         last_clicked_index: &mut library_state.last_clicked_index,
         artwork: artwork_service,
         theme,
         show_header: ui.available_height() > 210.0,
-        search_query: &app_state.search_query,
+        search_query: &app_state.library.search_query,
         library_track_count: library_state.all_tracks.len(),
         recommendations_enabled,
         recommendation_loading,
@@ -390,18 +393,19 @@ pub fn render_main_playback_view(
     // store is only written when the drag ends: a database write per frame
     // would be wasteful and would make the drag stutter.
     if let Some(idx) = table_action.select_column_preset {
-        if idx < app_state.column_presets.len() {
-            app_state.active_column_preset = idx;
+        if idx < app_state.library.column_presets.len() {
+            app_state.library.active_column_preset = idx;
             view_action.settings_dirty = true;
         }
     }
     if let Some(next) = table_action.column_preset_changed.clone() {
-        if app_state.active_column_preset < app_state.column_presets.len() {
-            app_state.column_presets[app_state.active_column_preset] = next.normalized();
+        if app_state.library.active_column_preset < app_state.library.column_presets.len() {
+            app_state.library.column_presets[app_state.library.active_column_preset] =
+                next.normalized();
         }
     }
     if let Some(mut saved) = table_action.save_column_preset.clone() {
-        let name = app_state.column_preset_name.trim();
+        let name = app_state.library.column_preset_name.trim();
         saved.name = if name.is_empty() {
             "Custom".to_string()
         } else {
@@ -409,59 +413,63 @@ pub fn render_main_playback_view(
         };
         saved = saved.normalized();
         let existing = app_state
+            .library
             .column_presets
             .iter()
             .position(|preset| preset.name.eq_ignore_ascii_case(&saved.name));
         match existing {
             Some(idx) => {
-                app_state.column_presets[idx] = saved;
-                app_state.active_column_preset = idx;
+                app_state.library.column_presets[idx] = saved;
+                app_state.library.active_column_preset = idx;
             }
             None => {
-                app_state.column_presets.push(saved);
-                app_state.active_column_preset = app_state.column_presets.len() - 1;
+                app_state.library.column_presets.push(saved);
+                app_state.library.active_column_preset = app_state.library.column_presets.len() - 1;
             }
         }
-        app_state.column_preset_name.clear();
+        app_state.library.column_preset_name.clear();
         view_action.settings_dirty = true;
     }
-    if table_action.delete_column_preset && app_state.column_presets.len() > 1 {
+    if table_action.delete_column_preset && app_state.library.column_presets.len() > 1 {
         let idx = app_state
+            .library
             .active_column_preset
-            .min(app_state.column_presets.len() - 1);
-        app_state.column_presets.remove(idx);
-        app_state.active_column_preset = idx.min(app_state.column_presets.len() - 1);
+            .min(app_state.library.column_presets.len() - 1);
+        app_state.library.column_presets.remove(idx);
+        app_state.library.active_column_preset =
+            idx.min(app_state.library.column_presets.len() - 1);
         view_action.settings_dirty = true;
     }
     if let Some(width) = table_action.rating_width_changed {
-        app_state.rating_width = width;
+        app_state.library.rating_width = width;
     }
     if table_action.column_drag_finished || table_action.column_preset_edited {
         view_action.settings_dirty = true;
     }
     if table_action.toggle_density {
-        app_state.row_density = app_state.row_density.toggled();
+        app_state.library.row_density = app_state.library.row_density.toggled();
         view_action.settings_dirty = true;
     }
     if table_action.reset_columns {
         let idx = app_state
+            .library
             .active_column_preset
-            .min(app_state.column_presets.len().saturating_sub(1));
-        if let Some(current) = app_state.column_presets.get(idx) {
+            .min(app_state.library.column_presets.len().saturating_sub(1));
+        if let Some(current) = app_state.library.column_presets.get(idx) {
             let reset = crate::components::songs_table::ColumnPreset::factory(&current.name)
                 .unwrap_or_else(|| crate::components::songs_table::ColumnPreset {
                     name: current.name.clone(),
                     ..crate::components::songs_table::ColumnPreset::default()
                 });
-            app_state.column_presets[idx] = reset.normalized();
+            app_state.library.column_presets[idx] = reset.normalized();
         }
-        app_state.rating_width =
+        app_state.library.rating_width =
             crate::components::songs_table::SongTablePrefs::default().rating_width;
         view_action.settings_dirty = true;
     }
 
     if let Some(order) = table_action.sort_order_changed {
-        app_state.current_sort_order = order;
+        app_state.library.current_sort_order = order;
         view_action.needs_reload = true;
     }
     if table_action.sort_field_changed.is_some()
@@ -557,10 +565,10 @@ fn handle_songs_table_action(
         let _ = playlist_repo.add_track(&playlist_id, &track_id);
     }
     if let Some(sort) = action.sort_field_changed {
-        app_state.current_sort = sort;
+        app_state.library.current_sort = sort;
     }
     if action.toggle_view_mode {
-        app_state.is_grid_view = !app_state.is_grid_view;
+        app_state.library.is_grid_view = !app_state.library.is_grid_view;
     }
     if let Some(folder) = action.open_folder {
         #[cfg(target_os = "linux")]
@@ -577,8 +585,8 @@ fn handle_songs_table_action(
             .find(|t| t.id == prop_id)
             .cloned()
         {
-            app_state.track_properties_track = Some(track);
-            app_state.track_properties_open = true;
+            app_state.modals.track_properties_track = Some(track);
+            app_state.modals.track_properties_open = true;
         }
     }
     if let Some(rem_id) = action.remove_track {
@@ -590,7 +598,7 @@ fn handle_songs_table_action(
             .find(|t| t.id == rem_id)
             .map(|t| t.title.clone())
             .unwrap_or_else(|| "This track".to_string());
-        app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+        app_state.modals.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
             title: "Remove from library".to_string(),
             message: format!(
                 "Remove \"{title}\" from your library?\n\n\
@@ -604,8 +612,8 @@ fn handle_songs_table_action(
     if let Some(dsp_id) = action.open_dsp {
         // The per-track DSP editor works on any track, not just the one that
         // is playing, so the track is opened by id.
-        app_state.track_dsp_modal.track_id = Some(dsp_id);
-        app_state.track_dsp_modal.is_open = true;
+        app_state.modals.track_dsp_modal.track_id = Some(dsp_id);
+        app_state.modals.track_dsp_modal.is_open = true;
     }
     if let Some(edit_id) = action.edit_track {
         let track = library_state
@@ -615,7 +623,7 @@ fn handle_songs_table_action(
             .cloned()
             .or_else(|| track_repo.get_by_id(&edit_id).ok().flatten());
         if let Some(t) = track {
-            app_state.edit_track.open_with(&t);
+            app_state.modals.edit_track.open_with(&t);
         }
     }
 
@@ -685,7 +693,7 @@ fn handle_songs_table_action(
     if action.remove_selected {
         let ids: Vec<TrackId> = library_state.selected_track_ids.iter().copied().collect();
         if !ids.is_empty() {
-            app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+            app_state.modals.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
                 title: "Remove from library".to_string(),
                 message: format!(
                     "Remove {} tracks from your library?\n\n\

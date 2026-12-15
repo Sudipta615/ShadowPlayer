@@ -40,7 +40,7 @@ pub fn render_right_drawer(
             let cur_queue_idx = coordinator.current_index().unwrap_or(0);
 
             let right_action = RightPanel {
-                active_tab: app_state.right_tab,
+                active_tab: app_state.shell.right_tab,
                 queue_tracks: coordinator.queue(),
                 current_queue_idx: cur_queue_idx,
                 current_track,
@@ -64,7 +64,7 @@ pub fn render_right_drawer(
             }
 
             if let Some(new_tab) = right_action.tab_changed {
-                app_state.right_tab = new_tab;
+                app_state.shell.right_tab = new_tab;
             }
             if let Some(q_idx) = right_action.play_queue_index {
                 coordinator.play_index(q_idx);
@@ -86,10 +86,10 @@ pub fn render_right_drawer(
                 coordinator.remove_played_from_queue();
             }
             if right_action.save_queue_as_playlist {
-                app_state.queue_save_requested = true;
+                app_state.playback.queue_save_requested = true;
             }
             if right_action.clear_queue {
-                app_state.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
+                app_state.modals.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
                     title: "Clear queue".to_string(),
                     message: "Clear the whole queue?\n\n\
                               The playing and queued tracks leave the queue. \

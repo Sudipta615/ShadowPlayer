@@ -224,7 +224,7 @@ impl ShadowPlayerApp {
         self.coordinator.poll_events();
         if self.coordinator.take_history_dirty()
             && matches!(
-                self.app_state.active_nav,
+                self.app_state.shell.active_nav,
                 NavItem::RecentlyPlayed | NavItem::MostPlayed
             )
         {
@@ -317,7 +317,7 @@ impl ShadowPlayerApp {
         //   file loads itself, several wait for the user to choose.
         self.dsp_state.poll_clap_state_capture(&self.session);
         if self.dsp_state.clap_rack.is_open
-            || self.app_state.active_nav == NavItem::Settings
+            || self.app_state.shell.active_nav == NavItem::Settings
             || self.clap_refresh_frames > 0
             || self.dsp_state.clap_rack.probe_path.is_some()
         {
@@ -511,7 +511,7 @@ impl ShadowPlayerApp {
             scanning: self.services.scanner.is_scanning(),
             loudness_running: self.services.loudness.is_running(),
             import_active: self.services.import.is_active(),
-            sleep_timer_armed: self.app_state.sleep_timer.is_some(),
+            sleep_timer_armed: self.app_state.playback.sleep_timer.is_some(),
             watch_pending: self.watcher_hub.pending.is_some(),
             scan_queued: !self.watcher_hub.scan_queue.is_empty(),
             toasts_visible: !self.toasts.is_empty(),

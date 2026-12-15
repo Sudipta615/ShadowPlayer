@@ -39,7 +39,12 @@ impl ShadowPlayerApp {
             .map(|t| self.library_state.favorite_ids.contains(&t.id))
             .unwrap_or(false);
 
-        let sleep_label = self.app_state.sleep_timer.as_ref().map(|t| t.label());
+        let sleep_label = self
+            .app_state
+            .playback
+            .sleep_timer
+            .as_ref()
+            .map(|t| t.label());
         let waveform = current_track.and_then(|t| self.services.waveform.peaks(&t.id));
 
         let np_events = NowPlayingCard {
@@ -103,13 +108,14 @@ impl ShadowPlayerApp {
         }
         if let Some(req) = np_events.sleep_timer_request {
             if matches!(req, SleepTimerRequest::Off) {
-                self.session.set_volume(if self.app_state.is_muted {
-                    0.0
-                } else {
-                    self.app_state.volume
-                });
+                self.session
+                    .set_volume(if self.app_state.playback.is_muted {
+                        0.0
+                    } else {
+                        self.app_state.playback.volume
+                    });
             }
-            self.app_state.sleep_timer = match req {
+            self.app_state.playback.sleep_timer = match req {
                 SleepTimerRequest::Off => None,
                 SleepTimerRequest::AfterSeconds(secs) => Some(SleepTimer::after_seconds(secs)),
                 SleepTimerRequest::AfterSecondsFade(secs) => {
@@ -119,14 +125,14 @@ impl ShadowPlayerApp {
             };
         }
         if np_events.open_properties {
-            self.app_state.track_properties_track = current_track.cloned();
-            self.app_state.track_properties_open = true;
+            self.app_state.modals.track_properties_track = current_track.cloned();
+            self.app_state.modals.track_properties_open = true;
         }
         if np_events.open_bit_perfect {
-            self.app_state.bit_perfect_modal_open = true;
+            self.app_state.modals.bit_perfect_modal_open = true;
         }
         if np_events.open_zones {
-            self.app_state.zone_manager_modal.is_open = true;
+            self.app_state.modals.zone_manager_modal.is_open = true;
         }
         if np_events.open_loudness {
             self.open_loudness_inspector();

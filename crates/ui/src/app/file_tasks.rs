@@ -111,7 +111,7 @@ impl ShadowPlayerApp {
                 },
                 FileTaskEvent::RestoreBackupPicked(result) => match result {
                     Ok(Some(path)) => {
-                        self.app_state.pending_confirm =
+                        self.app_state.modals.pending_confirm =
                             Some(crate::state::app_state::ConfirmRequest {
                                 title: "Restore library".to_string(),
                                 message: format!(
