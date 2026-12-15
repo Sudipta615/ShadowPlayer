@@ -67,7 +67,7 @@ impl ShadowPlayerApp {
                 let mut removed = 0usize;
                 let mut first_err: Option<String> = None;
                 for id in &ids {
-                    match self.track_repo.delete(id) {
+                    match self.repos.track.delete(id) {
                         Ok(()) => removed += 1,
                         Err(e) => {
                             log::warn!("Could not remove track {id} from the library: {e}");
@@ -99,7 +99,7 @@ impl ShadowPlayerApp {
                 }
                 self.reload_library();
             }
-            ConfirmAction::DeletePlaylist(id) => match self.playlist_repo.delete(&id) {
+            ConfirmAction::DeletePlaylist(id) => match self.repos.playlist.delete(&id) {
                 Ok(()) => {
                     if self.app_state.active_nav == NavItem::Playlist(id) {
                         self.app_state.active_nav = NavItem::Home;
@@ -113,7 +113,7 @@ impl ShadowPlayerApp {
                         .error(tr_args!("Could not delete the playlist: {error}", "error" => e));
                 }
             },
-            ConfirmAction::DeleteSmartPlaylist(id) => match self.smart_playlist_repo.delete(&id) {
+            ConfirmAction::DeleteSmartPlaylist(id) => match self.repos.smart_playlist.delete(&id) {
                 Ok(()) => {
                     if self.app_state.active_nav == NavItem::SmartPlaylist(id) {
                         self.app_state.active_nav = NavItem::Home;
@@ -506,17 +506,17 @@ impl ShadowPlayerApp {
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_secs();
-                let _ = self.zone_repo.save_zone(&cfg);
+                let _ = self.repos.zone.save_zone(&cfg);
                 self.zone_coordinator.add_zone(cfg);
             }
             ZoneManagerAction::DeleteZone(id) => {
-                let _ = self.zone_repo.delete_zone(id);
+                let _ = self.repos.zone.delete_zone(id);
                 self.zone_coordinator.remove_zone(id);
             }
             ZoneManagerAction::SetOutputDevice { zone_id, device } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.config.output_device = device.clone();
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
                 if self.zone_coordinator.active_zone_id() == zone_id {
                     self.session.set_output_device(device);
@@ -525,7 +525,7 @@ impl ShadowPlayerApp {
             ZoneManagerAction::SetVolume { zone_id, volume } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.set_volume(volume);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
                 if self.zone_coordinator.active_zone_id() == zone_id {
                     self.session.set_volume(volume);
@@ -534,7 +534,7 @@ impl ShadowPlayerApp {
             ZoneManagerAction::SetMuted { zone_id, muted } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.set_muted(muted);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
                 if self.zone_coordinator.active_zone_id() == zone_id {
                     let vol = if muted {
@@ -554,42 +554,42 @@ impl ShadowPlayerApp {
             } => {
                 self.zone_coordinator.link_zones(master, slave, offset_ms);
                 if let Some(slave_zone) = self.zone_coordinator.get_zone(slave) {
-                    let _ = self.zone_repo.save_zone(&slave_zone.config);
+                    let _ = self.repos.zone.save_zone(&slave_zone.config);
                 }
             }
             ZoneManagerAction::UnlinkZone(slave) => {
                 self.zone_coordinator.unlink_zone(slave);
                 if let Some(slave_zone) = self.zone_coordinator.get_zone(slave) {
-                    let _ = self.zone_repo.save_zone(&slave_zone.config);
+                    let _ = self.repos.zone.save_zone(&slave_zone.config);
                 }
             }
             ZoneManagerAction::SetTimingOffset { zone_id, offset_ms } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.config.set_timing_offset(offset_ms);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
             }
             ZoneManagerAction::SetClockDrift { zone_id, drift_pct } => {
                 if let Some(zone) = self.zone_coordinator.get_zone_mut(zone_id) {
                     zone.config.set_clock_drift(drift_pct);
-                    let _ = self.zone_repo.save_zone(&zone.config);
+                    let _ = self.repos.zone.save_zone(&zone.config);
                 }
             }
             ZoneManagerAction::SaveRule(rule) => {
-                let _ = self.zone_repo.save_rule(&rule);
-                let rules = self.zone_repo.list_rules().unwrap_or_default();
+                let _ = self.repos.zone.save_rule(&rule);
+                let rules = self.repos.zone.list_rules().unwrap_or_default();
                 self.zone_coordinator.set_rules(rules);
             }
             ZoneManagerAction::DeleteRule(id) => {
-                let _ = self.zone_repo.delete_rule(&id);
-                let rules = self.zone_repo.list_rules().unwrap_or_default();
+                let _ = self.repos.zone.delete_rule(&id);
+                let rules = self.repos.zone.list_rules().unwrap_or_default();
                 self.zone_coordinator.set_rules(rules);
             }
             ZoneManagerAction::ToggleRule { rule_id, enabled } => {
-                if let Ok(mut rules) = self.zone_repo.list_rules() {
+                if let Ok(mut rules) = self.repos.zone.list_rules() {
                     if let Some(r) = rules.iter_mut().find(|r| r.id == rule_id) {
                         r.enabled = enabled;
-                        let _ = self.zone_repo.save_rule(r);
+                        let _ = self.repos.zone.save_rule(r);
                     }
                     self.zone_coordinator.set_rules(rules);
                 }

@@ -97,7 +97,7 @@ impl ShadowPlayerApp {
                     );
                 }
                 self.library_state
-                    .toggle_favorite(&self.favorites_repo, t.id);
+                    .toggle_favorite(&self.repos.favorites, t.id);
                 self.refresh_view();
             }
         }

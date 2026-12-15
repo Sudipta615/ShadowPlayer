@@ -14,7 +14,7 @@ impl ShadowPlayerApp {
             let mut writes = Vec::new();
             for (review, m) in autotag_actions.apply {
                 let track_id = review.result.track_id;
-                if let Ok(Some(mut track)) = self.track_repo.get_by_id(&track_id) {
+                if let Ok(Some(mut track)) = self.repos.track.get_by_id(&track_id) {
                     if review.fields.title {
                         track.title = m.title.clone();
                     }
@@ -36,7 +36,7 @@ impl ShadowPlayerApp {
                     if review.fields.genre && m.genre.is_some() {
                         track.genre = m.genre.clone();
                     }
-                    let _ = self.track_repo.upsert(&track);
+                    let _ = self.repos.track.upsert(&track);
 
                     let editorial = audio_session::engine::decode::EditorialTags {
                         title: if review.fields.title {

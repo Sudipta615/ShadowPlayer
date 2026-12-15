@@ -24,7 +24,7 @@ impl ShadowPlayerApp {
                     if is_cue {
                         if let Ok(cue_tracks) = metadata::extract_cue_metadata(&path) {
                             for meta in &cue_tracks {
-                                if self.track_repo.upsert(&meta.track).is_ok() {
+                                if self.repos.track.upsert(&meta.track).is_ok() {
                                     imported += 1;
                                 }
                             }
@@ -126,10 +126,10 @@ impl ShadowPlayerApp {
             Ok(mut meta) => {
                 // Imported files bypass the scanner, so resolve their identity
                 // here too.
-                let already_indexed = self.track_repo.get_by_path(path).ok().flatten().is_some();
+                let already_indexed = self.repos.track.get_by_path(path).ok().flatten().is_some();
                 let path_derived_id = meta.track.id;
                 if let Some(stable_id) = library::resolve_identity(
-                    &self.track_repo,
+                    &self.repos.track,
                     path,
                     path_derived_id,
                     already_indexed,
@@ -149,7 +149,7 @@ impl ShadowPlayerApp {
                         .save_thumbnail(&meta.track.id, bytes);
                 }
                 let id = meta.track.id;
-                match self.track_repo.upsert(&meta.track) {
+                match self.repos.track.upsert(&meta.track) {
                     Ok(()) => Some(id),
                     Err(e) => {
                         log::warn!("Could not index {:?}: {e}", path);
@@ -195,7 +195,7 @@ impl ShadowPlayerApp {
             })
             .unwrap_or_else(|| "Imported Playlist".to_string());
 
-        let playlist = match self.playlist_repo.create(&name, Some("Imported playlist")) {
+        let playlist = match self.repos.playlist.create(&name, Some("Imported playlist")) {
             Ok(p) => p,
             Err(e) => {
                 log::warn!("Could not create playlist '{name}': {e}");
@@ -205,7 +205,7 @@ impl ShadowPlayerApp {
 
         let mut added = 0usize;
         for entry in &entries {
-            let track_id = match self.track_repo.get_by_path(&entry.path) {
+            let track_id = match self.repos.track.get_by_path(&entry.path) {
                 Ok(Some(t)) => Some(t.id),
                 // Not in the library yet — index it now (this is what makes
                 // "open a playlist from a friend" work for files you already
@@ -213,7 +213,7 @@ impl ShadowPlayerApp {
                 _ => self.import_file(&entry.path),
             };
             if let Some(id) = track_id {
-                if self.playlist_repo.add_track(&playlist.id, &id).is_ok() {
+                if self.repos.playlist.add_track(&playlist.id, &id).is_ok() {
                     added += 1;
                 }
             }
@@ -334,7 +334,7 @@ impl ShadowPlayerApp {
             added_at: now,
         };
         let title = track.title.clone();
-        match self.track_repo.upsert(&track) {
+        match self.repos.track.upsert(&track) {
             Ok(()) => {
                 self.toasts
                     .success(tr_args!("Added stream “{title}”", "title" => &title));
@@ -395,7 +395,7 @@ impl ShadowPlayerApp {
                         match metadata::extract_cue_metadata(path) {
                             Ok(cue_tracks) => {
                                 for meta in &cue_tracks {
-                                    if let Err(e) = self.track_repo.upsert(&meta.track) {
+                                    if let Err(e) = self.repos.track.upsert(&meta.track) {
                                         log::warn!(
                                             "Could not import {}: {e}",
                                             meta.track.path.display()
@@ -422,7 +422,7 @@ impl ShadowPlayerApp {
                     } else {
                         match metadata::extract_metadata(path) {
                             Ok(meta) => {
-                                if let Err(e) = self.track_repo.upsert(&meta.track) {
+                                if let Err(e) = self.repos.track.upsert(&meta.track) {
                                     log::warn!(
                                         "Could not import {}: {e}",
                                         meta.track.path.display()

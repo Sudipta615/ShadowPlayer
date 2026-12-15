@@ -146,11 +146,11 @@ impl ShadowPlayerApp {
             return;
         }
         let name = tr_args!("Queue ({count} tracks)", "count" => ids.len());
-        match self.playlist_repo.create(&name, None) {
+        match self.repos.playlist.create(&name, None) {
             Ok(pl) => {
                 let mut added = 0usize;
                 for id in &ids {
-                    if self.playlist_repo.add_track(&pl.id, id).is_ok() {
+                    if self.repos.playlist.add_track(&pl.id, id).is_ok() {
                         added += 1;
                     } else {
                         log::warn!("Could not add a queue track to the saved playlist");

@@ -1,4 +1,5 @@
 use super::*;
+use database::PlaylistRepo;
 
 impl ShadowPlayerApp {
     pub fn reload_library(&mut self) {
@@ -6,15 +7,15 @@ impl ShadowPlayerApp {
         // it needs the current value.
         self.sync_smart_refresh_policy();
         self.library_state.reload(
-            &self.track_repo,
-            &self.favorites_repo,
-            &self.playlist_repo,
-            &self.smart_playlist_repo,
-            &self.album_repo,
-            &self.artist_repo,
-            &self.genre_repo,
-            &self.scan_roots_repo,
-            &self.history_repo,
+            &self.repos.track,
+            &self.repos.favorites,
+            &self.repos.playlist,
+            &self.repos.smart_playlist,
+            &self.repos.album,
+            &self.repos.artist,
+            &self.repos.genre,
+            &self.repos.scan_roots,
+            &self.repos.history,
             self.app_state.active_nav,
             &self.app_state.search_query,
             self.app_state.current_sort,
@@ -70,13 +71,13 @@ impl ShadowPlayerApp {
             return;
         }
         self.library_state.update_displayed_tracks(
-            &self.history_repo,
-            &self.playlist_repo,
-            &self.smart_playlist_repo,
-            &self.album_repo,
-            &self.artist_repo,
-            &self.genre_repo,
-            &self.track_repo,
+            &self.repos.history,
+            &self.repos.playlist,
+            &self.repos.smart_playlist,
+            &self.repos.album,
+            &self.repos.artist,
+            &self.repos.genre,
+            &self.repos.track,
             self.app_state.active_nav,
             &self.app_state.search_query,
             self.app_state.current_sort,
@@ -86,7 +87,7 @@ impl ShadowPlayerApp {
 
     /// Scan the library for byte-identical duplicates and load the finder.
     pub(super) fn scan_duplicates(&mut self) {
-        let groups = match self.track_repo.find_duplicates() {
+        let groups = match self.repos.track.find_duplicates() {
             Ok(groups) => groups,
             Err(e) => {
                 log::warn!("Could not scan for duplicates: {e}");
@@ -260,10 +261,10 @@ impl ShadowPlayerApp {
     }
 
     pub fn start_scan(&mut self, path: PathBuf) {
-        if let Err(e) = self.scan_roots_repo.add(&path) {
+        if let Err(e) = self.repos.scan_roots.add(&path) {
             log::warn!("Could not add the scan root {}: {e}", path.display());
         }
-        self.library_state.scan_roots = match self.scan_roots_repo.list() {
+        self.library_state.scan_roots = match self.repos.scan_roots.list() {
             Ok(roots) => roots,
             Err(e) => {
                 log::warn!("Could not list the scan roots: {e}");

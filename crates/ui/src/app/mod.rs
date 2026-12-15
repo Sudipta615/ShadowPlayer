@@ -2,10 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use audio_session::AudioSession;
-use database::{
-    AlbumRepo, ArtistRepo, Database, EqPresetsRepo, FavoritesRepo, GenreRepo, HistoryRepo,
-    PlaylistRepo, ScanRootsRepo, SettingsRepo, SmartPlaylistRepo, TrackRepo,
-};
+use database::Database;
 use domain::models::Track;
 use eframe::egui::{self, Margin, Pos2, Rect, Sense, Vec2};
 use playback::PlaybackCoordinator;
@@ -56,6 +53,7 @@ mod modals;
 mod recommendation_actions;
 mod render;
 mod repaint_policy;
+mod repos;
 mod service_poll;
 mod settings_io;
 mod shortcuts;
@@ -63,14 +61,15 @@ mod shortcuts;
 #[cfg(feature = "eval-tools")]
 use clap_eval::ClapEval;
 use library_actions::load_playlist_tracks;
+use repos::Repos;
 use settings_io::eval_holds_persistence;
 /// Authoritative orchestrator for ShadowPlayer desktop interface
 pub struct ShadowPlayerApp {
     session: Arc<AudioSession>,
     coordinator: PlaybackCoordinator,
 
-    track_repo: TrackRepo,
-    track_dsp_repo: database::TrackDspRepo,
+    /// Every database repository, one collaborator instead of fourteen fields.
+    repos: Repos,
     /// The track whose DSP profile was last applied, so the profile is
     /// applied once per track rather than once per frame.
     dsp_profile_track: Option<domain::ids::TrackId>,
@@ -81,19 +80,6 @@ pub struct ShadowPlayerApp {
     /// override; this is the base the override is diffed against, so those
     /// adjustments do not silently become the global chain.
     dsp_track_base: Option<crate::state::ChainPreset>,
-    playlist_repo: PlaylistRepo,
-    favorites_repo: FavoritesRepo,
-    history_repo: HistoryRepo,
-    scrobble_repo: database::ScrobbleRepo,
-    album_repo: AlbumRepo,
-    artist_repo: ArtistRepo,
-    genre_repo: GenreRepo,
-    scan_roots_repo: ScanRootsRepo,
-    settings_repo: SettingsRepo,
-    smart_playlist_repo: SmartPlaylistRepo,
-    /// Durable EQ presets and their device/track bindings.
-    eq_presets_repo: EqPresetsRepo,
-    zone_repo: database::ZoneRepo,
     pub zone_coordinator: playback::ZoneCoordinator,
 
     artwork_service: ArtworkService,
@@ -251,22 +237,9 @@ impl ShadowPlayerApp {
         egui_extras::install_image_loaders(&_cc.egui_ctx);
         crate::theme::install_fonts(&_cc.egui_ctx);
 
-        let track_repo = TrackRepo::new(db.clone());
-        let track_dsp_repo = database::TrackDspRepo::new(db.clone());
-        let playlist_repo = PlaylistRepo::new(db.clone());
-        let favorites_repo = FavoritesRepo::new(db.clone());
-        let history_repo = HistoryRepo::new(db.clone());
-        let scrobble_repo = database::ScrobbleRepo::new(db.clone());
-        let album_repo = AlbumRepo::new(db.clone());
-        let artist_repo = ArtistRepo::new(db.clone());
-        let genre_repo = GenreRepo::new(db.clone());
-        let scan_roots_repo = ScanRootsRepo::new(db.clone());
-        let settings_repo = SettingsRepo::new(db.clone());
-        let smart_playlist_repo = SmartPlaylistRepo::new(db.clone());
-        let eq_presets_repo = EqPresetsRepo::new(db.clone());
-        let zone_repo = database::ZoneRepo::new(db.clone());
-        let stored_zones = zone_repo.list_zones().unwrap_or_default();
-        let stored_rules = zone_repo.list_rules().unwrap_or_default();
+        let repos = Repos::new(&db);
+        let stored_zones = repos.zone.list_zones().unwrap_or_default();
+        let stored_rules = repos.zone.list_rules().unwrap_or_default();
         let zone_coordinator = if stored_zones.is_empty() {
             playback::ZoneCoordinator::new(domain::zone::ZoneConfig::main_default())
         } else {
@@ -303,23 +276,10 @@ impl ShadowPlayerApp {
             session,
             coordinator,
 
-            track_repo,
-            track_dsp_repo,
+            repos,
             dsp_profile_track: None,
             zone_switch_track: None,
             dsp_track_base: None,
-            playlist_repo,
-            favorites_repo,
-            history_repo,
-            scrobble_repo,
-            album_repo,
-            artist_repo,
-            genre_repo,
-            scan_roots_repo,
-            settings_repo,
-            smart_playlist_repo,
-            eq_presets_repo,
-            zone_repo,
             zone_coordinator,
 
             artwork_service,

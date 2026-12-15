@@ -6,7 +6,7 @@ impl ShadowPlayerApp {
         if self.app_state.scrobble_log_open {
             let log_actions = crate::modals::scrobble_log_modal::show_scrobble_log_modal(
                 ctx,
-                &self.scrobble_repo,
+                &self.repos.scrobble,
                 &self.theme,
             );
             if log_actions.closed {
@@ -23,7 +23,7 @@ impl ShadowPlayerApp {
             let listening_actions = crate::modals::listening_modal::show_listening_modal(
                 ctx,
                 &mut self.app_state.listening_modal,
-                &self.scrobble_repo,
+                &self.repos.scrobble,
                 &self.theme,
             );
             if listening_actions.close {
@@ -62,11 +62,11 @@ impl ShadowPlayerApp {
                         continue;
                     }
                     let ids: Vec<domain::ids::TrackId> = matched.iter().map(|t| t.id).collect();
-                    match self.playlist_repo.create(&playlist.name, Some("Imported")) {
+                    match self.repos.playlist.create(&playlist.name, Some("Imported")) {
                         Ok(created) => {
                             let mut added = true;
                             for id in &ids {
-                                if self.playlist_repo.add_track(&created.id, id).is_err() {
+                                if self.repos.playlist.add_track(&created.id, id).is_err() {
                                     added = false;
                                     break;
                                 }

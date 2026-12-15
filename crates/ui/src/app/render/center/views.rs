@@ -22,8 +22,8 @@ impl ShadowPlayerApp {
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.album_repo,
-                    &self.favorites_repo,
+                    &self.repos.album,
+                    &self.repos.favorites,
                 );
                 if open_folders {
                     self.app_state.active_nav = NavItem::Folders;
@@ -38,8 +38,8 @@ impl ShadowPlayerApp {
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.artist_repo,
-                    &self.favorites_repo,
+                    &self.repos.artist,
+                    &self.repos.favorites,
                 );
                 if open_folders {
                     self.app_state.active_nav = NavItem::Folders;
@@ -54,8 +54,8 @@ impl ShadowPlayerApp {
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.genre_repo,
-                    &self.favorites_repo,
+                    &self.repos.genre,
+                    &self.repos.favorites,
                 );
                 if open_folders {
                     self.app_state.active_nav = NavItem::Folders;
@@ -73,9 +73,9 @@ impl ShadowPlayerApp {
                     &mut self.artwork_service,
                     playback.current_track,
                     &self.theme,
-                    &self.scan_roots_repo,
-                    &self.track_repo,
-                    &self.favorites_repo,
+                    &self.repos.scan_roots,
+                    &self.repos.track,
+                    &self.repos.favorites,
                     import_active,
                     |path| scan_to_start = Some(path),
                     |kind| import_req = Some(kind),
@@ -102,8 +102,8 @@ impl ShadowPlayerApp {
                     &self.session,
                     &mut self.theme,
                     &self.theme_manager,
-                    &self.scan_roots_repo,
-                    &self.track_repo,
+                    &self.repos.scan_roots,
+                    &self.repos.track,
                     is_scanning,
                     import_active,
                     &self.app_state.imported_dirs,
@@ -209,7 +209,7 @@ impl ShadowPlayerApp {
                 if let Some(apply_id) = sv_actions.apply_theme {
                     self.theme_manager.stage_theme(&apply_id);
                     if let Some(committed) = self.theme_manager.commit_staged() {
-                        let _ = self.settings_repo.set_value("active_theme", &committed);
+                        let _ = self.repos.settings.set_value("active_theme", &committed);
                     }
                     self.sync_effective_theme();
                     self.settings_dirty = true;
@@ -261,7 +261,7 @@ impl ShadowPlayerApp {
                         if let Some(theme_id) = last_theme_id {
                             self.theme_manager.stage_theme(&theme_id);
                             if let Some(committed) = self.theme_manager.commit_staged() {
-                                let _ = self.settings_repo.set_value("active_theme", &committed);
+                                let _ = self.repos.settings.set_value("active_theme", &committed);
                             }
                             self.sync_effective_theme();
                             self.settings_dirty = true;
@@ -417,9 +417,9 @@ impl ShadowPlayerApp {
                     playback.current_track,
                     playback.is_playing,
                     &self.theme,
-                    &self.track_repo,
-                    &self.playlist_repo,
-                    &self.favorites_repo,
+                    &self.repos.track,
+                    &self.repos.playlist,
+                    &self.repos.favorites,
                     self.dsp_state.settings_tab.recommendation_enabled,
                     self.recommendation_state.loading,
                     self.scanner_service.is_scanning(),

@@ -172,7 +172,7 @@ impl ShadowPlayerApp {
         if ids.is_empty() {
             return;
         }
-        match self.track_repo.rate_many(&ids, rating) {
+        match self.repos.track.rate_many(&ids, rating) {
             Ok(()) => {
                 for id in ids {
                     self.coordinator.update_track_rating(id, rating.min(5));
@@ -203,7 +203,8 @@ impl ShadowPlayerApp {
                 .find(|t| t.id == id)
                 .map(|t| t.rating)
                 .or_else(|| {
-                    self.track_repo
+                    self.repos
+                        .track
                         .get_by_id(&id)
                         .ok()
                         .flatten()
@@ -212,7 +213,7 @@ impl ShadowPlayerApp {
                 .unwrap_or(0);
             let next = (current as i16 + delta as i16).clamp(0, 5) as u8;
             if next != current {
-                match self.track_repo.set_rating(&id, next) {
+                match self.repos.track.set_rating(&id, next) {
                     Ok(()) => self.coordinator.update_track_rating(id, next),
                     Err(e) => {
                         log::warn!("Could not save the rating for {id}: {e}");
@@ -252,7 +253,7 @@ impl ShadowPlayerApp {
         // a full profile outranks that pointer.
         self.refresh_track_preset_binding();
 
-        let profile = match self.track_dsp_repo.get(&track.id) {
+        let profile = match self.repos.track_dsp.get(&track.id) {
             Ok(Some(p)) if !p.is_neutral() => p,
             Ok(_) => {
                 // No profile, or one that changes nothing: the track plays
@@ -272,8 +273,10 @@ impl ShadowPlayerApp {
                 // A track may point at a shared library preset instead of
                 // carrying a full profile. The pointer ranks below a profile
                 // (handled above) and above the device binding.
-                if let Ok(Some(record)) =
-                    self.eq_presets_repo.preset_for_track(&track.id.to_string())
+                if let Ok(Some(record)) = self
+                    .repos
+                    .eq_presets
+                    .preset_for_track(&track.id.to_string())
                 {
                     match crate::state::StoredPreset::from_record(&record) {
                         Ok(preset) => {

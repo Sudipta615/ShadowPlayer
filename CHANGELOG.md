@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Application façade decomposition (Phase 2).** `ShadowPlayerApp` no longer
+  owns fourteen repository handles as individual fields; they live in one
+  `app::repos::Repos` collaborator.
 - **FFI safety audit.** Every `unsafe` block in `media-tools` (31 across CD
   ripping, transcoding and dynamic loading) now carries a `SAFETY`
   justification, and the libsndfile writer rejects a zero-channel output

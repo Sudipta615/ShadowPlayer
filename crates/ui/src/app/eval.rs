@@ -282,14 +282,14 @@ impl ShadowPlayerApp {
                             last_played_at: None,
                             added_at: 0,
                         };
-                        self.track_repo.upsert(&track).unwrap();
+                        self.repos.track.upsert(&track).unwrap();
                         scope.push(track);
                     }
                     std::fs::remove_file(&seed).unwrap();
                     self.reload_library();
 
                     // A play count must survive the move, so bump one.
-                    self.track_repo.increment_play_count(&scope[0].id).unwrap();
+                    self.repos.track.increment_play_count(&scope[0].id).unwrap();
 
                     // Occupy one destination so the plan has a real conflict.
                     let conflict = library_dir.join("Orbital Drift/Aphelion/03 - Gravity Well.mp3");
@@ -299,7 +299,7 @@ impl ShadowPlayerApp {
                     // Queue one so the path remap is exercised too.
                     self.coordinator.add_to_queue(scope[0].clone());
 
-                    let rows_before = self.track_repo.count().unwrap();
+                    let rows_before = self.repos.track.count().unwrap();
                     self.open_organize(scope.clone(), format!("{mode} fixture"));
                     self.organize.set_destination(Some(library_dir.clone()));
                     self.organize.pattern = "{artist}/{album}/{track} - {title}".to_string();
@@ -328,7 +328,8 @@ impl ShadowPlayerApp {
                         let mut moved = 0usize;
                         for track in &scope {
                             let row = self
-                                .track_repo
+                                .repos
+                                .track
                                 .get_by_id(&track.id)
                                 .unwrap()
                                 .expect("row must survive a move");
@@ -350,7 +351,8 @@ impl ShadowPlayerApp {
                         assert_eq!(moved, 2, "two move, the occupied destination is skipped");
 
                         let played = self
-                            .track_repo
+                            .repos
+                            .track
                             .get_by_id(&scope[0].id)
                             .unwrap()
                             .unwrap()
@@ -370,7 +372,7 @@ impl ShadowPlayerApp {
                         );
 
                         assert_eq!(
-                            self.track_repo.count().unwrap(),
+                            self.repos.track.count().unwrap(),
                             rows_before,
                             "a move must not duplicate rows"
                         );
@@ -501,7 +503,7 @@ impl ShadowPlayerApp {
                             last_played_at: Some(1_700_000_000),
                             added_at: 1_600_000_000 + (i as i64) * 86_400,
                         };
-                        let _ = self.track_repo.upsert(&track);
+                        let _ = self.repos.track.upsert(&track);
                     }
                     self.reload_library();
 
@@ -587,11 +589,11 @@ impl ShadowPlayerApp {
                             last_played_at: None,
                             added_at: 1_600_000_000,
                         };
-                        let _ = self.track_repo.upsert(&track);
+                        let _ = self.repos.track.upsert(&track);
                         let day_ago = (i % 20) as i64;
                         let hour = ((i * 7) % 24) as i64;
                         let played_at = now - day_ago * 86_400 - hour * 3_600;
-                        let _ = self.scrobble_repo.record_at(
+                        let _ = self.repos.scrobble.record_at(
                             &track,
                             played_at,
                             150.0 + (i % 60) as f32,
