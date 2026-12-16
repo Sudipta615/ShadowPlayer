@@ -141,10 +141,22 @@ fn a_starved_output_produces_silence_and_a_counter() {
     output.start().expect("the null sink must start");
     assert!(output.is_running());
 
-    // Let the drain loop run a few periods with an empty ring.
-    std::thread::sleep(Duration::from_millis(120));
+    // Let the drain loop run a few periods with an empty ring, waiting up to
+    // a generous deadline so VM scheduling jitter cannot race the counter.
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+    let mut underruns = 0;
+    while std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(40));
+        underruns += output.take_underruns();
+        if underruns > 0 {
+            break;
+        }
+    }
+    // Stop the drain thread before asserting that take_underruns() resets to 0
+    // so another ~10 ms period cannot arrive between the two reads.
+    output.stop();
+    let _ = output.take_underruns();
 
-    let underruns = output.take_underruns();
     assert!(
         underruns > 0,
         "a starved output must count the starvation events"
@@ -167,8 +179,6 @@ fn a_starved_output_produces_silence_and_a_counter() {
         0,
         "the underrun counter must reset when it is read"
     );
-
-    output.stop();
 }
 
 #[test]
