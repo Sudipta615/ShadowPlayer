@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-16
+
+*Released with audio-engine 1.18.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Fixed
+- **Release & CI workflows.** Resolved the workspace version from
+  `[workspace.package]` in `.github/workflows/release.yml`, ensured pinned
+  Rust toolchain targets and `llvm-tools-preview` are installed explicitly in
+  `ci.yml` and `dist.yml`, and specified the `tool` input for
+  `taiki-e/install-action` in `ci.yml`.
+- **Engine DSP doc links.** Replaced private intra-doc links (`MonoBass`,
+  `EqBand::extra_filters`) with inline code references in
+  `crates/engine/src/dsp/` so documentation builds cleanly.
+
+### Changed
+- **README known limitations.** Updated the known-limitations section in
+  `README.md` to reflect per-channel multichannel DSP coverage and opt-in
+  talkback howl suppression (`feedback_suppression`).
+
 ## [0.37.0] - 2026-12-15
 
 *Released with audio-engine 1.18.0. The player and the engine are versioned

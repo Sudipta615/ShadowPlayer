@@ -40,6 +40,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.1" date="2026-12-16">
+      <description>
+        <p>Release workflow and documentation maintenance: resolved workspace version lookup and pinned-toolchain target setup in CI/release workflows, synced README known limitations with multichannel DSP and talkback howl-suppression support, and cleaned up private intra-doc links in engine DSP docs.</p>
+      </description>
+    </release>
     <release version="0.37.0" date="2026-12-15">
       <description>
         <p>Engine DSP expansions: matrix-FIR worker affinity control, per-channel multichannel coverage for the EQ, multiband compressor, convolution, bass enhancer, creative FX, time-stretch, mixer, and aux bus, and opt-in talkback feedback suppression; plus accessible names for interactive controls, application façade decomposition, FFI safety audit, panic policy, and workspace consolidation.</p>
