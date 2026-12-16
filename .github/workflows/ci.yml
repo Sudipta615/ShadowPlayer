@@ -19,10 +19,14 @@ jobs:
       # Wayland client libraries even for a headless `cargo test`.
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev dbus
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev \
+              libxkbcommon-dev libwayland-dev libx11-dev dbus && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -122,9 +126,13 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -229,25 +237,29 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
+            key: x86_64-unknown-linux-gnu
+            targets: "x86_64-unknown-linux-gnu"
           - name: Linux arm64
             os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
+            key: aarch64-unknown-linux-gnu
+            targets: "aarch64-unknown-linux-gnu"
           - name: Windows
             os: windows-latest
-            target: x86_64-pc-windows-msvc
+            key: x86_64-pc-windows-msvc
+            targets: "x86_64-pc-windows-msvc"
           # Native ARM64 runner: cross-compiling the C dependencies
           # (ring, libsqlite3-sys) for aarch64-pc-windows-msvc from an
           # x86 runner needs ARM64 MSVC tools that are not installed.
           - name: Windows arm64
             os: windows-11-arm
-            target: aarch64-pc-windows-msvc
+            key: aarch64-pc-windows-msvc
+            targets: "aarch64-pc-windows-msvc"
+          # Build both macOS targets on a single macos-latest runner so a push
+          # never competes for multiple capacity-constrained macOS arm64 runners.
           - name: macOS
             os: macos-latest
-            target: aarch64-apple-darwin
-          - name: macOS x86_64
-            os: macos-latest
-            target: x86_64-apple-darwin
+            key: apple-darwin
+            targets: "aarch64-apple-darwin x86_64-apple-darwin"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -255,36 +267,55 @@ jobs:
       - name: System dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev dbus
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev \
+              libxkbcommon-dev libwayland-dev libx11-dev dbus && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          targets: ${{ matrix.target }}
 
-      - name: Ensure target is installed for pinned toolchain
-        run: rustup target add ${{ matrix.target }}
+      - name: Ensure targets are installed for pinned toolchain
+        shell: bash
+        run: |
+          for t in ${{ matrix.targets }}; do
+            rustup target add "$t"
+          done
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: ${{ matrix.target }}
+          key: ${{ matrix.key }}
 
       # Native target check: this is where the platform implementations actually compile.
       #
       # A release must be buildable, so this is a *release* build, not a
       # `cargo check`.
       - name: Compile desktop player
-        run: cargo build --release -p shadowplayer --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for t in ${{ matrix.targets }}; do
+            cargo build --release -p shadowplayer --target "$t"
+          done
 
       # The test binaries must compile on all platforms too, or the
       # cross-platform test job below has nothing to run.
       - name: Compile the tests
-        run: cargo test --no-run -p shadowplayer --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for t in ${{ matrix.targets }}; do
+            cargo test --no-run -p shadowplayer --target "$t"
+          done
 
   engine-tests-cross:
     name: Engine tests on ${{ matrix.name }}
+    # Run after desktop-targets so the two macOS jobs never contend for two
+    # macOS arm64 runners simultaneously.
+    needs: desktop-targets
     strategy:
       fail-fast: false
       matrix:
@@ -327,9 +358,13 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
         with:
@@ -370,11 +405,15 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev \
-            weston libegl1 libgles2 libgl1-mesa-dri dbus
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev \
+              libxkbcommon-dev libwayland-dev libx11-dev \
+              weston libegl1 libgles2 libgl1-mesa-dri dbus && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
@@ -405,9 +444,13 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
         with:
@@ -442,9 +485,13 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
@@ -495,10 +542,14 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev \
+              libxkbcommon-dev libwayland-dev libx11-dev && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
@@ -518,10 +569,14 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev dbus
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev \
+              libxkbcommon-dev libwayland-dev libx11-dev dbus && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -540,8 +595,9 @@ jobs:
       # 34.2% lines, engine 72.3%): they exist to stop a large untested module
       # landing silently, not to force the UI's rendering code to 70%. Raise a
       # floor when a measurement justifies it; never lower one to land code.
+      # Run serially because ui::i18n tests mutate process-wide locale state.
       - name: Player workspace coverage floor
-        run: cargo llvm-cov --workspace --lib --fail-under-lines 33 --summary-only
+        run: cargo llvm-cov --workspace --lib --fail-under-lines 33 --summary-only -- --test-threads=1
 
       - name: Engine coverage floor
         working-directory: crates/engine
@@ -562,6 +618,7 @@ jobs:
       - player
       - engine
       - desktop-targets
+      - engine-tests-cross
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/dist.yml
 
@@ -579,7 +636,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download all distributables
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: dist-*
           path: dist
@@ -620,9 +677,13 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev valgrind
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev valgrind && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
@@ -679,9 +740,13 @@ jobs:
 
       - name: System dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+              build-essential pkg-config libasound2-dev && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 5
+          done
 
       - uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
         with:

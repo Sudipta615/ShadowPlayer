@@ -98,7 +98,7 @@ if command -v iscc >/dev/null 2>&1; then
     iscc_script="$(to_windows_path "$here/scripts/shadowplayer.iss")"
 
     echo "Compiling Inno Setup installer for $arch..."
-    if iscc "/DMyAppVersion=$version" "/DMyAppArch=$arch" \
+    if MSYS_NO_PATHCONV=1 iscc "/DMyAppVersion=$version" "/DMyAppArch=$arch" \
         "/DMyAppArm64=$arm64" "/DMyAppBinary=$iscc_binary" \
         "/DMyAppRemote=$(to_windows_path "$remote_binary")" \
         "$iscc_script"; then
