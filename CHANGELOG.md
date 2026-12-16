@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.3] - 2026-12-16
+
+*Released with audio-engine 1.18.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Fixed
+- **macOS runner pool split & CI speed.** Split macOS distributable builds
+  in `.github/workflows/dist.yml` across `macos-15` (`aarch64-apple-darwin`)
+  and `macos-15-intel` (`x86_64-apple-darwin`), and checked `aarch64` + tests
+  via `cargo check` in `desktop-targets` so `macOS compile` no longer blocks
+  downstream jobs past the runner acquisition timeout.
+
 ## [0.37.2] - 2026-12-16
 
 *Released with audio-engine 1.18.0. The player and the engine are versioned

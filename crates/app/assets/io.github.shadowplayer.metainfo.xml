@@ -40,6 +40,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.3" date="2026-12-16">
+      <description>
+        <p>macOS CI/release runner split: split macOS distributable builds across Apple Silicon (macos-15) and Intel (macos-15-intel) pools and trimmed redundant macOS CI release-target rebuilds so CI and release workflows complete reliably without runner queue timeouts.</p>
+      </description>
+    </release>
     <release version="0.37.2" date="2026-12-16">
       <description>
         <p>CI and packaging reliability fixes: switched macOS CI/release builds to Intel macOS runners to avoid arm64 capacity starvation, deduplicated PR CI triggers with concurrency control, fixed Windows Inno Setup path conversion under Git Bash, added apt-get retries, and pinned single-threaded coverage execution.</p>
