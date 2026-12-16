@@ -264,6 +264,9 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      - name: Ensure target is installed for pinned toolchain
+        run: rustup target add ${{ matrix.target }}
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
@@ -411,6 +414,8 @@ jobs:
           components: rust-src
 
       - uses: taiki-e/install-action@82fc405565b9cf90abfe700ba43b4751ce2fe422 # cargo-fuzz
+        with:
+          tool: cargo-fuzz
 
       # Ten minutes per target is enough to find a crash in a parser.
       - name: Fuzz the decoders
@@ -522,9 +527,14 @@ jobs:
         with:
           components: llvm-tools-preview
 
+      - name: Ensure llvm-tools-preview is installed for pinned toolchain
+        run: rustup component add llvm-tools-preview
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - uses: taiki-e/install-action@41e135bca37b18b5a9cc134855b5b3bccbedbf26 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov
 
       # The floors are deliberately below today's measured values (player
       # 34.2% lines, engine 72.3%): they exist to stop a large untested module
@@ -678,6 +688,8 @@ jobs:
           components: rust-src
 
       - uses: taiki-e/install-action@82fc405565b9cf90abfe700ba43b4751ce2fe422 # cargo-fuzz
+        with:
+          tool: cargo-fuzz
 
       - name: Fuzz the parsers
         run: |

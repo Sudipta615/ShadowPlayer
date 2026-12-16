@@ -53,7 +53,10 @@ jobs:
           # The workspace version must match the tag. This is the same rule
           # `version_lockstep.rs` enforces in CI; repeating it here means a
           # mistyped tag fails with a sentence rather than a diff.
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/app/Cargo.toml | head -1)"
+          version="$(awk '/^\[workspace\.package\]/{f=1;next} /^\[/{f=0} f && /^version = "/{gsub(/^version = "|"/,""); print; exit}' Cargo.toml)"
+          if [ -z "$version" ]; then
+            version="$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/app/Cargo.toml | head -1)"
+          fi
           expected="v${version}"
           if [ "$tag" != "$expected" ]; then
             echo "::error::The tag '$tag' does not match the workspace version '$version' (expected '$expected')."
