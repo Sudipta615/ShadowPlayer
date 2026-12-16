@@ -258,12 +258,16 @@ jobs:
             os: windows-11-arm
             key: aarch64-pc-windows-msvc
             targets: "aarch64-pc-windows-msvc"
-          # Build both macOS targets on a single Intel macOS runner so a push
-          # never competes for capacity-constrained macOS arm64 runners.
+          # Build the native x86_64 release binary on Intel macOS and check
+          # aarch64 + tests so PRs never contend for capacity-constrained
+          # macOS arm64 runners or spend 40+ minutes compiling four targets.
+          # Full release binaries for both macOS architectures are built in
+          # `dist.yml`.
           - name: macOS
             os: macos-15-intel
             key: apple-darwin
-            targets: "aarch64-apple-darwin x86_64-apple-darwin"
+            targets: "x86_64-apple-darwin"
+            check_targets: "aarch64-apple-darwin"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -285,7 +289,7 @@ jobs:
       - name: Ensure targets are installed for pinned toolchain
         shell: bash
         run: |
-          for t in ${{ matrix.targets }}; do
+          for t in ${{ matrix.targets }} ${{ matrix.check_targets }}; do
             rustup target add "$t"
           done
 
@@ -304,15 +308,22 @@ jobs:
           for t in ${{ matrix.targets }}; do
             cargo build --release -p shadowplayer --target "$t"
           done
+          for t in ${{ matrix.check_targets }}; do
+            cargo check -p shadowplayer --all-targets --target "$t"
+          done
 
-      # The test binaries must compile on all platforms too, or the
-      # cross-platform test job below has nothing to run.
+      # The test binaries must compile on all platforms too. On macOS, check
+      # tests without full debug codegen to keep the Intel runner fast.
       - name: Compile the tests
         shell: bash
         run: |
           set -euo pipefail
           for t in ${{ matrix.targets }}; do
-            cargo test --no-run -p shadowplayer --target "$t"
+            if [ "${{ runner.os }}" = "macOS" ]; then
+              cargo check --tests -p shadowplayer --target "$t"
+            else
+              cargo test --no-run -p shadowplayer --target "$t"
+            fi
           done
 
   engine-tests-cross:

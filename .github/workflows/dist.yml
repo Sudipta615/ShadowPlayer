@@ -44,9 +44,11 @@ jobs:
           # C dependencies (ring, libsqlite3-sys) from an x86 runner
           # needs ARM64 build tools that are not installed there.
           - { os: windows-11-arm,   key: aarch64-pc-windows-msvc,   targets: "aarch64-pc-windows-msvc" }
-          # Build both macOS architectures on one Intel macOS runner so CI/release
-          # runs never contend for capacity-constrained macOS arm64 runners.
-          - { os: macos-15-intel,   key: apple-darwin,              targets: "aarch64-apple-darwin x86_64-apple-darwin" }
+          # Split macOS across the two distinct hardware pools so each runner
+          # builds a single native target and never queues behind another leg
+          # in the same pool.
+          - { os: macos-15,         key: aarch64-apple-darwin,      targets: "aarch64-apple-darwin" }
+          - { os: macos-15-intel,   key: x86_64-apple-darwin,       targets: "x86_64-apple-darwin" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
