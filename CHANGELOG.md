@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.4] - 2026-12-16
+
+*Released with audio-engine 1.18.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Fixed
+- **macOS release runners.** Moved the `aarch64-apple-darwin` leg in
+  `.github/workflows/dist.yml` onto `macos-15-intel` alongside
+  `x86_64-apple-darwin` (two parallel single-target legs) so releases no longer
+  stall waiting for capacity-exhausted macOS arm64 runners.
+- **Engine underrun test race.** Polled for starvation events and stopped
+  `NullOutput` before checking counter reset in
+  `crates/engine/tests/underrun_declick.rs`
+  (`a_starved_output_produces_silence_and_a_counter`).
+
 ## [0.37.3] - 2026-12-16
 
 *Released with audio-engine 1.18.0. The player and the engine are versioned
