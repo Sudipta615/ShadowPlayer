@@ -1241,7 +1241,7 @@ impl ParametricEq {
     /// Two channels delegates to [`Self::process_block_f64`] untouched, so
     /// the stereo path is bit-identical by construction. Beyond the front
     /// pair, each channel runs the same curve through its own per-channel
-    /// filters ([`EqBand::extra_filters`]); the shared preamp/headroom and
+    /// filters (`EqBand::extra_filters`); the shared preamp/headroom and
     /// output gains advance once per sample for the whole frame, exactly
     /// as in the stereo path.
     pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {

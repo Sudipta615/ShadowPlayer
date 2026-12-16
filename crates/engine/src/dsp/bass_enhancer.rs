@@ -307,7 +307,7 @@ impl BassEnhancer {
     }
 
     /// Process a stereo sample pair in `f64`. Each side runs through its
-    /// own [`MonoBass`] core with the identical arithmetic the previous
+    /// own `MonoBass` core with the identical arithmetic the previous
     /// hand-unrolled pair used, so the stereo result is unchanged.
     #[inline(always)]
     pub fn process_sample(&mut self, left: f64, right: f64) -> (f64, f64) {
@@ -355,7 +355,7 @@ impl BassEnhancer {
 
     /// Process a planar block of any channel count in native f64. Two
     /// channels delegates to [`Self::process_block_f64`] untouched; beyond
-    /// the front pair each channel runs its own [`MonoBass`] core. A
+    /// the front pair each channel runs its own `MonoBass` core. A
     /// non-finite sample resets only its own channel (and emits silence
     /// for that sample), mirroring the stereo reset policy per channel.
     pub fn process_planes_block_f64(&mut self, planes: &mut [&mut [f64]]) {
