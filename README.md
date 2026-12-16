@@ -514,16 +514,17 @@ Deliberate product choices live in
   - **No test opens a physical DAC.** CI exercises the whole output path
     through a hardware-free null sink, so real driver negotiation and real
     hardware clocks remain environment-dependent.
-  - **Several stereo-designed stages run on the front L/R pair only in a
-    `>2`-channel stream.** The mixer, EQ, compressor, convolution, balance,
-    crossfeed, stereo and bass enhancement, time-stretch, creative FX, and the
-    output resampler leave the centre, surrounds, and LFE untouched; the engine
-    reports exactly which stages are front-pair-only.
-  - **Talkback is a primary-output, PCM-only monitor mix, with no automatic
-    feedback control.** The microphone is downmixed to mono and summed into
-    the front L/R pair after the program limiter while talkback is enabled;
-    native DSD and DoP transports bypass it, and there is no ducking or
-    feedback suppression.
+  - **A few stereo-defined stages run on the front L/R pair only in a
+    `>2`-channel stream.** Balance, crossfeed, stereo enhancement, and the
+    output resampler leave the centre, surrounds, and LFE untouched (the mixer,
+    aux bus, EQ, multiband compressor, convolution, bass enhancement, creative
+    FX, and time-stretch carry per-channel state across every channel); the
+    engine reports exactly which active stages are front-pair-only.
+  - **Talkback is a primary-output, PCM-only monitor mix; feedback suppression
+    is an opt-in howl suppressor, not AEC.** The microphone is downmixed to
+    mono and summed into the front L/R pair after the program limiter while
+    talkback is enabled; native DSD and DoP transports bypass it, and opt-in
+    howl suppression (`feedback_suppression`) is not room echo cancellation.
   - **Sparse matrix FIR runs through the routing head, on stereo as well as
     multichannel.** A FIR route and a direct scalar route for the same
     source/destination sum, and the FIR partition latency is not compensated
