@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.2] - 2026-12-16
+
+*Released with audio-engine 1.18.0. The player and the engine are versioned
+separately and released together; the startup log prints both.*
+
+### Fixed
+- **CI & release workflows.** Switched macOS builds and cross-platform engine
+  tests in `.github/workflows/ci.yml` and `.github/workflows/dist.yml` to
+  `macos-15-intel`, restricted branch push triggers to `main` with PR
+  concurrency cancellation, aligned `taiki-e/install-action` SHAs, retried
+  `apt-get` installs, and ran `cargo llvm-cov` single-threaded.
+- **Windows Inno Setup packaging.** Passed `MSYS_NO_PATHCONV=1` to `iscc` in
+  `scripts/package-windows.sh` so `/D` macro flags are not rewritten as POSIX
+  paths by Git Bash.
+
 ## [0.37.1] - 2026-12-16
 
 *Released with audio-engine 1.18.0. The player and the engine are versioned
