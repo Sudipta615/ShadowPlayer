@@ -50,8 +50,7 @@ pub(super) fn render_graphic_eq_tab(
 
             for (lbl, layout) in band_options {
                 let is_active = state.graphic_layout == layout;
-                if super::controls::choice_pill(ui, lbl, is_active, theme.accent_warm, theme)
-                    .clicked()
+                if super::controls::choice_pill(ui, lbl, is_active, theme.accent, theme).clicked()
                     && !is_active
                 {
                     state.set_graphic_layout(layout);
@@ -109,7 +108,7 @@ pub(super) fn render_graphic_eq_tab(
                     .show_ui(ui, |ui| {
                         ui.label(
                             egui::RichText::new(tr!("Factory Presets"))
-                                .font(crate::theme::font(10.5))
+                                .font(crate::theme::font(11.5))
                                 .color(theme.text_muted),
                         );
                         for preset in EqPreset::ALL {
@@ -130,7 +129,7 @@ pub(super) fn render_graphic_eq_tab(
                             ui.separator();
                             ui.label(
                                 egui::RichText::new(tr!("Saved Presets"))
-                                    .font(crate::theme::font(10.5))
+                                    .font(crate::theme::font(11.5))
                                     .color(theme.text_muted),
                             );
                             for idx in 0..state.custom_presets.len() {

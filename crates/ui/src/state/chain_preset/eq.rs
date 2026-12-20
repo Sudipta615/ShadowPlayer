@@ -204,6 +204,7 @@ impl ChainEq {
         panel.set_preamp(preamp);
         panel.auto_headroom = self.auto_headroom;
         panel.match_output_level = self.match_output_level;
+        panel.reset_curve_history();
         panel.graphic_layout = self.graphic_layout.clone();
         copy_f32s(&mut panel.graphic_gains, &self.graphic_gains);
         // Extended range is a display preference, not part of the chain diff.

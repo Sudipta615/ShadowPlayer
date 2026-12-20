@@ -20,12 +20,12 @@ pub(super) fn render_header(
         ui.painter().rect_filled(
             icon_rect,
             CornerRadius::same(theme.radius_md),
-            crate::theme::with_alpha(theme.accent_warm, 28),
+            crate::theme::with_alpha(theme.accent_highlight, 28),
         );
         crate::components::icons::draw_equalizer_sliders(
             ui,
             icon_rect.shrink(9.0),
-            theme.accent_warm,
+            theme.accent_highlight,
         );
 
         // The right-hand controls have a known width, so the title column is
@@ -65,7 +65,7 @@ pub(super) fn render_header(
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(status)
-                            .font(crate::theme::font(10.5))
+                            .font(crate::theme::font(11.5))
                             .color(if state.eq_enabled {
                                 theme.text_muted
                             } else {
@@ -129,7 +129,7 @@ pub(super) fn render_header(
                 } else {
                     tr!("BYPASSED")
                 })
-                .font(crate::theme::font(10.5))
+                .font(crate::theme::font(11.5))
                 .strong()
                 .color(if eq_active {
                     theme.accent_highlight
@@ -138,8 +138,20 @@ pub(super) fn render_header(
                 }),
             );
 
-            // Redo Button
-            let can_redo = state.eq_enabled && !state.redo_stack.is_empty();
+            let graphic=state.active_tab==EqTab::Graphic;
+if graphic {
+ ui.add_enabled_ui(state.eq_enabled, |ui|{
+ for (label,b) in [("B",true),("A",false)]{
+ if super::controls::choice_pill(ui,label,state.comparing_b==b,theme.accent,theme)
+ .on_hover_text(tr!("Compare graphic EQ curves. A and B start identical and share the preamp.")).clicked() && state.comparing_b!=b {
+ state.select_curve(b);
+ actions.graphic_eq_changed=true;
+ }
+ }
+ });
+}
+// Redo Button
+            let can_redo = graphic && state.eq_enabled && !state.redo_stack.is_empty();
             let redo_btn = ui.add_enabled(
                 can_redo,
                 egui::Button::new(
@@ -161,7 +173,7 @@ pub(super) fn render_header(
             }
 
             // Undo Button
-            let can_undo = state.eq_enabled && !state.undo_stack.is_empty();
+            let can_undo = graphic && state.eq_enabled && !state.undo_stack.is_empty();
             let undo_btn = ui.add_enabled(
                 can_undo,
                 egui::Button::new(

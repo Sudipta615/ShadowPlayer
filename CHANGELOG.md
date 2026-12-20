@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Compare graphic EQ gain curves with A/B controls, connect slider gains visually and keep curve undo scoped to the current layout.
+
 ## [0.40.0] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

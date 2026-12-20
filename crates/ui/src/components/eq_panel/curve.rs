@@ -301,6 +301,11 @@ pub(super) fn render_spline_eq_canvas(
         }
     }
 
+    // Connect the visible gain settings, not a measured audio response.
+    painter.add(egui::Shape::line(
+        node_positions.clone(),
+        Stroke::new(1.6, theme.accent_highlight),
+    ));
     // Draw Node Thumbs (white circular nodes with glow and border)
     let base_node_r = if num_bands <= 15 {
         5.5

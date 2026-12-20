@@ -220,6 +220,7 @@ impl PersistentEqState {
             (EqTab::Parametric, EqMode::Graphic) => state.active_tab = EqTab::Graphic,
             _ => {}
         }
+        state.reset_curve_history();
         state.graphic_layout = self.graphic_layout.clone();
         for (i, &g) in self.graphic_gains.iter().take(64).enumerate() {
             state.graphic_gains[i] = g;
