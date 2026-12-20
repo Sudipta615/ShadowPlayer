@@ -159,7 +159,6 @@ pub(super) fn render_recommendation_card(
         );
     });
 
-    // Card 4: Theme & Visual Aesthetics
     /// Localised labels for the analysis quality presets.
     ///
     /// The state enum stays free of presentation strings; the settings card is the

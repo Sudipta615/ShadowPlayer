@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.43.4" date="2026-12-21">
+      <description><p>Keep theme selection in Themes and Appearance and remove the duplicate Library card.</p></description>
+    </release>
     <release version="0.43.3" date="2026-12-21">
       <description><p>Remove the duplicate track details dropdown from the queue while keeping properties accessible from Now Playing.</p></description>
     </release>

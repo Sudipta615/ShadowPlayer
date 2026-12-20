@@ -63,7 +63,6 @@ mod search_tests {
                     include_str!("categories/library/language.rs"),
                     include_str!("categories/library/smart.rs"),
                     include_str!("categories/library/recommendation.rs"),
-                    include_str!("categories/library/theme.rs"),
                     include_str!("categories/library/storage.rs"),
                     include_str!("categories/library/maintenance.rs"),
                 ]

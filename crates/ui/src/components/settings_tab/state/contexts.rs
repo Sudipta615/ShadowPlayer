@@ -29,7 +29,6 @@ pub struct SettingsExtraContext<'a> {
     pub scan_roots: &'a [ScanRoot],
     pub track_count: usize,
     pub is_scanning: bool,
-    pub is_dark_theme: bool,
     pub theme_manager: Option<&'a crate::theme::ThemeManager>,
     /// A native import picker is currently open (disables the import buttons).
     pub import_active: bool,

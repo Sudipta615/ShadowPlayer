@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.4] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Keep theme selection in Themes and Appearance and remove the duplicate Library card.
+
 ## [0.43.3] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

@@ -122,7 +122,6 @@ pub fn render_settings_view(
             scan_roots: &scan_roots,
             track_count,
             is_scanning,
-            is_dark_theme: !theme.is_light,
             theme_manager: Some(theme_manager),
             import_active,
             imported_dirs,
@@ -155,9 +154,6 @@ pub fn render_settings_view(
         let s_actions = show_settings_tab_extended(ui, &mut dsp_state.settings_tab, theme, &extra);
 
         // ── 3. Handle Settings Actions ─────────────────────────────────────
-        if s_actions.toggle_theme {
-            theme.toggle();
-        }
         if let Some(ref prev) = s_actions.preview_theme {
             view_actions.preview_theme = Some(prev.clone());
         }
