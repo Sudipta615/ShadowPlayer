@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.2] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Restore the decorative Now Playing waveform while idle or waiting for real track peaks and disable seeking until duration is known.
+
 ## [0.43.1] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

@@ -12,8 +12,8 @@ impl<'a> NowPlayingCard<'a> {
         compact: bool,
         dense: bool,
     ) {
-        // 3. Waveform visualiser: the track's cached envelope,
-        // coloured up to the playhead. Decorative, and the compact
+        // 3. Show the decorative waveform until cached peaks are available.
+        // The compact
         // layout needs the vertical space for the table, so it is
         // omitted below the responsive breakpoint.
         let time_label_w = if self.duration_secs >= 3600.0 {
@@ -23,7 +23,7 @@ impl<'a> NowPlayingCard<'a> {
         };
         let time_gap = 8.0;
         let bar_width = (ui.available_width() - (time_label_w * 2.0 + time_gap * 2.0)).max(60.0);
-        if !compact && self.waveform.is_some_and(|p| !p.is_empty()) {
+        if !compact {
             let progress = if self.duration_secs > 0.0 {
                 (self.position_secs / self.duration_secs) as f32
             } else {
@@ -31,13 +31,19 @@ impl<'a> NowPlayingCard<'a> {
             };
             ui.horizontal(|ui| {
                 ui.add_space(time_label_w + time_gap);
-                let (_vis_resp, vis_seek) = VisualizerWidget::new(self.is_playing, self.theme)
-                    .peaks(self.waveform)
-                    .progress(progress)
-                    .show(ui, Vec2::new(bar_width, 42.0));
-                if let Some(norm) = vis_seek {
-                    events.seek_secs = Some(norm as f64 * self.duration_secs);
-                }
+                ui.add_enabled_ui(
+                    self.format_str.is_some() && self.duration_secs > 0.0,
+                    |ui| {
+                        let (_vis_resp, vis_seek) =
+                            VisualizerWidget::new(self.is_playing, self.theme)
+                                .peaks(self.waveform)
+                                .progress(progress)
+                                .show(ui, Vec2::new(bar_width, 42.0));
+                        if let Some(norm) = vis_seek {
+                            events.seek_secs = Some(norm as f64 * self.duration_secs);
+                        }
+                    },
+                );
             });
 
             ui.add_space(3.0);
