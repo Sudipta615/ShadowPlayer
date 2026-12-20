@@ -177,7 +177,7 @@ fn render_active_category(
     match state.active_category {
         SettingsCategory::Playback => render_playback_category(ui, state, theme, extra, actions),
         SettingsCategory::Output => render_output_category(ui, state, theme, extra, actions),
-        SettingsCategory::Spatial => render_spatial_category(ui, state, theme, actions),
+        SettingsCategory::Spatial => render_spatial_category(ui, state, theme, extra, actions),
         SettingsCategory::MixBus => render_mixbus_category(ui, state, theme, actions),
         SettingsCategory::Tools => render_tools_category(ui, state, theme, extra, actions),
         SettingsCategory::Converter => {

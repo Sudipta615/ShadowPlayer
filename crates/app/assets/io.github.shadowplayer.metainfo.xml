@@ -40,6 +40,21 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.13" date="2026-12-20">
+      <description><p>Show the prepared stereo HRTF rate, effective filter length and tier limit, including analytic and dataset-limited rendering.</p></description>
+    </release>
+    <release version="0.37.12" date="2026-12-20">
+      <description><p>Restore all five creative effects in named DSP chains and expose individual effect overrides per track.</p></description>
+    </release>
+    <release version="0.37.11" date="2026-12-20">
+      <description><p>Validate HRTF switches before applying them, report failures and display the active head model.</p></description>
+    </release>
+    <release version="0.37.10" date="2026-12-20">
+      <description><p>Respect correction bypass on restore, unload stale filters on replacement failure and keep draft paths separate.</p></description>
+    </release>
+    <release version="0.37.9" date="2026-12-20">
+      <description><p>Report the analytic spherical head model used by default and initialize it at the session sample rate.</p></description>
+    </release>
     <release version="0.37.8" date="2026-12-20">
       <description><p>Save settings in one background transaction, retry failed writes and flush the latest edits on exit.</p></description>
     </release>

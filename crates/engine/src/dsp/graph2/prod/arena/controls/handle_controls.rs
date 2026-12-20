@@ -368,7 +368,7 @@ impl GraphControlHandle {
     /// swap replays it into the new node. The set is immutable after load;
     /// the audio thread never reads it.
     pub fn load_correction_ir(&self, set: Arc<CorrectionIrSet>) {
-        self.bus.set_correction_ir(set);
+        self.bus.set_correction_ir(Some(set));
     }
 
     /// Control-side read of the mirrored correction toggle / depth.

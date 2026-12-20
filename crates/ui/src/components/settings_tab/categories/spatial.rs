@@ -14,6 +14,7 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
     ui: &mut egui::Ui,
     state: &mut SettingsTabState,
     theme: &Theme,
+    extra: &super::super::SettingsExtraContext<'_>,
     actions: &mut SettingsTabActions,
 ) {
     // Master bypass. Every spatial control below writes into the same stage,
@@ -163,15 +164,15 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
             setting_item_with_info(
                 ui,
                 tr!("Spatial Synthesis Quality"),
-                tr!("Spherical harmonics order and convolution precision"),
+                tr!("The quality tier sets the maximum stereo HRTF filter length. Shorter datasets keep their original length."),
                 Some(&crate::components::info_box::INFO_SPATIAL_HRTF),
                 theme,
                 |ui| {
                     let options = [
                         (SpatialQuality::Low, "Low"),
                         (SpatialQuality::Medium, "Medium"),
-                        (SpatialQuality::High, "High (Recommended)"),
-                        (SpatialQuality::Ultra, "Ultra High-Res"),
+                        (SpatialQuality::High, "High"),
+                        (SpatialQuality::Ultra, "Ultra"),
                     ];
                     if segment_picker(ui, &mut state.spatial_quality, &options, theme) {
                         actions.spatial_quality_changed = Some(state.spatial_quality);
@@ -185,19 +186,40 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
                 tr!("Dataset profile ID — built in: kemar_reference (synthetic KEMAR), spherical_model (analytic head)"),
                 theme,
                 |ui| {
-                    let edit = egui::TextEdit::singleline(&mut state.hrtf_profile)
-                        .hint_text(tr!(Msg::SE0F13CACC590D830))
-                        .desired_width(180.0)
-                        .font(crate::theme::font(12.0));
-                    ui.add(edit);
-                    if ui
-                        .add(pill_btn(tr!(Msg::S7CB1A12491596FB2), false, theme))
-                        .clicked()
-                    {
-                        actions.hrtf_profile_changed = Some(state.hrtf_profile.clone());
+                    let active = extra.engine_settings.and_then(|s| s.hrtf_profile.as_deref());
+                    let requested = if state.hrtf_profile.is_empty() {
+                        "spherical_model"
+                    } else {
+                        state.hrtf_profile.as_str()
+                    };
+                    let options = [("spherical_model", "spherical_model"), ("kemar_reference", "kemar_reference")];
+                    let mut choice = requested;
+                    let changed = segment_picker(ui, &mut choice, &options, theme);
+                    let retry = active != Some(requested) && options.iter().any(|(id,_)| *id == requested)
+                        && ui.add(pill_btn(tr!(Msg::S7CB1A12491596FB2), false, theme)).clicked();
+                    if changed || retry {
+                        let id = choice.to_owned();
+                        state.hrtf_profile = id.clone();
+                        actions.hrtf_profile_changed = Some(id);
                     }
                 },
             );
+
+            if let Some(live) = extra.engine_settings {
+                if let Some(id) = live.hrtf_profile.as_deref() {
+                    ui.horizontal_wrapped(|ui| {
+                        badge_label(ui, format!("HRTF · {id} · {} Hz", live.hrtf_rate_hz), theme);
+                        if live.hrtf_taps == 0 {
+                            ui.label(tr!("Analytic head model · no FIR filter"));
+                        } else {
+                            ui.label(tr_args!("{taps} taps · tier limit {limit}", "taps" => live.hrtf_taps, "limit" => live.hrtf_tap_limit));
+                            if live.hrtf_taps < live.hrtf_tap_limit {
+                                ui.label(tr!("Limited by the dataset"));
+                            }
+                        }
+                    });
+                }
+            }
 
             setting_item_with_info(
                 ui,

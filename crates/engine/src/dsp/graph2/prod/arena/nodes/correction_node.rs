@@ -441,7 +441,7 @@ impl CorrectionNode {
     }
 
     /// Drop the loaded IR set (config with no paths / failed derive).
-    fn clear_ir(&mut self) {
+    pub(crate) fn clear_ir(&mut self) {
         self.engines.clear();
         self.delay_samples = 0;
         self.ir_len_samples = 0;

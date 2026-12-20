@@ -117,6 +117,7 @@ pub fn render_settings_view(
         let playback_info = session.playback_info();
 
         let extra = SettingsExtraContext {
+            engine_settings: Some(&playback_info.settings),
             crossfade_preview,
             scan_roots: &scan_roots,
             track_count,

@@ -244,6 +244,16 @@ impl ShadowPlayerApp {
         }
         for notice in self.coordinator.take_engine_notices() {
             self.toasts.warning(match notice {
+                playback::EngineNotice::CorrectionFailed {path,message} => {
+                    let eq = &mut self.dsp_state.eq_panel;
+                    if std::path::Path::new(&eq.correction_ir_path) == path {
+                        eq.correction_enabled = false;
+                        // Keep the requested path for a retry at a compatible rate.
+                        // The engine has removed the old filter.
+                        self.settings_dirty = true;
+                    }
+                    tr_args!("Audio engine error: {message}", "message" => format!("{}: {message}",path.display()))
+                }
                 playback::EngineNotice::EngineError(message) => {
                     tr_args!("Audio engine error: {message}", "message" => message)
                 }

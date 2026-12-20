@@ -6,6 +6,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.13] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Show the prepared stereo HRTF rate, effective filter length and tier limit, including analytic and dataset-limited rendering.
+
+## [0.37.12] - 2026-12-20
+
+*Released with audio-engine 1.18.4.*
+
+### Fixed
+- Restore all five creative effects in named DSP chains and expose individual effect overrides per track.
+
+## [0.37.11] - 2026-12-20
+
+*Released with audio-engine 1.18.4.*
+
+### Fixed
+- Validate HRTF switches before applying them, report failures and display the active head model.
+
+## [0.37.10] - 2026-12-20
+
+*Released with audio-engine 1.18.3.*
+
+### Fixed
+- Respect correction bypass on restore, unload stale filters on replacement failure and keep draft paths separate.
+
+## [0.37.9] - 2026-12-20
+
+*Released with audio-engine 1.18.2.*
+
+### Fixed
+- Report the analytic spherical head model used by default and initialize it at the session sample rate.
+
 ## [0.37.8] - 2026-12-20
 
 *Released with audio-engine 1.18.1.*

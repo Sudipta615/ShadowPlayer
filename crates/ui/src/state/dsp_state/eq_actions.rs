@@ -169,13 +169,20 @@ impl DspState {
         }
 
         if let Some(b) = eq_actions.correction_enabled_changed {
-            session.set_correction_enabled(b);
+            if b && !self.eq_panel.correction_ir_path.is_empty() {
+                session.restore_correction(&self.eq_panel.correction_ir_path, true);
+            } else {
+                session.set_correction_enabled(b);
+            }
         }
         if let Some(v) = eq_actions.correction_depth_changed {
             session.set_correction_depth(v);
         }
-        if eq_actions.load_correction_ir && !self.eq_panel.correction_ir_path.is_empty() {
-            session.load_correction_ir(std::path::PathBuf::from(&self.eq_panel.correction_ir_path));
+        if eq_actions.load_correction_ir {
+            session.restore_correction(
+                &self.eq_panel.correction_ir_path,
+                self.eq_panel.correction_enabled,
+            );
         }
     }
 }

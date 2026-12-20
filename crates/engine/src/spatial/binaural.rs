@@ -430,12 +430,7 @@ impl BinauralRenderer {
 
     /// Active HRTF quality mode corresponding to the renderer's spatial quality tier.
     pub fn hrtf_quality_mode(&self) -> super::hrtf::HrtfQualityMode {
-        match self.quality {
-            SpatialQuality::Low => super::hrtf::HrtfQualityMode::Low64,
-            SpatialQuality::Medium => super::hrtf::HrtfQualityMode::Medium128,
-            SpatialQuality::High => super::hrtf::HrtfQualityMode::High512,
-            SpatialQuality::Ultra => super::hrtf::HrtfQualityMode::Ultra2048,
-        }
+        self.quality.hrtf_mode()
     }
 
     /// Attach a v3.26 baked scene (control path). When set, objects whose

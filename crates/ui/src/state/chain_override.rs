@@ -147,6 +147,24 @@ fn describe_section(section: &str, value: &Value, out: &mut Vec<OverrideLine>) {
         "eq" => {
             if let Value::Object(fields) = value {
                 for (key, value) in fields {
+                    if let ("fx", Value::Object(effects)) = (key.as_str(), value) {
+                        for (effect, params) in effects {
+                            if let Value::Object(changes) = params {
+                                for (field, change) in changes {
+                                    out.push(OverrideLine {
+                                        section: "FX",
+                                        label: format!(
+                                            "{} · {}",
+                                            prettify(effect),
+                                            label_for(field)
+                                        ),
+                                        value: format_value(field, change),
+                                    });
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     out.push(OverrideLine {
                         section: eq_section(key),
                         label: label_for(key),
@@ -406,6 +424,19 @@ mod tests {
             ..ParametricBand::default()
         };
         chain
+    }
+
+    #[test]
+    fn effect_override_merges_without_resetting_other_parameters() {
+        let mut original = base();
+        original.eq.fx.delay.time_ms = 380.0;
+        let mut edited = original.clone();
+        edited.eq.fx.delay.enabled = true;
+        let patch = diff_chain(&original, &edited).unwrap();
+        let lines = describe_overrides(&patch);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].section, "FX");
+        assert_eq!(merge_chain(&original, &patch).unwrap().eq.fx, edited.eq.fx);
     }
 
     #[test]

@@ -395,11 +395,8 @@ impl DspState {
             eq.crossfeed_q,
             eq.crossfeed_delay_ms,
         );
-        session.set_correction_enabled(eq.correction_enabled);
         session.set_correction_depth(eq.correction_depth);
-        if !eq.correction_ir_path.is_empty() {
-            session.load_correction_ir(std::path::PathBuf::from(&eq.correction_ir_path));
-        }
+        session.restore_correction(&eq.correction_ir_path, eq.correction_enabled);
 
         // Creative effects: the whole insert in one call.
         session.set_fx_config(eq.fx);

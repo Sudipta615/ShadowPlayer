@@ -362,3 +362,35 @@ fn summary_names_the_engaged_blocks() {
     let flat = ChainPreset::capture("flat", "", &flat_panel, &SettingsTabState::default());
     assert_eq!(flat.summary(), "flat");
 }
+
+#[test]
+fn named_chain_restores_the_entire_creative_insert() {
+    let mut panel = EqPanelState::default();
+    panel.fx.chorus.enabled = true;
+    panel.fx.flanger.enabled = true;
+    panel.fx.phaser.enabled = true;
+    panel.fx.delay.enabled = true;
+    panel.fx.delay.time_ms = 412.5;
+    panel.fx.distortion.enabled = true;
+    panel.fx.distortion.drive = 2.0;
+    let expected = panel.fx;
+    let mut settings = SettingsTabState::default();
+    let preset = ChainPreset::capture("FX", "", &panel, &settings);
+    let restored: ChainPreset =
+        serde_json::from_str(&serde_json::to_string(&preset).unwrap()).unwrap();
+    panel.fx = Default::default();
+    restored.apply(&mut panel, &mut settings);
+    assert_eq!(panel.fx, expected);
+    assert!(restored.summary().contains(&tr!("Creative Effects")));
+}
+
+#[test]
+fn legacy_chain_does_not_inherit_the_last_insert() {
+    let preset: ChainPreset =
+        serde_json::from_str(r#"{"name":"Legacy","eq":{"preamp_db":-3.0}}"#).unwrap();
+    let mut panel = EqPanelState::default();
+    panel.fx.delay.enabled = true;
+    preset.apply(&mut panel, &mut SettingsTabState::default());
+    assert!(!panel.fx.any_enabled());
+    assert_eq!(panel.preamp_db, -3.0);
+}

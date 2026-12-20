@@ -72,6 +72,32 @@ impl AudioEngine {
         info!("correction: derived + enabled from '{}'", path.display());
     }
 
+    /// Profile restore is authoritative. Never keep an unrelated filter when
+    /// the new source is missing, unreadable or rejected by the convolver.
+    pub(super) fn restore_correction(&mut self, path: Option<PathBuf>, enabled: bool) {
+        // Apply pending graph swaps before replacing the live filter.
+        self.graph.drain_queued_control();
+        self.config.correction.ir_paths.clear();
+        let result = path
+            .as_deref()
+            .map(|p| self.derive_correction_from_wav(p, 60.0).map(Arc::new))
+            .transpose()
+            .map_err(|e| e.to_string())
+            .and_then(|set| self.graph.with_graph(|g| g.replace_correction(set)));
+        match result {
+            Ok(()) => self.handle_set_correction_enabled(enabled && path.is_some()),
+            Err(message) => {
+                self.graph.with_graph(|g| {
+                    let _ = g.replace_correction(None);
+                });
+                self.handle_set_correction_enabled(false);
+                if let Some(path) = path {
+                    self.emit_event(EngineEvent::CorrectionFailed { path, message });
+                }
+            }
+        }
+    }
+
     /// Room measurement orchestration: generate the sweep, play it
     /// On the primary stream, capture it, and schedule the sweep-to-derivation landing
     /// (see [`AudioEngine::check_measurement`]).
@@ -369,4 +395,44 @@ fn write_mono_i16_wav(path: &Path, sample_rate: u32, samples: &[f64]) -> std::io
         bytes.extend_from_slice(&v.to_le_bytes());
     }
     std::fs::write(path, bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn correction_restore_respects_bypass_and_discards_stale_filters() {
+        let mut engine =
+            std::mem::ManuallyDrop::new(crate::engine::AudioEngine::new_default().unwrap());
+        let path = std::env::temp_dir().join(format!("shadow-restore-{}.wav", std::process::id()));
+        let mut impulse = vec![0.0; 4096];
+        impulse[128] = 0.9;
+        write_mono_i16_wav(&path, engine.output_sample_rate, &impulse).unwrap();
+        engine.derive_correction_from_wav(&path, 60.0).unwrap();
+        engine.restore_correction(Some(path.clone()), false);
+        engine.graph.drain_queued_control();
+        assert!(!engine.config.correction.enabled);
+        assert!(!engine.graph.with_graph(|g| g.correction().processing()));
+        engine.handle_set_correction_enabled(true);
+        engine.graph.drain_queued_control();
+        assert!(engine.graph.with_graph(|g| g.correction().processing()));
+        engine.restore_correction(None, false);
+        engine.handle_set_correction_enabled(true);
+        engine.graph.drain_queued_control();
+        assert!(!engine.graph.with_graph(|g| g.correction().processing()));
+        engine.restore_correction(Some(path.clone()), true);
+        engine.graph.drain_queued_control();
+        assert!(engine.graph.with_graph(|g| g.correction().processing()));
+        std::fs::remove_file(&path).unwrap();
+        let events = engine.handle().clone_event_receiver();
+        engine.restore_correction(Some(path), true);
+        assert!(!engine.config.correction.enabled);
+        assert!(events
+            .try_iter()
+            .any(|e| matches!(e, EngineEvent::CorrectionFailed { .. })));
+        engine.handle_set_correction_enabled(true);
+        engine.graph.drain_queued_control();
+        assert!(!engine.graph.with_graph(|g| g.correction().processing()));
+    }
 }

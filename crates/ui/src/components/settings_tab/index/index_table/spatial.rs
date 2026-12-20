@@ -25,13 +25,13 @@ pub(super) static ENTRIES: &[SettingsEntry] = &[
         category: SettingsCategory::Spatial,
         card: "Binaural HRTF & Head Tracking",
         label: "Spatial Synthesis Quality",
-        description: "Spherical harmonics order and convolution precision",
+        description: "The quality tier sets the maximum stereo HRTF filter length. Shorter datasets keep their original length.",
     },
     SettingsEntry {
         category: SettingsCategory::Spatial,
         card: "Binaural HRTF & Head Tracking",
         label: "HRTF Profile ID",
-        description: "SOFA dataset profile identifier (e.g. KEMAR_diffuse, IRC_1002)",
+        description: "Dataset profile ID — built in: kemar_reference (synthetic KEMAR), spherical_model (analytic head)",
     },
     SettingsEntry {
         category: SettingsCategory::Spatial,

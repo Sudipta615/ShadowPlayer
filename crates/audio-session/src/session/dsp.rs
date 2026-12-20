@@ -266,6 +266,12 @@ impl AudioSession {
         self.handle.load_correction_ir(path);
     }
 
+    /// Restore the filter and its bypass state as a single engine command.
+    pub fn restore_correction(&self, path: &str, enabled: bool) {
+        let path = (!path.trim().is_empty()).then(|| std::path::PathBuf::from(path));
+        self.send(EngineCommand::RestoreCorrection { path, enabled });
+    }
+
     /// Run a room measurement sweep (ESS) and auto-derive a correction from the captured IR.
     /// Progress surfaces as `MeasurementProgress` events; completion as `MeasurementComplete`.
     /// `seconds`: sweep duration [0.25, 120]; `pre_emphasis`: HF SNR boost in dB.
