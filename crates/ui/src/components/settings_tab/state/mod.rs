@@ -48,6 +48,7 @@ pub enum SettingsViewMode {
 #[serde(default)]
 pub struct SettingsTabState {
     pub active_category: SettingsCategory,
+    pub drawer_width: Option<f32>,
     pub player_size: crate::components::now_playing::PlayerSize,
     pub view_mode: SettingsViewMode,
 
@@ -300,6 +301,7 @@ impl Default for SettingsTabState {
     fn default() -> Self {
         Self {
             active_category: SettingsCategory::Playback,
+            drawer_width: None,
             player_size: Default::default(),
             view_mode: SettingsViewMode::Standard,
             search_query: String::new(),

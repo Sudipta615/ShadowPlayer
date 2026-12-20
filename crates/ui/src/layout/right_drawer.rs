@@ -37,7 +37,7 @@ pub fn render_right_drawer(
 
             // 2. Right Panel (Queue / Lyrics / Volume)
             // Borrow the queue directly instead of cloning it every frame.
-            let cur_queue_idx = coordinator.current_index().unwrap_or(0);
+            let cur_queue_idx = coordinator.current_index();
 
             let right_action = RightPanel {
                 active_tab: app_state.shell.right_tab,
@@ -54,6 +54,21 @@ pub fn render_right_drawer(
             }
             .show(ui);
 
+            if right_action.search {
+                app_state.shell.right_overlay_open = false;
+                app_state.library.focus_search = true;
+            }
+            if right_action.history {
+                app_state.modals.listening_modal.open();
+            }
+            if right_action.properties {
+                app_state.modals.track_properties_track = current_track.cloned();
+                app_state.modals.track_properties_open = true;
+            }
+            if right_action.signal {
+                app_state.modals.bit_perfect_modal_open = true;
+            }
+            app_state.playback.queue_loudness_requested |= right_action.loudness;
             if right_action.save_lyrics {
                 if let Some(track) = current_track {
                     match lyrics_service.save_sidecar(track, &app_state.lyrics_editor.draft) {

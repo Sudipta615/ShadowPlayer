@@ -168,6 +168,7 @@ pub struct PlaybackUiState {
     pub sleep_timer: Option<SleepTimer>,
     /// The queue panel asked to save the queue as a playlist; the app creates
     /// it (it owns the repository and the reload) after the drawer renders.
+    pub queue_loudness_requested: bool,
     pub queue_save_requested: bool,
 }
 
@@ -178,6 +179,7 @@ impl Default for PlaybackUiState {
             is_muted: false,
             prev_volume: 0.60,
             sleep_timer: None,
+            queue_loudness_requested: false,
             queue_save_requested: false,
         }
     }

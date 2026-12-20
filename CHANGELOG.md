@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Resize the queue and lyrics drawer, search from an empty queue, inspect track details and listening history, and exclude the current song from Up Next.
+
 ## [0.38.0] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

@@ -9,11 +9,30 @@ impl<'a> RightPanel<'a> {
     pub(super) fn render_queue_tab(&mut self, ui: &mut egui::Ui, action: &mut RightPanelAction) {
         // Queue Tab Content. "Up Next" starts after the current track.
         let qlen = self.queue_tracks.len();
-        let start = if qlen > 1 && self.current_queue_idx < qlen {
-            self.current_queue_idx + 1
-        } else {
-            0
-        };
+        let start = self
+            .current_queue_idx
+            .filter(|&i| i < qlen)
+            .map_or(0, |i| i + 1);
+        if let Some(track) = self.current_track {
+            ui.collapsing(tr!("Track Details & Properties"), |ui| {
+                ui.label(egui::RichText::new(&track.title).strong());
+                ui.label(&track.artist);
+                if track.sample_rate > 0 && track.channels > 0 {
+                    ui.label(format!(
+                        "{} · {} Hz · {} ch",
+                        track.format, track.sample_rate, track.channels
+                    ));
+                } else {
+                    ui.label(&track.format);
+                }
+                ui.horizontal_wrapped(|ui| {
+                    action.properties = ui.button(tr!("Track Details & Properties")).clicked();
+                    action.signal = ui.button(tr!("Signal path")).clicked();
+                    action.loudness = ui.button(tr!("Loudness Inspector")).clicked();
+                    action.history = ui.button(tr!("Listening History")).clicked();
+                });
+            });
+        }
         let upcoming_len = qlen.saturating_sub(start);
 
         let display_len = upcoming_len;
@@ -41,8 +60,8 @@ impl<'a> RightPanel<'a> {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     egui::RichText::new(summary_str)
-                        .font(crate::theme::font(11.8))
-                        .color(self.theme.text_muted),
+                        .font(crate::theme::font(12.0))
+                        .color(self.theme.text_secondary),
                 );
             });
         });
@@ -56,24 +75,17 @@ impl<'a> RightPanel<'a> {
             ui.vertical_centered(|ui| {
                 ui.label(
                     egui::RichText::new(if qlen == 0 {
-                        "Nothing queued"
+                        tr!("Nothing queued")
                     } else {
-                        "End of the queue"
+                        tr!("End of the queue")
                     })
                     .font(crate::theme::font(13.5))
                     .strong()
                     .color(self.theme.text_secondary),
                 );
                 ui.add_space(3.0);
-                ui.label(
-                    egui::RichText::new(if qlen == 0 {
-                        "Play something and it will appear here."
-                    } else {
-                        "Add more tracks to keep listening."
-                    })
-                    .font(crate::theme::font(11.8))
-                    .color(self.theme.text_dim),
-                );
+                action.search = ui.button(tr!("Search library")).clicked();
+                action.history = ui.link(tr!("Listening History")).clicked();
             });
         }
 

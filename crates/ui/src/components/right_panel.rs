@@ -18,6 +18,11 @@ pub struct RightPanelAction {
     pub remove_queue_index: Option<usize>,
     /// Move an upcoming queue row up/down by one slot.
     pub move_queue: Option<(usize, isize)>,
+    pub search: bool,
+    pub history: bool,
+    pub properties: bool,
+    pub signal: bool,
+    pub loudness: bool,
     pub clear_queue: bool,
     /// Write the lyrics editor's draft to the current track's `.lrc` sidecar.
     pub save_lyrics: bool,
@@ -35,7 +40,7 @@ pub struct RightPanelAction {
 pub struct RightPanel<'a> {
     pub active_tab: RightTab,
     pub queue_tracks: &'a [Track],
-    pub current_queue_idx: usize,
+    pub current_queue_idx: Option<usize>,
     pub current_track: Option<&'a Track>,
     pub lyrics_lines: &'a [SyncedLyricLine],
     pub plain_lyrics: Option<&'a str>,
@@ -54,6 +59,11 @@ impl<'a> RightPanel<'a> {
             play_queue_index: None,
             remove_queue_index: None,
             move_queue: None,
+            search: false,
+            history: false,
+            properties: false,
+            signal: false,
+            loudness: false,
             clear_queue: false,
             save_lyrics: false,
             seek_to: None,
