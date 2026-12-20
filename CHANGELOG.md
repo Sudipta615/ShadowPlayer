@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.5] - 2026-12-20
+
+*Released with audio-engine 1.18.0.*
+
+### Fixed
+- Restore the DSP chain when toggling Pure Direct off on unverified output.
+
 ## [0.37.4] - 2026-12-16
 
 *Released with audio-engine 1.18.0. The player and the engine are versioned

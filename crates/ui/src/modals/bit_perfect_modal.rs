@@ -563,11 +563,7 @@ pub fn show_bit_perfect_modal(
                     .min_size(Vec2::new(175.0, 32.0));
 
                     if ui.add(pure_direct_btn).clicked() {
-                        if is_pure {
-                            dsp_state.exit_pure_direct(session);
-                        } else {
-                            dsp_state.enter_pure_direct(session);
-                        }
+                        dsp_state.toggle_pure_direct(session);
                     }
 
                     let dsp_btn = egui::Button::new(

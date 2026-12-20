@@ -209,13 +209,6 @@ impl ShadowPlayerApp {
     /// Enabling it also neutralises every stage that would alter the signal, so
     /// the toggle is the same in both directions.
     pub(super) fn toggle_bit_perfect(&mut self) {
-        let cur_bp = self.session.bit_perfect();
-        if !cur_bp {
-            self.dsp_state.enter_pure_direct(&self.session);
-        } else {
-            // Put back the chain the bypass captured, rather than leaving the
-            // mirror state off now that the engine is no longer bypassing.
-            self.dsp_state.exit_pure_direct(&self.session);
-        }
+        self.dsp_state.toggle_pure_direct(&self.session);
     }
 }

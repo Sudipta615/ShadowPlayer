@@ -67,6 +67,15 @@ impl DspState {
         Some(saved)
     }
 
+    /// A shared output can never verify bit-perfect delivery, even during bypass.
+    pub fn toggle_pure_direct(&mut self, session: &AudioSession) {
+        if self.is_pure_direct() {
+            self.exit_pure_direct(session);
+        } else {
+            self.enter_pure_direct(session);
+        }
+    }
+
     /// Enter Pure Direct and neutralise every stage it bypasses.
     ///
     /// The previous state is captured once. Saving it is what lets the next

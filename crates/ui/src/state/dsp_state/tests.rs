@@ -65,3 +65,21 @@ fn entering_pure_direct_twice_does_not_overwrite_the_snapshot() {
     assert!(state.eq_panel.eq_enabled);
     assert!((state.eq_panel.preamp_db - (-4.0)).abs() < 1e-6);
 }
+
+#[test]
+fn pure_direct_toggle_restores_chain_without_verified_output() {
+    let session = AudioSession::with_sink(
+        Default::default(),
+        Box::new(audio_session::engine::sink::NoopSink),
+    )
+    .expect("null session");
+    let mut state = DspState::default();
+    state.eq_panel.eq_enabled = true;
+    state.toggle_pure_direct(&session);
+    assert!(state.is_pure_direct());
+    assert!(!state.eq_panel.eq_enabled);
+    session.set_bit_perfect(false);
+    state.toggle_pure_direct(&session);
+    assert!(!state.is_pure_direct());
+    assert!(state.eq_panel.eq_enabled);
+}

@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.5" date="2026-12-20">
+      <description><p>Restore the DSP chain when toggling Pure Direct off on unverified output.</p></description>
+    </release>
     <release version="0.37.4" date="2026-12-16">
       <description>
         <p>macOS release packaging and engine test reliability fixes: moved both macOS distributable builds onto separate macos-15-intel runners to bypass macOS arm64 capacity exhaustion and eliminated a drain-thread timing race in the engine underrun_declick test.</p>
