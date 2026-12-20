@@ -297,6 +297,12 @@ pub enum EngineCommand {
     /// mode), then enable it. A missing or unreadable file keeps the
     /// previous correction (or none) — never a failure state.
     LoadCorrectionIr(std::path::PathBuf),
+    /// Replace the measured filter and restore the requested bypass state together.
+    /// None unloads the filter, including its generation replay state.
+    RestoreCorrection {
+        path: Option<std::path::PathBuf>,
+        enabled: bool,
+    },
     /// Room measurement orchestration: generate the exponential
     /// sine sweep, play it on the primary stream, capture it (WASAPI
     /// Loopback on Windows), then run sweep deconvolution → IR conditioning to derivation and land

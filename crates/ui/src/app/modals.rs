@@ -197,6 +197,9 @@ impl ShadowPlayerApp {
         // settings snapshot: no clone, no allocation, safe per frame.
         self.dsp_state.eq_panel.engine_headroom_db = self.session.eq_headroom_db();
         let mut eq_actions = show_eq_panel(ctx, &mut self.dsp_state.eq_panel, &self.theme);
+        self.settings_dirty |= eq_actions.load_correction_ir
+            || eq_actions.correction_enabled_changed.is_some()
+            || eq_actions.correction_depth_changed.is_some();
         let want_import = eq_actions.import_curve;
         let want_export = eq_actions.export_curve;
         let preset_save = eq_actions.preset_save.take();
@@ -317,7 +320,13 @@ impl ShadowPlayerApp {
                 .add_filter("WAV impulse response", &["wav"])
                 .pick_file()
             {
-                self.session.load_correction_ir(&path);
+                let eq = &mut self.dsp_state.eq_panel;
+                eq.correction_ir_path = path.to_string_lossy().into_owned();
+                eq.correction_draft = None;
+                eq.correction_enabled = true;
+                self.session
+                    .restore_correction(&eq.correction_ir_path, true);
+                self.settings_dirty = true;
                 self.room_measurement.close();
                 self.toasts
                     .info(tr_args!("Loading correction from {path}", "path" => path.display()));

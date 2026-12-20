@@ -63,6 +63,10 @@ pub enum RoomMeasurementEvent {
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineNotice {
     EngineError(String),
+    CorrectionFailed {
+        path: PathBuf,
+        message: String,
+    },
     PlaylistLoadFailed {
         path: std::path::PathBuf,
         message: String,

@@ -920,6 +920,9 @@ impl AudioEngine {
                 self.handle_set_correction_enabled(enabled)
             }
             EngineCommand::SetCorrectionDepth(depth) => self.handle_set_correction_depth(depth),
+            EngineCommand::RestoreCorrection { path, enabled } => {
+                self.restore_correction(path, enabled)
+            }
             EngineCommand::LoadCorrectionIr(path) => self.handle_load_correction_ir(path),
             EngineCommand::MeasureRoom {
                 seconds,

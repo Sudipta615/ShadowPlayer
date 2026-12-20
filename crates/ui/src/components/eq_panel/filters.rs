@@ -121,14 +121,36 @@ fn render_correction_card(
                 },
             );
             ui.add(
-                egui::TextEdit::singleline(&mut state.correction_ir_path)
-                    .desired_width((ui.available_width() - 90.0).max(120.0))
-                    .hint_text(tr!("Path to .wav IR")),
+                egui::TextEdit::singleline(
+                    state
+                        .correction_draft
+                        .get_or_insert_with(|| state.correction_ir_path.clone()),
+                )
+                .desired_width((ui.available_width() - 90.0).max(120.0))
+                .hint_text(tr!("Path to .wav IR")),
             );
             if ui.button(tr!("Load IR…")).clicked() {
-                actions.load_correction_ir = true;
+                if let Some(path) = state
+                    .correction_draft
+                    .take()
+                    .filter(|s| !s.trim().is_empty())
+                {
+                    state.correction_ir_path = path;
+                    actions.load_correction_ir = true;
+                }
             }
         });
+        if !state.correction_ir_path.is_empty() {
+            ui.horizontal(|ui| {
+                if ui.button(tr!("Unload")).clicked() {
+                    state.correction_enabled = false;
+                    state.correction_ir_path.clear();
+                    state.correction_draft = None;
+                    actions.load_correction_ir = true;
+                }
+                ui.label(&state.correction_ir_path);
+            });
+        }
     });
 }
 

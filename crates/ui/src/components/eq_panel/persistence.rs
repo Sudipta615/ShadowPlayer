@@ -304,6 +304,7 @@ impl PersistentEqState {
         state.crossfeed_view_mode = self.crossfeed_view_mode;
         state.correction_enabled = self.correction_enabled;
         state.correction_depth = self.correction_depth;
+        state.correction_draft = None;
         state.correction_ir_path = self.correction_ir_path.clone();
         state.fx = self.fx;
     }

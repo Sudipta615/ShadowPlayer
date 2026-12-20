@@ -246,6 +246,7 @@ impl ChainEq {
 
         panel.correction_enabled = self.correction_enabled;
         panel.correction_depth = self.correction_depth;
+        panel.correction_draft = None;
         panel.correction_ir_path = self.correction_ir_path.clone();
     }
 

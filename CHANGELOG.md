@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.10] - 2026-12-20
+
+*Released with audio-engine 1.18.3.*
+
+### Fixed
+- Respect correction bypass on restore, unload stale filters on replacement failure and keep draft paths separate.
+
 ## [0.37.9] - 2026-12-20
 
 *Released with audio-engine 1.18.2.*

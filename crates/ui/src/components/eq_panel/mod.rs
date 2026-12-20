@@ -165,6 +165,8 @@ pub struct EqPanelState {
     pub correction_enabled: bool,
     pub correction_depth: f32,
     pub correction_ir_path: String,
+    /// Uncommitted path edits must never replace the saved filter.
+    pub correction_draft: Option<String>,
 
     // Creative effects (chorus, flanger, phaser, delay, saturation).
     //
@@ -247,6 +249,7 @@ impl Default for EqPanelState {
             correction_enabled: false,
             correction_depth: 1.0,
             correction_ir_path: String::new(),
+            correction_draft: None,
             fx: audio_session::engine::config::FxConfig::default(),
             window_pos: None,
             window_size: None,

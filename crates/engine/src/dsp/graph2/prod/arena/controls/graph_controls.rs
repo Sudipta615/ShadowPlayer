@@ -509,8 +509,25 @@ impl DspGraph {
     /// sticky set through `build_with_state`).
     pub fn load_correction_ir(&mut self, set: Arc<CorrectionIrSet>) {
         let rate = self.sample_rate;
-        let _ = self.correction_mut().load_set(&set, rate);
+        if let Err(error) = self.correction_mut().load_set(&set, rate) {
+            log::warn!("Correction filter rejected: {error}");
+            return;
+        }
         self.control_handle().load_correction_ir(set);
+    }
+
+    pub(crate) fn replace_correction(
+        &mut self,
+        set: Option<Arc<CorrectionIrSet>>,
+    ) -> Result<(), String> {
+        let rate = self.sample_rate;
+        if let Some(ir) = &set {
+            self.correction_mut().load_set(ir, rate)?;
+        } else {
+            self.correction_mut().clear_ir();
+        }
+        self.bus.set_correction_ir(set);
+        Ok(())
     }
 
     pub fn set_input_mute(&self, input: u8, mute: bool) {

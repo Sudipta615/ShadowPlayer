@@ -201,6 +201,9 @@ impl PlaybackCoordinator {
 
                     self.next();
                 }
+                EngineEvent::CorrectionFailed { path, message } => {
+                    self.push_notice(EngineNotice::CorrectionFailed { path, message });
+                }
                 EngineEvent::Error(message) => {
                     warn!("Engine error: {message}");
                     self.push_notice(EngineNotice::EngineError(message));

@@ -26,6 +26,11 @@ use crate::source::AudioSource;
 /// (gated behind the `audio-output` feature).
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineEvent {
+    /// A replacement failed and the previous correction has been removed.
+    CorrectionFailed {
+        path: std::path::PathBuf,
+        message: String,
+    },
     /// The playback queue changed (entry added/removed/cleared, or the
     /// current track index changed).
     PlaylistChanged {

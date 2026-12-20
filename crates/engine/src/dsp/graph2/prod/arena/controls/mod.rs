@@ -800,12 +800,12 @@ impl ControlBus {
     /// Store the rendered correction IR set (control side: `LoadCorrectionIr`
     /// / `MeasureRoom` land, and generation seeding reads it back). The
     /// audio thread never reads this — see the field's docs.
-    pub(super) fn set_correction_ir(&self, set: Arc<CorrectionIrSet>) {
+    pub(super) fn set_correction_ir(&self, set: Option<Arc<CorrectionIrSet>>) {
         let mut guard = self
             .user_correction_ir
             .lock()
             .expect("correction IR mutex poisoned");
-        *guard = Some(set);
+        *guard = set;
     }
 
     /// Control-side read of the stored correction IR set (if any).
