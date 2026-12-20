@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Open every settings category directly from navigation or search and improve compact navigation and section label contrast.
+
 ## [0.39.0] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

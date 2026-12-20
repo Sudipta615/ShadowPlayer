@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.40.0" date="2026-12-20">
+      <description><p>Open every settings category directly from navigation or search and improve compact navigation and section label contrast.</p></description>
+    </release>
     <release version="0.39.0" date="2026-12-20">
       <description><p>Resize the queue and lyrics drawer, search from an empty queue, inspect track details and listening history, and exclude the current song from Up Next.</p></description>
     </release>
