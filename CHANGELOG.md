@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show actual negotiated output and source details in the signal path, distinguish unverified processing and suppress inactive diagnostics when idle.
+
 ## [0.42.0] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

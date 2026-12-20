@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.43.0" date="2026-12-21">
+      <description><p>Show actual negotiated output and source details in the signal path, distinguish unverified processing and suppress inactive diagnostics when idle.</p></description>
+    </release>
     <release version="0.42.0" date="2026-12-20">
       <description><p>Show the stereo spread on the room radar, support click and keyboard positioning and isolate canvas arrow keys from playback shortcuts.</p></description>
     </release>
