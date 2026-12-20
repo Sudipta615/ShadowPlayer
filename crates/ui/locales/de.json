@@ -1,4 +1,6 @@
 {
+  "SAA26F8264884DB06": "Füge unter Einstellungen im Bereich Mediathek und App einen Musikordner hinzu. Wähle auf der Startseite einen Titel. Unter Tastenkürzel findest du die Steuerung und unter Dieser Build deine Audiogeräte.",
+  "SDF9B1CEF38BF36FA": "Feedback auf GitHub",
   "S9021AFDF6E79C7BE": "Ohne Genre",
   "S3B7A0D47880B86C4": "Installieren prüft den Download und aktualisiert den Player oder öffnet das Installationsprogramm. Herunterladen und prüfen speichert nur die Datei.",
   "SE086E771192F8818": "Zum Abschluss dem Installationsprogramm folgen.",
@@ -1064,7 +1066,6 @@
   "S89D34C4472642F69": "Interne Verarbeitungsgenauigkeit. „Qualität“ leitet die Mischkette durch den f64-Kern für zusätzlichen Headroom bei geringem CPU-Aufwand.",
   "S8A5C7B0F9D26A384": "Sättigen",
   "S8AC0F29078C9B551": "Filter, der verwendet wird, wenn ein DSD-Stream in PCM umgewandelt wird. Er tauscht Audioband-Flachheit gegen Ultraschall-Rauschunterdrückung; gilt für den nächsten DSD-Titel.",
-  "S8B5099148DDB8485": "ShadowPlayer ist kein gewöhnlicher Musikplayer für Verbraucher. Er wurde von Grund auf in Rust entwickelt, um Ihre digitale Audiobibliothek mit mathematischer Studio-Präzision zu verarbeiten. Herkömmliche Betriebssystem-Mediaplayer leiten Ihr Audiosignal über verrauschte OS-Audiomixer, verringern den Dynamikumfang durch Bit-Trunkierung und erzwingen unbemerkt Abtastratenkonvertierungen. ShadowPlayer bietet direkten bit-perfekten Transport zu externen Digital-Analog-Wandlern (DACs) zusammen mit einer 64-Bit-Gleitkomma-DSP-Suite.",
   "S8C078592369394B5": "Gerätemuster",
   "S8C248EDC7FC94D54": "3. Vollständiger Leitfaden für die Equalizer-Einstellungen",
   "S8C61682B0A8195CD": "Speichert alles, was derzeit aktiv ist. Eine Notiz ist nützlich für Kopfhörer- oder Raumprofile.",

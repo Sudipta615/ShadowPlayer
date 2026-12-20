@@ -1,4 +1,6 @@
 {
+  "SAA26F8264884DB06": "Add a music folder in Settings under Library & App. Choose a song in Home to start listening. Open Shortcuts for playback controls or This Build to check your audio devices.",
+  "SDF9B1CEF38BF36FA": "Feedback on GitHub",
   "S9021AFDF6E79C7BE": "Untagged",
   "S3B7A0D47880B86C4": "Install verifies the download and updates the player or opens the system installer. Download and Verify only saves a file.",
   "SE086E771192F8818": "Follow the system installer to finish updating.",
@@ -939,7 +941,6 @@
   "S8AC0CC243A7964CE": "Transcode Export",
   "S8AC0F29078C9B551": "Filter used when a DSD stream is converted to PCM. It trades audio-band flatness against ultrasonic noise rejection; applies to the next DSD track.",
   "S8AE4BAA1E73F1243": "Exclusive-mode backends available: {list}.",
-  "S8B5099148DDB8485": "ShadowPlayer is not a typical consumer music player. It was engineered from the ground up in Rust to treat your digital audio library with studio-grade mathematical fidelity. Traditional operating system media players push your audio through noisy OS audio mixers, degrade dynamic range through digital bit-truncation, and force hidden sample rate conversions. ShadowPlayer provides direct bit-perfect transport to external Digital-to-Analog Converters (DACs) alongside a 64-bit floating point DSP suite.",
   "S8BCBEE8A3A837963": "Focus Zone",
   "S8C078592369394B5": "Device pattern",
   "S8C248EDC7FC94D54": "3. Complete Equalizer Settings Guide",

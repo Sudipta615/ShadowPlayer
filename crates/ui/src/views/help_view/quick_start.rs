@@ -11,16 +11,11 @@ use eframe::egui::{self, CornerRadius, Vec2};
 
 pub(super) fn render_quick_start_tab(ui: &mut egui::Ui, _state: &mut HelpState, theme: &Theme) {
     manual_card(ui, theme, |ui| {
-        card_title(
-            ui,
-            &tr!("1. Welcome to ShadowPlayer"),
-            "The audiophile music workstation engineered for bit-exact transparency",
-            theme,
-        );
+        card_title(ui, &tr!("1. Welcome to ShadowPlayer"), "", theme);
 
         ui.label(
             egui::RichText::new(
-                tr!("ShadowPlayer is not a typical consumer music player. It was engineered from the ground up in Rust to treat your digital audio library with studio-grade mathematical fidelity. Traditional operating system media players push your audio through noisy OS audio mixers, degrade dynamic range through digital bit-truncation, and force hidden sample rate conversions. ShadowPlayer provides direct bit-perfect transport to external Digital-to-Analog Converters (DACs) alongside a 64-bit floating point DSP suite.")
+                tr!("Add a music folder in Settings under Library & App. Choose a song in Home to start listening. Open Shortcuts for playback controls or This Build to check your audio devices.")
             )
             .font(crate::theme::font(13.5))
             .color(theme.text_secondary),
@@ -72,22 +67,19 @@ pub(super) fn render_quick_start_tab(ui: &mut egui::Ui, _state: &mut HelpState, 
             ),
         );
 
-        ui.columns(3, |cols| {
-            cols[0].vertical(|ui| {
-                feature_pillar_card(ui, &bit_perfect_pillar.0, &bit_perfect_pillar.1, theme);
+        let pillars = [bit_perfect_pillar, dsp_pillar, ("• 3D Binaural HRTF Soundstage".to_owned(),
+        "Use headphones to hear how Spatial Audio places stereo sources around you. Try the radar in Settings under Spatial 3D.".to_owned())];
+        if ui.available_width() < 720.0 {
+            for (title, body) in pillars {
+                feature_pillar_card(ui, &title, &body, theme);
+            }
+        } else {
+            ui.columns(3, |cols| {
+                for (col, (title, body)) in cols.iter_mut().zip(pillars) {
+                    feature_pillar_card(col, &title, &body, theme);
+                }
             });
-            cols[1].vertical(|ui| {
-                feature_pillar_card(ui, &dsp_pillar.0, &dsp_pillar.1, theme);
-            });
-            cols[2].vertical(|ui| {
-                feature_pillar_card(
-                    ui,
-                    "• 3D Binaural HRTF Soundstage",
-                    "Convolution-based Head-Related Transfer Function spatializer transforms standard stereo into a natural, out-of-head studio acoustic space.",
-                    theme,
-                );
-            });
-        });
+        }
     });
 
     // Technical Diagram Image Card

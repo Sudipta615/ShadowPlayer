@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Center Help headings and tab labels, keep search and topics visible, simplify the overview and link directly to feedback on GitHub.
+
 ## [0.44.1] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

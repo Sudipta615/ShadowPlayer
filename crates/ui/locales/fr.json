@@ -1,4 +1,6 @@
 {
+  "SAA26F8264884DB06": "Ajoutez un dossier dans Bibliothèque et application dans les réglages. Choisissez un titre dans Accueil. Consultez Raccourcis pour les commandes ou Cette version pour les périphériques audio.",
+  "SDF9B1CEF38BF36FA": "Avis sur GitHub",
   "S9021AFDF6E79C7BE": "Sans genre",
   "S3B7A0D47880B86C4": "Installer vérifie le téléchargement puis met à jour le lecteur ou ouvre le programme d’installation. Télécharger et vérifier enregistre seulement le fichier.",
   "SE086E771192F8818": "Suivez les instructions du programme d’installation.",
@@ -1064,7 +1066,6 @@
   "S89D34C4472642F69": "Précision de traitement interne. Qualité achemine la chaîne de mixage via le cœur f64 pour plus de marge dynamique au prix d'un léger coût CPU.",
   "S8A5C7B0F9D26A384": "Saturer",
   "S8AC0F29078C9B551": "Filtre utilisé lors de la conversion d'un flux DSD en PCM. Il fait le compromis entre la linéarité dans la bande audio et le rejet du bruit ultrasonique ; s'applique à la prochaine piste DSD.",
-  "S8B5099148DDB8485": "ShadowPlayer n'est pas un lecteur de musique grand public ordinaire. Il a été conçu de A à Z en Rust pour traiter votre bibliothèque audio numérique avec une fidélité mathématique de niveau studio. Les lecteurs multimédias traditionnels font transiter votre flux par les mixeurs bruyants du système d'exploitation, réduisent la plage dynamique par troncature binaire et imposent des conversions de fréquence d'échantillonnage cachées. ShadowPlayer fournit un transport direct bit-perfect vers les convertisseurs numérique-analogique (DAC) externes, doublé d'une suite DSP à virgule flottante 64 bits.",
   "S8C078592369394B5": "Modèle d'appareil",
   "S8C248EDC7FC94D54": "3. Vollständiger Leitfaden für die Equalizer-Einstellungen",
   "S8C61682B0A8195CD": "Enregistre tout ce qui est actuellement activé. Une note est pratique pour les profils de casque ou de pièce.",

@@ -55,48 +55,46 @@ pub(super) fn manual_card(
 }
 
 pub(super) fn card_title(ui: &mut egui::Ui, title: &str, subtitle: &str, theme: &Theme) {
-    ui.vertical(|ui| {
+    ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_xxs);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-            // The interactive sections say so, so a reader knows the card
-            // below is something to use and not another paragraph.
-            //
-            // The comparison is against the *translated* word, because the
-            // title arrives already translated: comparing against the
-            // English text would silently stop marking the card once the
-            // interface speaks German.
-            let interactive = tr!("Interactive");
-            let simulator = tr!("Simulator");
-            if title.contains(interactive.as_str()) || title.contains(simulator.as_str()) {
-                egui::Frame::NONE
-                    .fill(theme.accent.linear_multiply(0.18))
-                    .corner_radius(CornerRadius::same(theme.radius_sm))
-                    .inner_margin(egui::Margin::symmetric(
-                        theme.space_md as i8,
-                        theme.space_xxs as i8,
-                    ))
-                    .show(ui, |ui| {
-                        ui.label(
-                            egui::RichText::new(tr!("TRY IT"))
-                                .font(crate::theme::font(9.5))
-                                .strong()
-                                .color(theme.accent_highlight),
-                        );
-                    });
-            }
-            ui.label(
-                egui::RichText::new(title)
-                    .font(crate::theme::font(16.0))
-                    .strong()
-                    .color(theme.text_primary),
-            );
-        });
+
+        // The interactive sections say so, so a reader knows the card
+        // below is something to use and not another paragraph.
+        //
+        // The comparison is against the *translated* word, because the
+        // title arrives already translated: comparing against the
+        // English text would silently stop marking the card once the
+        // interface speaks German.
+        let interactive = tr!("Interactive");
+        let simulator = tr!("Simulator");
+        if title.contains(interactive.as_str()) || title.contains(simulator.as_str()) {
+            egui::Frame::NONE
+                .fill(theme.accent.linear_multiply(0.18))
+                .corner_radius(CornerRadius::same(theme.radius_sm))
+                .inner_margin(egui::Margin::symmetric(
+                    theme.space_md as i8,
+                    theme.space_xxs as i8,
+                ))
+                .show(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new(tr!("TRY IT"))
+                            .font(crate::theme::font(9.5))
+                            .strong()
+                            .color(theme.accent_highlight),
+                    );
+                });
+        }
+        ui.label(
+            egui::RichText::new(title)
+                .font(crate::theme::font(16.0))
+                .strong()
+                .color(theme.text_primary),
+        );
         if !subtitle.is_empty() {
             ui.label(
                 egui::RichText::new(subtitle)
                     .font(crate::theme::font(12.0))
-                    .color(theme.text_muted),
+                    .color(theme.text_secondary),
             );
         }
     });
