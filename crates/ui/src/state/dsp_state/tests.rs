@@ -76,10 +76,46 @@ fn pure_direct_toggle_restores_chain_without_verified_output() {
     let mut state = DspState::default();
     state.eq_panel.eq_enabled = true;
     state.toggle_pure_direct(&session);
+    assert!(state.awaiting_bypass());
+    assert!(!state.is_pure_direct());
+    state.resolve_bypass(&session, false);
+    assert!(state.eq_panel.eq_enabled);
+    state.toggle_pure_direct(&session);
+    state.resolve_bypass(&session, true);
     assert!(state.is_pure_direct());
     assert!(!state.eq_panel.eq_enabled);
     session.set_bit_perfect(false);
     state.toggle_pure_direct(&session);
     assert!(!state.is_pure_direct());
     assert!(state.eq_panel.eq_enabled);
+}
+
+#[test]
+fn pure_direct_restart_preserves_the_original_listening_profile() {
+    let mut state = DspState::default();
+    state.eq_panel.eq_enabled = true;
+    state.eq_panel.set_preamp(-6.0);
+    state.eq_panel.compressor_enabled = true;
+    state.settings_tab.speed = 1.25;
+    state.settings_tab.spatial_enabled = true;
+    state.settings_tab.bit_perfect = false;
+    state.capture_pure_direct(0.4);
+    state.eq_panel.eq_enabled = false;
+    state.eq_panel.set_preamp(0.0);
+    state.eq_panel.compressor_enabled = false;
+    state.settings_tab.speed = 1.0;
+    state.settings_tab.spatial_enabled = false;
+    state.settings_tab.bit_perfect = true;
+    let (eq, dsp) = state.persisted_chain();
+    let mut restored = DspState::default();
+    let eq: crate::components::eq_panel::PersistentEqState =
+        serde_json::from_str(&serde_json::to_string(&eq).unwrap()).unwrap();
+    eq.apply_to(&mut restored.eq_panel);
+    restored.settings_tab = serde_json::from_str(&serde_json::to_string(&dsp).unwrap()).unwrap();
+    assert!(restored.eq_panel.eq_enabled && restored.eq_panel.compressor_enabled);
+    assert_eq!(restored.eq_panel.preamp_db, -6.0);
+    assert!(restored.settings_tab.spatial_enabled);
+    assert_eq!(restored.settings_tab.speed, 1.25);
+    assert!(!restored.settings_tab.bit_perfect);
+    assert!(state.is_pure_direct());
 }

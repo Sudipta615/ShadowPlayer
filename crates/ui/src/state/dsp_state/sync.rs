@@ -41,6 +41,7 @@ impl DspState {
     pub(super) fn capture_pure_direct(&mut self, volume: f32) {
         if self.pure_direct_saved.is_none() {
             self.pure_direct_saved = Some(PureDirectSaved {
+                previous_request: self.settings_tab.bit_perfect,
                 eq_enabled: self.eq_panel.eq_enabled,
                 eq_mode: self.eq_panel.eq_mode,
                 preamp_db: self.eq_panel.preamp_db,
@@ -72,7 +73,7 @@ impl DspState {
         if self.is_pure_direct() {
             self.exit_pure_direct(session);
         } else {
-            self.enter_pure_direct(session);
+            self.pending_bypass = Some(BypassRequest::Temporary);
         }
     }
 
@@ -81,9 +82,10 @@ impl DspState {
     /// The previous state is captured once. Saving it is what lets the next
     /// toggle-off restore the chain instead of leaving the user with a flat,
     /// limiter-free, spatial-free setup.
-    pub fn enter_pure_direct(&mut self, session: &AudioSession) {
+    pub(super) fn enter_pure_direct(&mut self, session: &AudioSession) {
         self.capture_pure_direct(session.volume());
-        session.set_volume(1.0);
+        // The engine sets software unity on bypass. An explicit volume
+        // command here could turn the hardware endpoint up to maximum.
         session.set_preamp(0.0);
         session.set_speed(1.0);
         session.set_eq_enabled(false);
@@ -118,12 +120,12 @@ impl DspState {
 
     /// Leave Pure Direct and re-assert the stages it neutralised.
     pub fn exit_pure_direct(&mut self, session: &AudioSession) {
-        session.set_bit_perfect(false);
         self.settings_tab.bit_perfect = false;
         let Some(saved) = self.restore_pure_direct_state() else {
+            session.set_bit_perfect(false);
             return;
         };
-        session.set_volume(saved.volume);
+        Self::disable_bypass(session, saved.volume);
         session.set_speed(saved.speed);
         session.set_eq_mode(saved.eq_mode);
         session.set_eq_enabled(saved.eq_enabled);

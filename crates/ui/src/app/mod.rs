@@ -376,10 +376,12 @@ impl eframe::App for ShadowPlayerApp {
         };
 
         if self.render_now_playing_full(ui, &ctx, &playback) {
+            self.render_bypass_warning(&ctx);
             self.persist_settings_if_dirty();
             return;
         }
         if self.render_mini_player(ui, &playback) {
+            self.render_bypass_warning(&ctx);
             self.persist_settings_if_dirty();
             return;
         }
@@ -388,6 +390,7 @@ impl eframe::App for ShadowPlayerApp {
         self.render_main_layout(ui, &ctx, window_w, &playback);
 
         self.render_modals(&ctx, playback.current_track);
+        self.render_bypass_warning(&ctx);
         self.persist_settings_if_dirty();
     }
 

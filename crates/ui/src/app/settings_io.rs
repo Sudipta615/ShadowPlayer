@@ -265,6 +265,7 @@ impl ShadowPlayerApp {
     }
 
     pub fn save_persisted_settings(&self) {
+        let (eq_persisted, dsp) = self.dsp_state.persisted_chain();
         // 1. Save AppSettings
         let app_settings = domain::models::AppSettings {
             theme_dark: !self.theme.is_light,
@@ -286,7 +287,7 @@ impl ShadowPlayerApp {
             } else {
                 Some(self.dsp_state.settings_tab.output_device.clone())
             },
-            bit_perfect_enabled: self.dsp_state.settings_tab.bit_perfect,
+            bit_perfect_enabled: dsp.bit_perfect,
             allow_multiple_instances: self.multi_instance_allowed,
             // Read from the live window, not a fixed pair of numbers: the value
             // written here is what the next launch restores.
@@ -308,8 +309,6 @@ impl ShadowPlayerApp {
         }
 
         // 2. Save EQ Settings
-        let eq_persisted =
-            crate::components::eq_panel::PersistentEqState::from(&self.dsp_state.eq_panel);
         if let Ok(json) = serde_json::to_string(&eq_persisted) {
             if let Err(e) = self.repos.settings.set_value("eq_settings", &json) {
                 log::warn!("Could not save the EQ settings: {e}");
@@ -317,7 +316,7 @@ impl ShadowPlayerApp {
         }
 
         // 3. Save DSP & Settings Tab State
-        match serde_json::to_string(&self.dsp_state.settings_tab) {
+        match serde_json::to_string(&dsp) {
             Ok(json) => {
                 if let Err(e) = self.repos.settings.set_value("dsp_settings", &json) {
                     log::warn!("Could not save the audio settings: {e}");

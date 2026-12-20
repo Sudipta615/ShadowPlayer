@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.7] - 2026-12-20
+
+*Released with audio-engine 1.18.1.*
+
+### Fixed
+- Confirm bypass before disabling software volume, avoid forcing hardware gain to maximum and preserve the listening profile across restarts.
+
 ## [0.37.6] - 2026-12-20
 
 *Released with audio-engine 1.18.1.*
