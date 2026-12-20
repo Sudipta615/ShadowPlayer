@@ -127,13 +127,19 @@ impl UpdateClient {
         );
         let body = self.get_text(&url)?;
         let release = parse_release(&body)?;
-        let recommended_asset = compatible_asset(
-            &release.assets,
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-        )
-        .cloned();
+        let installer = super::install::preferred(&release.assets);
+        let installable = installer.is_some();
+        let recommended_asset = installer
+            .or_else(|| {
+                compatible_asset(
+                    &release.assets,
+                    std::env::consts::OS,
+                    std::env::consts::ARCH,
+                )
+            })
+            .cloned();
         Ok(UpdateCheck {
+            installable,
             current_version: current_version.to_string(),
             newer_available: version_is_newer(&release.version, current_version),
             release,

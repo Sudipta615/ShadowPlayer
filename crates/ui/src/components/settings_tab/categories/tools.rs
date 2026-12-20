@@ -342,7 +342,7 @@ pub(in crate::components::settings_tab) fn render_tools_category(
             ui,
             crate::components::icons::draw_gear,
             tr!("Automatic Updates"),
-            "Opt-in GitHub release checks with mandatory SHA-256 verification; nothing installs itself",
+            "Check GitHub releases and install a verified update when you choose",
             None,
             theme,
         );

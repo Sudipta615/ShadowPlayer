@@ -1,4 +1,8 @@
 {
+  "S3B7A0D47880B86C4": "Install verifies the download and updates the player or opens the system installer. Download and Verify only saves a file.",
+  "SE086E771192F8818": "Follow the system installer to finish updating.",
+  "S0B971C59DABF613F": "Update installed. Restart ShadowPlayer to use it.",
+  "SCA3DED3C39AEF3FF": "Download and Install",
   "S5FC4D71A392DC382": "Play a track to inspect the signal path.",
   "SEE953F2C55CB3137": "Processing settings",
   "S3349DA499891D3D0": "Bit-perfect playback unverified",

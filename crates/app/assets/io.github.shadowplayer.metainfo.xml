@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.44.0" date="2026-12-21">
+      <description><p>Add explicit Download and Install alongside verified downloads, with package-aware Linux installation and native installer handoff on Windows and macOS.</p></description>
+    </release>
     <release version="0.43.5" date="2026-12-21">
       <description><p>Give lane gain and pan distinct responsive rows and reserve room for values so the mixer and following cards stay inside Settings.</p></description>
     </release>

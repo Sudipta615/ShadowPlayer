@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Add explicit Download and Install alongside verified downloads, with package-aware Linux installation and native installer handoff on Windows and macOS.
+
 ## [0.43.5] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

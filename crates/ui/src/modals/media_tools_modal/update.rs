@@ -12,9 +12,7 @@ pub(super) fn render_update(
 ) {
     ui.label(
         egui::RichText::new(
-            "Update checks are opt-in. ShadowPlayer contacts GitHub only when you enable \
-             them here and press Check. A download is verified against its published SHA-256 \
-             and is never installed or run automatically.",
+            tr!("Install verifies the download and updates the player or opens the system installer. Download and Verify only saves a file."),
         )
         .font(crate::theme::font(11.5))
         .color(theme.text_muted),
@@ -110,28 +108,30 @@ pub(super) fn render_update(
                     .font(crate::theme::mono_font(10.5))
                     .color(theme.text_secondary),
                 );
-                if ui
-                    .add_enabled(
-                        state.update_enabled && !state.busy,
-                        egui::Button::new(
-                            egui::RichText::new(tr!("Download and Verify"))
-                                .color(egui::Color32::WHITE)
-                                .strong(),
-                        )
-                        .fill(theme.accent),
-                    )
-                    .clicked()
-                {
-                    actions.download_update = true;
-                }
-                ui.label(
-                    egui::RichText::new(
-                        "The asset is not installed. After verification, run it yourself when \
-                         you are ready.",
-                    )
-                    .font(crate::theme::font(10.0))
-                    .color(theme.text_dim),
-                );
+                ui.horizontal_wrapped(|ui| {
+                    let enabled = state.update_enabled && !state.busy;
+                    if check.installable
+                        && ui
+                            .add_enabled(
+                                enabled,
+                                egui::Button::new(
+                                    egui::RichText::new(tr!("Download and Install"))
+                                        .color(crate::theme::on_fill(theme.accent))
+                                        .strong(),
+                                )
+                                .fill(theme.accent),
+                            )
+                            .clicked()
+                    {
+                        actions.install_update = true;
+                    }
+                    if ui
+                        .add_enabled(enabled, egui::Button::new(tr!("Download and Verify")))
+                        .clicked()
+                    {
+                        actions.download_update = true;
+                    }
+                });
             }
             Some(_) => {
                 ui.label(

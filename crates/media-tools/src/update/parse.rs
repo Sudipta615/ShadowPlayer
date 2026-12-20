@@ -91,14 +91,19 @@ pub fn compatible_asset<'a>(
         if is_checksum_name(&name) || name.ends_with(".sig") || name.ends_with(".asc") {
             continue;
         }
-        let Some(os_score) = name_os_score(&name, &os) else {
+        let package = if os == "linux" {
+            name.strip_suffix(".zip").unwrap_or(&name)
+        } else {
+            &name
+        };
+        let Some(os_score) = name_os_score(package, &os) else {
             continue;
         };
         let arch_match = name_arch_match(&name, arch);
         if arch_match == ArchMatch::Wrong {
             continue;
         }
-        let extension_score = extension_score(&name, &os);
+        let extension_score = extension_score(package, &os);
         let score = os_score
             + extension_score
             + if arch_match == ArchMatch::Exact {

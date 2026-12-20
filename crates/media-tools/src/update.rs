@@ -1,7 +1,6 @@
 //! Opt-in update checks and hash-verified release downloads.
 //!
-//! This module never installs anything and never runs a downloaded file. Its
-//! job is narrower: ask GitHub for the latest release of
+//! The download-only path is separate from explicit installation. Ask GitHub for the latest release of
 //! [`DEFAULT_REPOSITORY`], choose a build for this platform, download it beside
 //! the user's chosen destination, and refuse to hand back a path unless a
 //! SHA-256 checksum published with the release matches the bytes on disk.
@@ -19,7 +18,9 @@ use std::path::PathBuf;
 
 mod client;
 mod compare;
+mod install;
 mod parse;
+pub use install::InstallStatus;
 
 pub use client::*;
 pub use compare::*;
@@ -56,6 +57,8 @@ pub struct UpdateCheck {
     pub current_version: String,
     pub release: ReleaseInfo,
     pub newer_available: bool,
+    #[serde(default)]
+    pub installable: bool,
     /// The asset that would be downloaded for this platform, if any.
     pub recommended_asset: Option<ReleaseAsset>,
 }

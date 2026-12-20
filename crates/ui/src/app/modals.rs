@@ -423,6 +423,19 @@ impl ShadowPlayerApp {
             self.dsp_state.settings_tab.update_check_enabled = enabled;
             self.settings_dirty = true;
         }
+        if tool_actions.install_update || tool_actions.download_update || tool_actions.check_update
+        {
+            self.media_tools.update_message = None;
+        }
+        if tool_actions.install_update {
+            if let Some(check) = self.media_tools.update_check.clone() {
+                self.media_tools.update_error = None;
+                self.media_tools.update_download = None;
+                self.services
+                    .media_tools
+                    .install_update(self.media_tools.update_enabled, check);
+            }
+        }
         if tool_actions.check_update {
             self.media_tools.update_error = None;
             self.media_tools.update_check = None;
