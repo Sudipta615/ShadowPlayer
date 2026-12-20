@@ -931,3 +931,24 @@ fn hrtf_rejection_keeps_the_previous_dataset_and_profile() {
     assert!(!node.binaural.has_dataset());
     assert_eq!(node.active_hrtf_profile().unwrap().id, "spherical_model");
 }
+
+#[test]
+fn quality_uses_longer_filters_only_when_available() {
+    let mut node = SpatialNode::new(48000.0);
+    node.register_hrtf_dataset(
+        "builtin://kemar",
+        Arc::new(HrtfDataset::synthetic(48000, 256, 30.0, 30.0)),
+    );
+    assert!(node.set_hrtf_profile("kemar_reference"));
+    use SpatialQuality::*;
+    for (tier, taps) in [
+        (Low, 64),
+        (Medium, 128),
+        (High, 256),
+        (Ultra, 256),
+        (Low, 64),
+    ] {
+        node.set_quality(tier);
+        assert_eq!(node.realized_hrtf_taps(), taps);
+    }
+}

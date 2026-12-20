@@ -1,4 +1,8 @@
 {
+  "S2C729A4CD6B38EED": "Durch den Datensatz begrenzt",
+  "S563DF21F5495C90A": "{taps} Taps · Stufenlimit {limit}",
+  "S5EBC2D82B909DB54": "Analytisches Kopfmodell · kein FIR-Filter",
+  "S957946B98655136D": "Die Qualitätsstufe begrenzt die Länge des Stereo-HRTF-Filters. Kürzere Datensätze behalten ihre Länge.",
   "S81ECF2D4386B8E84": "Weiter",
   "S7B61EFC2618B8FFE": "Die Umgehung deaktiviert die Softwarelautstärke. Die Wiedergabe kann mit voller Lautstärke starten. Senken Sie zuerst die Lautstärke am Gerät.",
   "S9B78D1C4B3CAF026": "Auto-Headroom erforderlich",
@@ -789,7 +793,6 @@
   "S41E813F1165AB4DE": "1,0x",
   "S421807CFDA51587F": "Aus Playlist entfernen",
   "S421A71EE7B806BED": "Ausgabegerät konnte nicht abgefragt werden: {error}",
-  "S42351EE90D949E77": "Kugelflächenfunktions-Ordnung und Faltungspräzision",
   "S423830636E1D1D2D": "Indexierte Audiodateien in lokaler SQLite-Bibliotheksdatenbank",
   "S432E9931F963515D": "Titel als Liste anzeigen",
   "S43BDD11700312A00": "Eine Zeile pro Profil. Gerät ist eine Teilzeichenfolge ohne Groß-/Kleinschreibung (leer oder * entspricht jedem Gerät); Rate 0 entspricht jeder Rate. Pfade sind durch Semikolons getrennt: ein FIR pro Kanal oder eine Mehrkanal-WAV. Latenz ist die bereits im Profil vorhandene Verzögerung.",

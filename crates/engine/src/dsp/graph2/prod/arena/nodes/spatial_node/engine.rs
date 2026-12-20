@@ -527,6 +527,11 @@ impl SpatialNode {
         self.binaural.quality()
     }
 
+    /// Actual direct-path stereo filter length. The analytic model uses no FIR.
+    pub fn realized_hrtf_taps(&self) -> usize {
+        self.binaural.realized_hrtf_taps()
+    }
+
     /// Set / replace the voice budget at runtime (spec §76). `enabled ==
     /// false` clears it (full admission). Control path — the budget is read
     /// allocation-free at block rate.

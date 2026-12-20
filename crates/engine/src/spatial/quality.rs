@@ -55,13 +55,18 @@ impl SpatialQuality {
         configured.clamp(1, max)
     }
 
-    /// HRTF FIR taps (≤ [`crate::spatial::hrtf::MAX_HRTF_TAPS`]).
+    /// Maximum FIR length for a dataset. Analytic rendering has no FIR.
     pub fn hrtf_taps(&self) -> usize {
+        self.hrtf_mode().taps()
+    }
+
+    pub(crate) fn hrtf_mode(&self) -> super::hrtf::HrtfQualityMode {
+        use super::hrtf::HrtfQualityMode;
         match self {
-            SpatialQuality::Low => 32,
-            SpatialQuality::Medium => 64,
-            SpatialQuality::High => 96,
-            SpatialQuality::Ultra => 128,
+            Self::Low => HrtfQualityMode::Low64,
+            Self::Medium => HrtfQualityMode::Medium128,
+            Self::High => HrtfQualityMode::High512,
+            Self::Ultra => HrtfQualityMode::Ultra2048,
         }
     }
 
@@ -124,7 +129,11 @@ mod tests {
             assert!(w[0].hrtf_taps() <= w[1].hrtf_taps());
             assert!(w[0].cost_index() < w[1].cost_index());
         }
-        assert!(SpatialQuality::Ultra.hrtf_taps() <= 128);
+        assert_eq!(qs.map(|q| q.hrtf_taps()), [64, 128, 512, 2048]);
+        assert_eq!(
+            SpatialQuality::Ultra.hrtf_taps(),
+            crate::spatial::hrtf::MAX_HRTF_TAPS
+        );
     }
 
     #[test]

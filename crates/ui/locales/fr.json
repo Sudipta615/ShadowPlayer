@@ -1,4 +1,8 @@
 {
+  "S2C729A4CD6B38EED": "Limité par les données",
+  "S563DF21F5495C90A": "{taps} coefficients · limite du niveau {limit}",
+  "S5EBC2D82B909DB54": "Modèle de tête analytique · sans filtre FIR",
+  "S957946B98655136D": "Le niveau de qualité limite la longueur du filtre HRTF stéréo. Les données plus courtes gardent leur longueur.",
   "S81ECF2D4386B8E84": "Continuer",
   "S7B61EFC2618B8FFE": "Le contournement désactive le volume logiciel et peut lancer la lecture à plein volume. Baissez le volume de votre appareil avant de continuer.",
   "S9B78D1C4B3CAF026": "Délestage automatique requis",
@@ -789,7 +793,6 @@
   "S41E813F1165AB4DE": "1,0x",
   "S421807CFDA51587F": "Retirer de la playlist",
   "S421A71EE7B806BED": "Impossible d'interroger le périphérique de sortie : {error}",
-  "S42351EE90D949E77": "Ordre des harmoniques sphériques et précision de convolution",
   "S423830636E1D1D2D": "Fichiers audio indexés dans la base de données de bibliothèque SQLite locale",
   "S432E9931F963515D": "Afficher les pistes sous forme de liste",
   "S43BDD11700312A00": "Une ligne par profil. Le périphérique est une sous-chaîne insensible à la casse (vide ou * correspond à tous les périphériques) ; la fréquence 0 correspond à toute fréquence. Les chemins sont séparés par des points-virgules : un FIR par canal, ou un WAV multicanal. La latence correspond au délai déjà présent dans le profil.",

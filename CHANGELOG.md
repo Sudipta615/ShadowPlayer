@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.13] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Show the prepared stereo HRTF rate, effective filter length and tier limit, including analytic and dataset-limited rendering.
+
 ## [0.37.12] - 2026-12-20
 
 *Released with audio-engine 1.18.4.*

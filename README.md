@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.37.12-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.37.13-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -90,6 +90,10 @@ its own README, test matrix, and C ABI.
 - **Pure Direct.** Lower your hardware volume before confirming bypass.
   Software attenuation is disabled. Toggle again or restart the player to
   restore the previous DSP chain. The Output settings switch is persistent.
+- **Stereo spatial rendering.** The spherical model uses analytic cues.
+  Synthetic KEMAR uses a 64-tap filter at every quality tier. Spatial settings
+  show the prepared profile, sample rate and actual filter length. A higher
+  tier only extends the filter when the dataset contains more taps.
 - **Format coverage from the engine.** FLAC, ALAC, WAV, AIFF, MP3, AAC, Ogg
   Vorbis, Opus, WavPack, DSD, CUE sheets, and the rest of the engine's decoders.
 - **ReplayGain and EBU R128.** Read from tags, from the on-disk loudness cache,

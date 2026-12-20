@@ -233,8 +233,14 @@ pub struct EngineSettings {
     // ── Spatial ───────────────────────────────────────────────────────
     pub spatial_enabled: bool,
     pub spatial_quality: config::SpatialQuality,
-    /// Active HRTF dataset id, when one is loaded.
+    /// Profile applied to the stereo renderer, including analytic models.
     pub hrtf_profile: Option<String>,
+    /// Prepared stereo filter length, zero for the analytic model.
+    pub hrtf_taps: usize,
+    /// Maximum filter length of the applied quality tier.
+    pub hrtf_tap_limit: usize,
+    /// Sample rate of the prepared stereo head model.
+    pub hrtf_rate_hz: u32,
 
     // ── Mix bus ───────────────────────────────────────────────────────
     /// Configured mix-bus slot count (the primary stream plus lanes).
@@ -320,6 +326,9 @@ impl Default for EngineSettings {
             spatial_enabled: false,
             spatial_quality: config::SpatialQuality::default(),
             hrtf_profile: None,
+            hrtf_taps: 0,
+            hrtf_tap_limit: 0,
+            hrtf_rate_hz: 0,
 
             mix_slots: 2,
             input_mutes: Vec::new(),
@@ -523,7 +532,18 @@ impl crate::engine::AudioEngine {
                 .unwrap_or(false),
 
             spatial_enabled: ctl.spatial_enabled(),
-            spatial_quality: cfg.spatial.quality,
+            spatial_quality: match graph.spatial().quality() {
+                crate::spatial::SpatialQuality::Low => config::SpatialQuality::Low,
+                crate::spatial::SpatialQuality::Medium => config::SpatialQuality::Medium,
+                crate::spatial::SpatialQuality::High => config::SpatialQuality::High,
+                crate::spatial::SpatialQuality::Ultra => config::SpatialQuality::Ultra,
+            },
+            hrtf_taps: graph.spatial().realized_hrtf_taps(),
+            hrtf_tap_limit: graph.spatial().quality().hrtf_taps(),
+            hrtf_rate_hz: graph
+                .spatial()
+                .active_hrtf_profile()
+                .map_or(0, |p| p.sampling_rate),
             hrtf_profile: graph.spatial().active_hrtf_profile().map(|p| p.id.clone()),
 
             mix_slots: cfg.mix_slots,

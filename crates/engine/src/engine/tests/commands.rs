@@ -1792,3 +1792,25 @@ fn bit_perfect_request_does_not_certify_unverified_output() {
     engine.process_commands(Some(EngineCommand::SetBitPerfect(false)));
     assert!(!handle.bit_perfect());
 }
+
+#[test]
+fn spatial_quality_reports_actual_stereo_taps_and_tier_limits() {
+    use config::SpatialQuality::*;
+    let mut engine = std::mem::ManuallyDrop::new(AudioEngine::new_default().unwrap());
+    assert_eq!(engine.snapshot_settings().hrtf_taps, 0);
+    engine.process_commands(Some(EngineCommand::SetHrtfProfile(
+        "kemar_reference".into(),
+    )));
+    for (quality, limit) in [(Low, 64), (Medium, 128), (High, 512), (Ultra, 2048)] {
+        engine.process_commands(Some(EngineCommand::SetSpatialQuality(quality)));
+        let report = engine.snapshot_settings();
+        assert_eq!(report.hrtf_taps, 64);
+        assert_eq!(report.hrtf_tap_limit, limit);
+        assert_eq!(report.spatial_quality, quality);
+        assert_eq!(report.hrtf_rate_hz, engine.output_sample_rate);
+    }
+    engine.process_commands(Some(EngineCommand::SetHrtfProfile(
+        "spherical_model".into(),
+    )));
+    assert_eq!(engine.snapshot_settings().hrtf_taps, 0);
+}

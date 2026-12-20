@@ -516,7 +516,7 @@ pub const INFO_SPATIAL_HRTF: InfoBoxContent = InfoBoxContent {
     title: "Binaural HRTF Spatialization",
     subtitle: "3D Acoustic Soundstage Simulation",
     description: "Places the L/R program on a virtual speaker screen and models the head's own acoustics, for speaker-like headphone listening.",
-    technical_note: "The built-in model is analytic: Woodworth interaural delay, a Duda-Martens head-shadow shelf and a pinna elevation notch. A measured HRTF dataset (set by profile ID) replaces it with impulse-response convolution, and the quality tier then selects how many taps that convolution uses. Without a dataset, changing the quality tier does not change the sound.",
+    technical_note: "The spherical model uses analytic delay, head shadow and a pinna notch. Synthetic KEMAR uses a 64-tap filter for direct sound at every tier. Longer datasets can use up to 64, 128, 512 or 2048 taps depending on the tier.",
     recommendation: "Enable on headphones for a natural speaker-like studio listening experience.",
 };
 

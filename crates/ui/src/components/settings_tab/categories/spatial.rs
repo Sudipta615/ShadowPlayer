@@ -164,15 +164,15 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
             setting_item_with_info(
                 ui,
                 tr!("Spatial Synthesis Quality"),
-                tr!("Spherical harmonics order and convolution precision"),
+                tr!("The quality tier sets the maximum stereo HRTF filter length. Shorter datasets keep their original length."),
                 Some(&crate::components::info_box::INFO_SPATIAL_HRTF),
                 theme,
                 |ui| {
                     let options = [
                         (SpatialQuality::Low, "Low"),
                         (SpatialQuality::Medium, "Medium"),
-                        (SpatialQuality::High, "High (Recommended)"),
-                        (SpatialQuality::Ultra, "Ultra High-Res"),
+                        (SpatialQuality::High, "High"),
+                        (SpatialQuality::Ultra, "Ultra"),
                     ];
                     if segment_picker(ui, &mut state.spatial_quality, &options, theme) {
                         actions.spatial_quality_changed = Some(state.spatial_quality);
@@ -205,8 +205,20 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
                 },
             );
 
-            if let Some(id) = extra.engine_settings.and_then(|s| s.hrtf_profile.as_deref()) {
-                badge_label(ui, format!("{} · HRTF · {id}", tr!("Active")), theme);
+            if let Some(live) = extra.engine_settings {
+                if let Some(id) = live.hrtf_profile.as_deref() {
+                    ui.horizontal_wrapped(|ui| {
+                        badge_label(ui, format!("HRTF · {id} · {} Hz", live.hrtf_rate_hz), theme);
+                        if live.hrtf_taps == 0 {
+                            ui.label(tr!("Analytic head model · no FIR filter"));
+                        } else {
+                            ui.label(tr_args!("{taps} taps · tier limit {limit}", "taps" => live.hrtf_taps, "limit" => live.hrtf_tap_limit));
+                            if live.hrtf_taps < live.hrtf_tap_limit {
+                                ui.label(tr!("Limited by the dataset"));
+                            }
+                        }
+                    });
+                }
             }
 
             setting_item_with_info(
