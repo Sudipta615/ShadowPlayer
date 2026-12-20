@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.16] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Show listening guidance while idle and hide unavailable track actions, seek controls and placeholder waveform data.
+
 ## [0.37.15] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

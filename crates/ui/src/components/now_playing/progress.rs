@@ -23,7 +23,7 @@ impl<'a> NowPlayingCard<'a> {
         };
         let time_gap = 8.0;
         let bar_width = (ui.available_width() - (time_label_w * 2.0 + time_gap * 2.0)).max(60.0);
-        if !compact {
+        if !compact && self.waveform.is_some_and(|p| !p.is_empty()) {
             let progress = if self.duration_secs > 0.0 {
                 (self.position_secs / self.duration_secs) as f32
             } else {
@@ -43,6 +43,9 @@ impl<'a> NowPlayingCard<'a> {
             ui.add_space(3.0);
         }
 
+        if self.format_str.is_none() {
+            return;
+        }
         // 4. Progress Scrubber Row (Elapsed - Bar - Total)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(time_gap, 0.0);

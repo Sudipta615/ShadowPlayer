@@ -24,6 +24,9 @@ impl<'a> NowPlayingCard<'a> {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(self.theme.space_xl, 0.0);
 
+                if self.format_str.is_none() {
+                    return;
+                }
                 // Menu button - opens Track Properties
                 let (menu_rect, menu_resp) =
                     ui.allocate_exact_size(Vec2::new(20.0, 20.0), Sense::click());

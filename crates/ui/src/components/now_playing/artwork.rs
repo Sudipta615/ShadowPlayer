@@ -10,7 +10,12 @@ impl<'a> NowPlayingCard<'a> {
         // The artwork scales with the width the card has, instead of
         // jumping between three fixed sizes, so the card keeps its
         // proportions at every window size.
-        let art_size = Vec2::splat((ui.available_width() * 0.30).clamp(64.0, 170.0));
+        let limit = if self.format_str.is_some() {
+            170.0
+        } else {
+            120.0
+        };
+        let art_size = Vec2::splat((ui.available_width() * 0.30).clamp(64.0, limit));
         let (art_rect, _) = ui.allocate_exact_size(art_size, Sense::hover());
         let painter = ui.painter_at(art_rect);
 
