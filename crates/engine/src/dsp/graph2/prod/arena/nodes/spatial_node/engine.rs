@@ -66,6 +66,8 @@ impl SpatialNode {
         // The graph only calls `DspNode::prepare` on rate changes, so the
         // node prepares its renderer eagerly at construction (control path).
         node.prepare(sample_rate.max(1.0), 2);
+        // Preserve the analytic sound of a fresh node and report that same model.
+        node.set_hrtf_profile("spherical_model");
         node
     }
 

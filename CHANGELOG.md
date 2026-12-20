@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.9] - 2026-12-20
+
+*Released with audio-engine 1.18.2.*
+
+### Fixed
+- Report the analytic spherical head model used by default and initialize it at the session sample rate.
+
 ## [0.37.8] - 2026-12-20
 
 *Released with audio-engine 1.18.1.*

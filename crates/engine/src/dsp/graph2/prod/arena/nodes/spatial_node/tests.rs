@@ -883,3 +883,25 @@ fn program_gain_automation_reduces_a_program_object() {
     assert!(back > reduced, "automation cleared restores energy");
     assert!((back - full).abs() < 0.05 * full.max(1.0));
 }
+
+#[test]
+fn default_hrtf_matches_explicit_spherical_output_at_each_rate() {
+    for rate in [44100.0, 48000.0, 96000.0, 192000.0] {
+        let render = |explicit: bool| {
+            let mut node = SpatialNode::new(rate);
+            if explicit {
+                assert!(node.set_hrtf_profile("spherical_model"));
+            }
+            assert_eq!(node.active_hrtf_profile().unwrap().id, "spherical_model");
+            assert!(!node.binaural.has_dataset());
+            node.set_enabled(true);
+            let mut left = [0.0; 512];
+            let mut right = [0.0; 512];
+            left[0] = 0.5;
+            node.process_block_f32(&mut [&mut left, &mut right]);
+            assert!(left.iter().any(|s| s.abs() > 0.01));
+            [left, right]
+        };
+        assert_eq!(render(false), render(true));
+    }
+}
