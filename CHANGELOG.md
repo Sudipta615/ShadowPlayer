@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.5] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Give lane gain and pan distinct responsive rows and reserve room for values so the mixer and following cards stay inside Settings.
+
 ## [0.43.4] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

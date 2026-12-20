@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.43.5" date="2026-12-21">
+      <description><p>Give lane gain and pan distinct responsive rows and reserve room for values so the mixer and following cards stay inside Settings.</p></description>
+    </release>
     <release version="0.43.4" date="2026-12-21">
       <description><p>Keep theme selection in Themes and Appearance and remove the duplicate Library card.</p></description>
     </release>
