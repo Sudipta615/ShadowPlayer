@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show the stereo spread on the room radar, support click and keyboard positioning and isolate canvas arrow keys from playback shortcuts.
+
 ## [0.41.0] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

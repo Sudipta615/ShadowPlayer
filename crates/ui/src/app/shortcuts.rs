@@ -15,7 +15,11 @@ impl ShadowPlayerApp {
     ///   "moon" into the search box would mute the player.
     pub(super) fn handle_global_shortcuts(&mut self, ctx: &egui::Context) {
         let text_focused = ctx.text_edit_focused();
-        let widget_focused = ctx.memory(|m| m.focused()).is_some();
+        let focused = ctx.memory(|m| m.focused());
+        let widget_focused = focused.is_some();
+        let canvas_focused = focused.is_some_and(|id| {
+            ctx.data(|d| d.get_temp::<bool>(id.with("canvas_keys")).unwrap_or(false))
+        });
         // The track list owns the arrow keys while one of its rows holds
         // egui focus (a row is focused by clicking it). Everywhere else
         // the arrows keep their volume/seek meanings, and sliders/text
@@ -177,6 +181,9 @@ impl ShadowPlayerApp {
                 };
                 self.coordinator.set_repeat_mode(next_mode);
                 self.settings_dirty = true;
+            }
+            if canvas_focused {
+                return;
             }
             if i.key_pressed(egui::Key::ArrowLeft) {
                 let cur = self.session.position_secs_compensated();

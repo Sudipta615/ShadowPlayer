@@ -96,16 +96,17 @@ pub(in crate::components::settings_tab) fn render_spatial_category(
                     state.listener_yaw_deg,
                     theme,
                 )
-                .room_dimensions(state.room_width, state.room_depth)
+                .half_width(state.screen_half_w).room_dimensions(state.room_width, state.room_depth)
                 .size(Vec2::new(ui.available_width().min(480.0), 240.0))
                 .show(ui);
 
-                if radar_resp.changed {
+                ui.label(egui::RichText::new(tr!("Click or drag to aim. Arrow keys adjust, Shift for 1°, Home to reset.")).color(theme.text_secondary));
+if radar_resp.changed {
                     actions.spatial_screen_changed = true;
                 }
             });
 
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xl, 0.0);
                 badge_label(
                     ui,

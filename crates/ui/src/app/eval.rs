@@ -63,6 +63,9 @@ impl ShadowPlayerApp {
                 if let Ok(cat_str) = std::env::var("SHADOWPLAYER_EVAL_SETTINGS_CAT") {
                     match cat_str.as_str() {
                         "spatial" => {
+                            if std::env::var_os("SHADOWPLAYER_EVAL_RADAR").is_some() {
+                                self.dsp_state.settings_tab.spatial_enabled = true;
+                            }
                             self.dsp_state.settings_tab.active_category =
                                 crate::components::settings_tab::SettingsCategory::Spatial
                         }

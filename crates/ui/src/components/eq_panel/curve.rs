@@ -26,6 +26,7 @@ pub(super) fn render_spline_eq_canvas(
 
     let (canvas_rect, canvas_resp) =
         ui.allocate_exact_size(Vec2::new(avail_w, canvas_h), Sense::click_and_drag());
+    crate::widgets::canvas_keys(&canvas_resp);
     canvas_resp.widget_info(|| {
         egui::WidgetInfo::labeled(
             egui::Role::Slider,

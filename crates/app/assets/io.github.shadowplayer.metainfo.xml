@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.42.0" date="2026-12-20">
+      <description><p>Show the stereo spread on the room radar, support click and keyboard positioning and isolate canvas arrow keys from playback shortcuts.</p></description>
+    </release>
     <release version="0.41.0" date="2026-12-20">
       <description><p>Compare graphic EQ gain curves with A/B controls, connect slider gains visually and keep curve undo scoped to the current layout.</p></description>
     </release>
