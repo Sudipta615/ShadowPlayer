@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.6" date="2026-12-20">
+      <description><p>Report bit-perfect playback only after output verification and distinguish requested bypass in Settings.</p></description>
+    </release>
     <release version="0.37.5" date="2026-12-20">
       <description><p>Restore the DSP chain when toggling Pure Direct off on unverified output.</p></description>
     </release>

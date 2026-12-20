@@ -1782,3 +1782,13 @@ fn test_recommended_tick_wait_pacing() {
         std::time::Duration::from_millis(1)
     );
 }
+
+#[test]
+fn bit_perfect_request_does_not_certify_unverified_output() {
+    let mut engine = std::mem::ManuallyDrop::new(AudioEngine::new_default().unwrap());
+    let handle = engine.handle();
+    engine.process_commands(Some(EngineCommand::SetBitPerfect(true)));
+    assert!(!handle.bit_perfect());
+    engine.process_commands(Some(EngineCommand::SetBitPerfect(false)));
+    assert!(!handle.bit_perfect());
+}

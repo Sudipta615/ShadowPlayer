@@ -23,12 +23,12 @@ pub(in crate::components::settings_tab) fn render_output_category(
 ) {
     // Card 1: Bit-Perfect Audiophile Mode Banner Card
     let bp_border = if state.bit_perfect {
-        theme.bit_perfect_green
+        theme.accent
     } else {
         theme.border_card
     };
     let bp_fill = if state.bit_perfect {
-        theme.bit_perfect_green.gamma_multiply(0.12)
+        theme.accent.gamma_multiply(0.12)
     } else {
         theme.bg_card
     };
@@ -51,13 +51,13 @@ pub(in crate::components::settings_tab) fn render_output_category(
             ui.painter_at(icon_rect).rect_filled(
                 icon_rect,
                 CornerRadius::same(theme.radius_md),
-                if state.bit_perfect { theme.bit_perfect_green } else { theme.bg_pill },
+                if state.bit_perfect { theme.accent } else { theme.bg_pill },
             );
             crate::components::icons::draw_speaker(
                 ui,
                 icon_rect.shrink2(Vec2::splat(6.0)),
                 if state.bit_perfect {
-                    crate::theme::on_fill(theme.bit_perfect_green)
+                    crate::theme::on_fill(theme.accent)
                 } else {
                     theme.accent_highlight
                 },
@@ -71,7 +71,7 @@ pub(in crate::components::settings_tab) fn render_output_category(
                         egui::RichText::new(tr!("Audiophile Bit-Perfect Direct Stream"))
                             .font(crate::theme::font(15.0))
                             .strong()
-                            .color(if state.bit_perfect { theme.bit_perfect_green } else { theme.text_primary }),
+                            .color(if state.bit_perfect { theme.accent } else { theme.text_primary }),
                     );
                     crate::components::info_box::render_info_icon_button(
                         ui,
@@ -83,9 +83,9 @@ pub(in crate::components::settings_tab) fn render_output_category(
                 ui.label(
                     egui::RichText::new(
                         if state.bit_perfect {
-                            "ACTIVE: Bypassing all OS audio mixers, EQ, resampling, and digital attenuation. Audio stream delivered byte-for-byte to your DAC."
+                            "Bypass requested. Check the live output report to verify bit-perfect playback."
                         } else {
-                            "Enable to guarantee 100% bit-exact transmission to external DACs (disables DSP, EQ, and software volume)."
+                            "Request DSP bypass and disable software volume. Output depends on your device and source."
                         }
                     )
                     .font(crate::theme::font(11.5))

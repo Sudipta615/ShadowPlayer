@@ -97,12 +97,16 @@ impl ShadowPlayerApp {
                     // Right-to-left reads back to front, so these
                     // land to the left of the actions.
                     if !is_help_view {
-                        let bit_perfect = self.dsp_state.settings_tab.bit_perfect;
+                        let bit_perfect = self.session.bit_perfect();
                         crate::components::page::status_pill(
                             ui,
                             &self.theme,
                             if bit_perfect {
                                 "Bit-Perfect"
+                            } else if self.dsp_state.is_pure_direct() {
+                                "Pure Direct"
+                            } else if self.dsp_state.settings_tab.bit_perfect {
+                                "Unverified"
                             } else {
                                 "DSP Active"
                             },

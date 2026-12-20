@@ -178,7 +178,9 @@ impl AudioEngine {
                             .to_string(),
                     )
                 };
-                pb.bit_perfect = true;
+                // A request invalidates the previous verdict. Only the tick's
+                // negotiated output report can confirm bit-perfect delivery.
+                pb.bit_perfect = false;
             });
         } else {
             self.write_playback_info(|pb| {

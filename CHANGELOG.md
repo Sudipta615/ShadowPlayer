@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.6] - 2026-12-20
+
+*Released with audio-engine 1.18.1.*
+
+### Fixed
+- Report bit-perfect playback only after output verification and distinguish requested bypass in Settings.
+
 ## [0.37.5] - 2026-12-20
 
 *Released with audio-engine 1.18.0.*
