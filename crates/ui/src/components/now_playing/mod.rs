@@ -162,7 +162,9 @@ impl<'a> NowPlayingCard<'a> {
 fn control_feedback(
     ui: &eframe::egui::Ui,
     response: &eframe::egui::Response,
-    accent: eframe::egui::Color32,
+    // The accessible hit area can be as tall as the entire row.
+    face: egui::Rect,
+    theme: &Theme,
 ) {
     use eframe::egui::{CursorIcon, Stroke, StrokeKind};
     if response.hovered() {
@@ -171,10 +173,49 @@ fn control_feedback(
     if response.has_focus() || response.hovered() {
         let width = if response.has_focus() { 2.0 } else { 1.0 };
         ui.painter().rect_stroke(
-            response.rect.expand(1.0),
-            5.0,
-            Stroke::new(width, accent),
-            StrokeKind::Outside,
+            face,
+            CornerRadius::same(theme.radius_sm),
+            Stroke::new(width, theme.accent_highlight),
+            StrokeKind::Inside,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timer_hover_stays_on_the_button_face() {
+        for theme in [Theme::dark(), Theme::light()] {
+            let ctx = egui::Context::default();
+            let mut face = egui::Rect::NOTHING;
+            let mut draw = |ui: &mut Ui| {
+                let (slot, response) =
+                    ui.allocate_exact_size(Vec2::new(28., 48.), egui::Sense::click());
+                face = egui::Rect::from_center_size(slot.center(), Vec2::splat(26.));
+                control_feedback(ui, &response, face, &theme);
+                face
+            };
+            let mut target = egui::Pos2::ZERO;
+            ctx.run_ui(Default::default(), |ui| target = draw(ui).center())
+                .textures_delta
+                .clear();
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    events: vec![egui::Event::PointerMoved(target)],
+                    ..Default::default()
+                },
+                |ui| {
+                    draw(ui);
+                },
+            );
+            output.textures_delta.clear();
+            assert!(output.shapes.iter().any(|s| matches!(
+             &s.shape, egui::Shape::Rect(r)
+             if r.rect == face && r.stroke.color == theme.accent_highlight
+             && r.stroke_kind == egui::StrokeKind::Inside
+            )));
+        }
     }
 }

@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.1] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Fit hover and focus outlines to visible player buttons while preserving their larger click targets and themed play button shape.
+
 ## [0.43.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

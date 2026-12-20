@@ -36,7 +36,7 @@ impl<'a> NowPlayingCard<'a> {
                     self.theme.text_secondary
                 };
                 crate::components::icons::draw_more_menu(ui, menu_rect, menu_col);
-                control_feedback(ui, &menu_resp, self.theme.accent_highlight);
+                control_feedback(ui, &menu_resp, menu_rect.expand(2.0), self.theme);
                 menu_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
@@ -66,7 +66,7 @@ impl<'a> NowPlayingCard<'a> {
                     "Add to favorites"
                 });
 
-                control_feedback(ui, &heart_resp, self.theme.accent_highlight);
+                control_feedback(ui, &heart_resp, heart_rect.expand(2.0), self.theme);
                 heart_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
