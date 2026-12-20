@@ -129,9 +129,6 @@ impl ShadowPlayerApp {
             }
         }
 
-        if std::mem::take(&mut self.app_state.playback.queue_loudness_requested) {
-            self.open_loudness_inspector();
-        }
         self.save_queue_as_playlist_if_requested();
     }
 

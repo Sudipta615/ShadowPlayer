@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.3] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Remove the duplicate track details dropdown from the queue while keeping properties accessible from Now Playing.
+
 ## [0.43.2] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

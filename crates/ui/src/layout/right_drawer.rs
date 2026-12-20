@@ -61,14 +61,6 @@ pub fn render_right_drawer(
             if right_action.history {
                 app_state.modals.listening_modal.open();
             }
-            if right_action.properties {
-                app_state.modals.track_properties_track = current_track.cloned();
-                app_state.modals.track_properties_open = true;
-            }
-            if right_action.signal {
-                app_state.modals.bit_perfect_modal_open = true;
-            }
-            app_state.playback.queue_loudness_requested |= right_action.loudness;
             if right_action.save_lyrics {
                 if let Some(track) = current_track {
                     match lyrics_service.save_sidecar(track, &app_state.lyrics_editor.draft) {
