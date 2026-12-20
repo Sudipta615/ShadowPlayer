@@ -6,6 +6,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.8] - 2026-12-20
+
+*Released with audio-engine 1.18.1.*
+
+### Fixed
+- Save settings in one background transaction, retry failed writes and flush the latest edits on exit.
+
+## [0.37.7] - 2026-12-20
+
+*Released with audio-engine 1.18.1.*
+
+### Fixed
+- Confirm bypass before disabling software volume, avoid forcing hardware gain to maximum and preserve the listening profile across restarts.
+
+## [0.37.6] - 2026-12-20
+
+*Released with audio-engine 1.18.1.*
+
+### Fixed
+- Report bit-perfect playback only after output verification and distinguish requested bypass in Settings.
+
+## [0.37.5] - 2026-12-20
+
+*Released with audio-engine 1.18.0.*
+
+### Fixed
+- Restore the DSP chain when toggling Pure Direct off on unverified output.
+
 ## [0.37.4] - 2026-12-16
 
 *Released with audio-engine 1.18.0. The player and the engine are versioned

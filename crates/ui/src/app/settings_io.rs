@@ -264,7 +264,8 @@ impl ShadowPlayerApp {
         self.ui_scale_grace = 2;
     }
 
-    pub fn save_persisted_settings(&self) {
+    pub fn save_persisted_settings(&self) -> bool {
+        let (eq_persisted, dsp) = self.dsp_state.persisted_chain();
         // 1. Save AppSettings
         let app_settings = domain::models::AppSettings {
             theme_dark: !self.theme.is_light,
@@ -286,7 +287,7 @@ impl ShadowPlayerApp {
             } else {
                 Some(self.dsp_state.settings_tab.output_device.clone())
             },
-            bit_perfect_enabled: self.dsp_state.settings_tab.bit_perfect,
+            bit_perfect_enabled: dsp.bit_perfect,
             allow_multiple_instances: self.multi_instance_allowed,
             // Read from the live window, not a fixed pair of numbers: the value
             // written here is what the next launch restores.
@@ -303,85 +304,28 @@ impl ShadowPlayerApp {
             ui_scale: self.dsp_state.settings_tab.ui_scale,
             locale: self.locale.clone(),
         };
-        if let Err(e) = self.repos.settings.save(&app_settings) {
-            log::warn!("Could not persist app settings: {e}");
-        }
-
-        // 2. Save EQ Settings
-        let eq_persisted =
-            crate::components::eq_panel::PersistentEqState::from(&self.dsp_state.eq_panel);
-        if let Ok(json) = serde_json::to_string(&eq_persisted) {
-            if let Err(e) = self.repos.settings.set_value("eq_settings", &json) {
-                log::warn!("Could not save the EQ settings: {e}");
-            }
-        }
-
-        // 3. Save DSP & Settings Tab State
-        match serde_json::to_string(&self.dsp_state.settings_tab) {
-            Ok(json) => {
-                if let Err(e) = self.repos.settings.set_value("dsp_settings", &json) {
-                    log::warn!("Could not save the audio settings: {e}");
-                }
-            }
-            Err(e) => log::warn!("Could not serialize the audio settings: {e}"),
-        }
-
-        // 4. Save imported-file directory list
-        if let Ok(json) = serde_json::to_string(&self.app_state.imported_dirs) {
-            if let Err(e) = self.repos.settings.set_value("imported_file_dirs", &json) {
-                log::warn!("Could not save the imported-file list: {e}");
-            }
-        }
-
-        // 5. Save whole-chain DSP presets
-        if let Ok(json) = serde_json::to_string(&self.dsp_state.settings_tab.chain_presets) {
-            if let Err(e) = self.repos.settings.set_value("chain_presets", &json) {
-                log::warn!("Could not save the chain presets: {e}");
-            }
-        }
-
-        // 6. Save batch-organizer preferences
-        let organize_prefs = crate::modals::OrganizePrefs {
-            pattern: self.organize.pattern.clone(),
-            destination: self.organize.destination.clone(),
-        };
-        if let Ok(json) = serde_json::to_string(&organize_prefs) {
-            if let Err(e) = self.repos.settings.set_value("organize_prefs", &json) {
-                log::warn!("Could not save the organizer preferences: {e}");
-            }
-        }
-
-        // 7. Save CLAP rack presets
-        let clap_prefs = crate::state::clap_rack::ClapRackPrefs {
-            presets: self.dsp_state.clap_rack.presets.clone(),
-            last_library: self.dsp_state.clap_rack.last_library.clone(),
-        };
-        if let Ok(json) = serde_json::to_string(&clap_prefs) {
-            if let Err(e) = self.repos.settings.set_value("clap_rack", &json) {
-                log::warn!("Could not save the CLAP rack presets: {e}");
-            }
-        }
-
-        // 8. Song-table layout (column shares and row density)
-        let table_prefs = crate::components::songs_table::SongTablePrefs {
-            widths: self.app_state.library.column_widths,
-            density: self.app_state.library.row_density,
-            rating_width: self.app_state.library.rating_width,
-            presets: self.app_state.library.column_presets.clone(),
-            active_preset: self.app_state.library.active_column_preset,
-        };
-        if let Ok(json) = serde_json::to_string(&table_prefs) {
-            if let Err(e) = self.repos.settings.set_value("song_table_prefs", &json) {
-                log::warn!("Could not save the song-table layout: {e}");
-            }
-        }
-
-        // 9. Speaker setup & acoustic alignment state
-        if let Ok(json) = serde_json::to_string(&self.app_state.modals.speaker_setup_modal) {
-            if let Err(e) = self.repos.settings.set_value("speaker_setup_state", &json) {
-                log::warn!("Could not save the speaker setup state: {e}");
-            }
-        }
+        self.settings_writer.submit(settings_writer::Snapshot {
+            app: app_settings,
+            eq: eq_persisted,
+            dsp,
+            dirs: self.app_state.imported_dirs.clone(),
+            organize: crate::modals::OrganizePrefs {
+                pattern: self.organize.pattern.clone(),
+                destination: self.organize.destination.clone(),
+            },
+            rack: crate::state::clap_rack::ClapRackPrefs {
+                presets: self.dsp_state.clap_rack.presets.clone(),
+                last_library: self.dsp_state.clap_rack.last_library.clone(),
+            },
+            table: crate::components::songs_table::SongTablePrefs {
+                widths: self.app_state.library.column_widths,
+                density: self.app_state.library.row_density,
+                rating_width: self.app_state.library.rating_width,
+                presets: self.app_state.library.column_presets.clone(),
+                active_preset: self.app_state.library.active_column_preset,
+            },
+            speakers: self.app_state.modals.speaker_setup_modal.clone(),
+        })
     }
 }
 
@@ -408,19 +352,22 @@ impl ShadowPlayerApp {
     ///
     /// Skips the write while the eval harness is driving the UI, so a
     /// screenshot run never overwrites the real settings file.
-    pub(super) fn persist_settings_if_dirty(&mut self) {
+    pub(super) fn persist_settings_if_dirty(&mut self, ctx: &egui::Context) {
         // Throttle disk writes: a dirty flag set on every frame (e.g. during a
         // volume-slider drag) must not produce dozens of full settings saves per
         // second. Flush at most once a second while dirty; the final flush
-        // happens in `save()` on exit.
+        // happens in `on_exit()`.
         if eval_holds_persistence() || !self.settings_dirty {
             return;
         }
-        if self.settings_last_save.elapsed() < std::time::Duration::from_secs(1) {
+        let remaining =
+            std::time::Duration::from_secs(1).saturating_sub(self.settings_last_save.elapsed());
+        if !remaining.is_zero() {
+            ctx.request_repaint_after(remaining);
             return;
         }
-        self.save_persisted_settings();
-        self.settings_dirty = false;
+        // Once queued the worker owns retries, even if the UI goes idle.
+        self.settings_dirty = !self.save_persisted_settings();
         self.settings_last_save = std::time::Instant::now();
     }
 

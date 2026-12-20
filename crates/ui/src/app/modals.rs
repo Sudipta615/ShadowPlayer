@@ -1,6 +1,36 @@
 use super::*;
 
 impl ShadowPlayerApp {
+    pub(super) fn render_bypass_warning(&mut self, ctx: &egui::Context) {
+        if !self.dsp_state.awaiting_bypass() {
+            return;
+        }
+        let mut decision = None;
+        let closed = crate::dialog::show_modal(
+            ctx,
+            "bypass_volume",
+            &tr!("Pure Direct"),
+            390.0,
+            &self.theme,
+            |ui| {
+                ui.label(tr!("Bypass disables software volume and may play at full level. Lower your hardware volume before continuing."));
+                ui.horizontal(|ui| {
+                    if ui.button(tr!("Cancel")).clicked() {
+                        decision = Some(false);
+                    }
+                    if ui.button(tr!("Continue")).clicked() {
+                        decision = Some(true);
+                    }
+                });
+            },
+        );
+        if decision.is_some() || closed {
+            let accepted = decision.unwrap_or(false);
+            self.dsp_state.resolve_bypass(&self.session, accepted);
+            self.settings_dirty |= accepted;
+        }
+    }
+
     /// Render the parked destructive-action confirmation, if any.
     ///
     /// Escape, the backdrop, the close button, and Cancel all mean

@@ -56,8 +56,11 @@ impl DspState {
             // back; otherwise the studio stays flat while bit-perfect is off.
             if !b && self.pure_direct_saved.is_some() {
                 self.exit_pure_direct(session);
+            } else if b {
+                self.settings_tab.bit_perfect = false;
+                self.pending_bypass = Some(BypassRequest::Persistent);
             } else {
-                session.set_bit_perfect(b);
+                Self::disable_bypass(session, session.volume());
             }
         }
         if let Some(b) = s.dither_changed {

@@ -10,6 +10,7 @@ use audio_session::AudioSession;
 /// the user had before the bypass instead of leaving every stage off.
 #[derive(Clone, Copy)]
 struct PureDirectSaved {
+    previous_request: bool,
     eq_enabled: bool,
     eq_mode: audio_session::engine::config::EqMode,
     preamp_db: f32,
@@ -30,6 +31,7 @@ pub struct DspState {
     /// Set while Pure Direct has neutralised the chain; see
     /// [`Self::enter_pure_direct`].
     pure_direct_saved: Option<PureDirectSaved>,
+    pending_bypass: Option<BypassRequest>,
     /// The CLAP plugin rack: its window state and the named preset library.
     pub clap_rack: ClapRackState,
     /// The output devices of the selected backend.
@@ -43,6 +45,13 @@ pub struct DspState {
     pub output_devices_backend: Option<AudioBackend>,
 }
 
+#[derive(Clone, Copy)]
+enum BypassRequest {
+    Temporary,
+    Persistent,
+}
+
+mod bypass;
 mod clap;
 mod eq_actions;
 mod settings_actions;

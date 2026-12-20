@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.37.4-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.37.8-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -87,8 +87,9 @@ its own README, test matrix, and C ABI.
 
 - **Gapless, crossfade, fade, and hard-stop transitions.** Shuffle and repeat
   work with a queue that survives a restart.
-- **Pure Direct.** A one-switch path that bypasses the entire DSP chain, with a
-  modal that names exactly which stages are out of the signal path and why.
+- **Pure Direct.** Lower your hardware volume before confirming bypass.
+  Software attenuation is disabled. Toggle again or restart the player to
+  restore the previous DSP chain. The Output settings switch is persistent.
 - **Format coverage from the engine.** FLAC, ALAC, WAV, AIFF, MP3, AAC, Ogg
   Vorbis, Opus, WavPack, DSD, CUE sheets, and the rest of the engine's decoders.
 - **ReplayGain and EBU R128.** Read from tags, from the on-disk loudness cache,
