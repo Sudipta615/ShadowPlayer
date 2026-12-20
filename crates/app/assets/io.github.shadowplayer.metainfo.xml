@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.12" date="2026-12-20">
+      <description><p>Restore all five creative effects in named DSP chains and expose individual effect overrides per track.</p></description>
+    </release>
     <release version="0.37.11" date="2026-12-20">
       <description><p>Validate HRTF switches before applying them, report failures and display the active head model.</p></description>
     </release>

@@ -11,6 +11,7 @@
 //! - Equalizer: parametric bands, graphic sliders, preamp, auto headroom
 //! - Tone: bass/treble shelves, stereo width, balance
 //! - Dynamics: limiter and multiband compressor
+//! - Creative effects: chorus, flanger, phaser, delay and distortion
 //! - Filters: crossfeed, room/headphone correction
 //! - Mix bus: bass management crossover, LFE, up/down mixing
 //!

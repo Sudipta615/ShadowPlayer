@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.12] - 2026-12-20
+
+*Released with audio-engine 1.18.4.*
+
+### Fixed
+- Restore all five creative effects in named DSP chains and expose individual effect overrides per track.
+
 ## [0.37.11] - 2026-12-20
 
 *Released with audio-engine 1.18.4.*

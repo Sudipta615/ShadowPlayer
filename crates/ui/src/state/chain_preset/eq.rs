@@ -92,6 +92,9 @@ pub struct ChainEq {
     pub correction_enabled: bool,
     pub correction_depth: f32,
     pub correction_ir_path: String,
+    /// Older chains did not save the insert. Start them with all effects off.
+    #[serde(default)]
+    pub fx: audio_session::engine::config::FxConfig,
 }
 
 impl Default for ChainEq {
@@ -157,6 +160,7 @@ impl ChainEq {
             correction_enabled: panel.correction_enabled,
             correction_depth: panel.correction_depth,
             correction_ir_path: panel.correction_ir_path.clone(),
+            fx: panel.fx,
         }
     }
 
@@ -246,6 +250,7 @@ impl ChainEq {
 
         panel.correction_enabled = self.correction_enabled;
         panel.correction_depth = self.correction_depth;
+        panel.fx = self.fx;
         panel.correction_draft = None;
         panel.correction_ir_path = self.correction_ir_path.clone();
     }
@@ -287,6 +292,9 @@ impl ChainEq {
         }
         if self.correction_enabled {
             parts.push("correction".to_string());
+        }
+        if self.fx.any_enabled() {
+            parts.push(tr!("Creative Effects"));
         }
         if parts.is_empty() {
             parts.push("flat".to_string());
