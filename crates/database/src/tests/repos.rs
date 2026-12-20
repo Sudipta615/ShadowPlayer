@@ -184,6 +184,40 @@ mod unit {
     }
 
     #[test]
+    fn untagged_tracks_are_browsable_without_hiding_a_real_genre_named_untagged() {
+        let db = Database::in_memory().unwrap();
+        let tracks = TrackRepo::new(db.clone());
+        let genres = GenreRepo::new(db);
+        for (i, tag) in [
+            None,
+            Some(""),
+            Some("   "),
+            Some("Untagged"),
+            Some(" Jazz "),
+            Some("Jazz"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut t = sample_track(
+                TrackId::new(),
+                &format!("/music/{i}.flac"),
+                "Song",
+                "Artist",
+                "Album",
+            );
+            t.genre = tag.map(str::to_owned);
+            tracks.upsert(&t).unwrap();
+        }
+        let rows = genres.list().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows.last().unwrap().track_count, 3);
+        assert_eq!(genres.get_tracks_by_genre("").unwrap().len(), 3);
+        assert_eq!(genres.get_tracks_by_genre("Jazz").unwrap().len(), 2);
+        assert_eq!(genres.get_tracks_by_genre("Untagged").unwrap().len(), 1);
+    }
+
+    #[test]
     fn test_album_artist_genre_and_folder_repos() {
         let db = Database::in_memory().expect("In-memory DB creation failed");
         let track_repo = TrackRepo::new(db.clone());

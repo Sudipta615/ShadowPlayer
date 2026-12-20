@@ -41,6 +41,7 @@ impl<'a> GenresView<'a> {
             open_folders: false,
         };
 
+        let untagged = tr!("Untagged");
         if let Some(sel_name) = self.selected_genre.clone() {
             // ── Genre Detail View ──────────────────────────────────────────
             ui.horizontal(|ui| {
@@ -110,10 +111,14 @@ impl<'a> GenresView<'a> {
                                 .color(self.theme.accent_highlight),
                         );
                         ui.label(
-                            egui::RichText::new(&sel_name)
-                                .font(crate::theme::font(22.0))
-                                .strong()
-                                .color(self.theme.text_primary),
+                            egui::RichText::new(if sel_name.is_empty() {
+                                &untagged
+                            } else {
+                                &sel_name
+                            })
+                            .font(crate::theme::font(22.0))
+                            .strong()
+                            .color(self.theme.text_primary),
                         );
                         ui.label(
                             egui::RichText::new(crate::components::count_label(
@@ -222,23 +227,31 @@ impl<'a> GenresView<'a> {
             } else {
                 // Virtualized like the albums grid: only visible rows
                 // are built, whatever the library size.
-                let card_w = self.theme.card_w;
+                let minimum = self.theme.card_w.max(196.);
                 let card_h = 76.0;
-                let avail_w = ui.available_width();
+                let avail_w = ui.available_width() - ui.spacing().scroll.allocated_width();
                 let gap = self.theme.card_gutter;
-                let cols = ((avail_w + gap) / (card_w + gap)).floor().max(1.0) as usize;
+                let cols = ((avail_w + gap) / (minimum + gap)).floor().max(1.0) as usize;
                 let total_rows = self.genres.len().div_ceil(cols);
-                let row_height = card_h + gap;
+                let row_height = card_h;
 
                 egui::ScrollArea::vertical()
                     .id_salt("genres_grid_scroll")
                     .show_rows(ui, row_height, total_rows, |ui, row_range| {
+                        let card_w = ((ui.available_width() + gap) / cols as f32 - gap)
+                            .floor()
+                            .max(1.0);
                         for row_idx in row_range {
                             let start = row_idx * cols;
                             let end = (start + cols).min(self.genres.len());
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(gap, 0.0);
                                 for genre in &self.genres[start..end] {
+                                    let title = if genre.name.is_empty() {
+                                        untagged.as_str()
+                                    } else {
+                                        genre.name.as_str()
+                                    };
                                     let (rect, resp) = ui.allocate_exact_size(
                                         Vec2::new(card_w, card_h),
                                         Sense::click(),
@@ -247,15 +260,12 @@ impl<'a> GenresView<'a> {
                                         egui::WidgetInfo::labeled(
                                             egui::Role::Button,
                                             true,
-                                            format!(
-                                                "Genre {}, {} songs",
-                                                genre.name, genre.track_count
-                                            ),
+                                            format!("Genre {}, {} songs", title, genre.track_count),
                                         )
                                     });
                                     let p = ui.painter_at(rect);
 
-                                    let bg = if resp.hovered() {
+                                    let bg = if resp.hovered() || resp.has_focus() {
                                         self.theme.bg_card_hover
                                     } else {
                                         self.theme.bg_card
@@ -283,26 +293,35 @@ impl<'a> GenresView<'a> {
                                         self.theme.accent_warm,
                                     );
 
-                                    p.text(
-                                        Pos2::new(rect.min.x + 52.0, cy - 8.0),
-                                        egui::Align2::LEFT_CENTER,
-                                        &genre.name,
-                                        crate::theme::font(14.0),
+                                    let text_w = (rect.width() - 64.).max(1.);
+                                    let name = crate::components::text::truncated_galley(
+                                        &p,
+                                        title,
+                                        crate::theme::font(14.),
                                         self.theme.text_primary,
+                                        text_w,
                                     );
-
-                                    p.text(
-                                        Pos2::new(rect.min.x + 52.0, cy + 10.0),
-                                        egui::Align2::LEFT_CENTER,
+                                    if name.elided {
+                                        resp.clone().on_hover_text(title);
+                                    }
+                                    let count = crate::components::text::truncated_galley(
+                                        &p,
                                         crate::components::count_label(
                                             genre.track_count as usize,
                                             "song",
                                             "songs",
                                         ),
-                                        crate::theme::font(11.5),
-                                        self.theme.text_muted,
+                                        crate::theme::font(12.),
+                                        self.theme.text_secondary,
+                                        text_w,
                                     );
-
+                                    for (galley, y) in [(name, cy - 9.), (count, cy + 10.)] {
+                                        p.galley(
+                                            Pos2::new(rect.left() + 52., y - galley.size().y * 0.5),
+                                            galley,
+                                            self.theme.text_primary,
+                                        );
+                                    }
                                     if resp.clicked() {
                                         *self.selected_genre = Some(genre.name.clone());
                                     }

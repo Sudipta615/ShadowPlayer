@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.44.1" date="2026-12-21">
+      <description><p>Fit genre tiles to the available space, provide full names on hover and group tracks with missing genre tags under Untagged.</p></description>
+    </release>
     <release version="0.44.0" date="2026-12-21">
       <description><p>Add explicit Download and Install alongside verified downloads, with package-aware Linux installation and native installer handoff on Windows and macOS.</p></description>
     </release>

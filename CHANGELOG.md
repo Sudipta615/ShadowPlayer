@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.1] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Fit genre tiles to the available space, provide full names on hover and group tracks with missing genre tags under Untagged.
+
 ## [0.44.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*
