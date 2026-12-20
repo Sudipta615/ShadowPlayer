@@ -1,6 +1,6 @@
 //! The NOW PLAYING tag row: properties menu and favourite toggle.
 
-use super::{NowPlayingCard, NowPlayingEvents};
+use super::{control_feedback, NowPlayingCard, NowPlayingEvents};
 use eframe::egui::{self, Sense, Ui, Vec2};
 
 impl<'a> NowPlayingCard<'a> {
@@ -15,9 +15,9 @@ impl<'a> NowPlayingCard<'a> {
             if !dense {
                 ui.label(
                     egui::RichText::new(tr!("NOW PLAYING"))
-                        .font(crate::theme::font(11.0))
+                        .font(crate::theme::font(12.0))
                         .strong()
-                        .color(self.theme.text_muted),
+                        .color(self.theme.text_secondary),
                 );
             }
 
@@ -33,6 +33,7 @@ impl<'a> NowPlayingCard<'a> {
                     self.theme.text_secondary
                 };
                 crate::components::icons::draw_more_menu(ui, menu_rect, menu_col);
+                control_feedback(ui, &menu_resp, self.theme.accent_highlight);
                 menu_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
@@ -53,7 +54,7 @@ impl<'a> NowPlayingCard<'a> {
                 let heart_color = if self.is_favorite {
                     self.theme.accent_warm
                 } else {
-                    self.theme.text_muted
+                    self.theme.text_secondary
                 };
                 crate::components::icons::draw_heart(ui, heart_rect, heart_color, self.is_favorite);
                 let _ = heart_resp.clone().on_hover_text(if self.is_favorite {
@@ -62,6 +63,7 @@ impl<'a> NowPlayingCard<'a> {
                     "Add to favorites"
                 });
 
+                control_feedback(ui, &heart_resp, self.theme.accent_highlight);
                 heart_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,

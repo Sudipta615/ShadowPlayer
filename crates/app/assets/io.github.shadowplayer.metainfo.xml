@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.15" date="2026-12-20">
+      <description><p>Improve contrast for song headers and playback metadata, widen long timestamps and show hover and keyboard focus on player controls.</p></description>
+    </release>
     <release version="0.37.14" date="2026-12-20">
       <description><p>Reserve space for standalone volume below the library, settings and narrow queue overlay.</p></description>
     </release>

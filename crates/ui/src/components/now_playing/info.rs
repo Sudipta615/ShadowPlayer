@@ -42,7 +42,7 @@ impl<'a> NowPlayingCard<'a> {
                 ui,
                 self.album,
                 crate::theme::font(12.5),
-                self.theme.text_muted,
+                self.theme.text_secondary,
                 self.theme.bg_card,
             );
         }

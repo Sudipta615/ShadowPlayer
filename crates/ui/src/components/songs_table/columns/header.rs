@@ -113,8 +113,8 @@ pub(crate) fn render_header(
         Pos2::new(header_rect.min.x + cols.num_x + 42.0, header_y),
         egui::Align2::LEFT_CENTER,
         "#",
-        crate::theme::font(11.8),
-        theme.text_muted,
+        crate::theme::font(12.0),
+        theme.text_secondary,
     );
     if num_h_resp
         .on_hover_text(tr!(Msg::SC5E23A32409C57E6))
@@ -149,9 +149,9 @@ pub(crate) fn render_header(
     let title_col = if current_sort == SortField::Title {
         theme.accent_highlight
     } else {
-        theme.text_muted
+        theme.text_secondary
     };
-    let title_label = hp.layout_no_wrap("TITLE".to_string(), crate::theme::font(11.8), title_col);
+    let title_label = hp.layout_no_wrap("TITLE".to_string(), crate::theme::font(12.0), title_col);
     let title_label_w = title_label.size().x;
     hp.galley(
         Pos2::new(
@@ -188,13 +188,13 @@ pub(crate) fn render_header(
         let header_col = if is_sorted {
             theme.accent_highlight
         } else {
-            theme.text_muted
+            theme.text_secondary
         };
         let salt = format!("hdr_col_{:?}", span.column);
         let resp = header_cell(ui, &salt, &span.column.label(), span.x, span.w);
         let label = hp.layout_no_wrap(
             span.column.label().to_uppercase(),
-            crate::theme::font(11.0),
+            crate::theme::font(12.0),
             header_col,
         );
         let label_w = label.size().x;
@@ -228,7 +228,7 @@ pub(crate) fn render_header(
     let clock_col = if current_sort == SortField::Duration {
         theme.accent_highlight
     } else {
-        theme.text_muted
+        theme.text_secondary
     };
     let clock_icon_rect = Rect::from_center_size(
         Pos2::new(
@@ -250,10 +250,10 @@ pub(crate) fn render_header(
     let rating_col = if current_sort == SortField::Rating {
         theme.accent_highlight
     } else {
-        theme.text_muted
+        theme.text_secondary
     };
     let rating_label =
-        hp.layout_no_wrap("RATING".to_string(), crate::theme::font(11.0), rating_col);
+        hp.layout_no_wrap("RATING".to_string(), crate::theme::font(12.0), rating_col);
     let rating_label_w = rating_label.size().x;
     hp.galley(
         Pos2::new(
@@ -279,7 +279,7 @@ pub(crate) fn render_header(
         ),
         Vec2::new(14.0, 14.0),
     );
-    crate::components::icons::draw_heart(ui, heart_icon_rect, theme.text_muted, false);
+    crate::components::icons::draw_heart(ui, heart_icon_rect, theme.text_secondary, false);
     if heart_resp
         .on_hover_text(tr!(Msg::S5C1B64888710263F))
         .clicked()

@@ -1,6 +1,6 @@
 //! The playback-controls row: transport, utility cluster, and sleep timer.
 
-use super::{NowPlayingCard, NowPlayingEvents, SleepTimerRequest};
+use super::{control_feedback, NowPlayingCard, NowPlayingEvents, SleepTimerRequest};
 use eframe::egui::{self, CornerRadius, Rect, Sense, Stroke, Ui, Vec2};
 
 impl<'a> NowPlayingCard<'a> {
@@ -60,6 +60,7 @@ impl<'a> NowPlayingCard<'a> {
                 } else {
                     "Shuffle — click to turn on"
                 });
+                control_feedback(ui, &shuf_resp, self.theme.accent_highlight);
                 shuf_resp.widget_info(|| {
                     egui::WidgetInfo::selected(
                         egui::Role::Button,
@@ -78,6 +79,7 @@ impl<'a> NowPlayingCard<'a> {
                 let prev_rect = Rect::from_center_size(prev_slot.center(), Vec2::new(22.0, 22.0));
                 crate::components::icons::draw_skip_prev(ui, prev_rect, self.theme.text_primary);
                 let _ = prev_resp.clone().on_hover_text(tr!(Msg::S9C2CFDED8ECFF47F));
+                control_feedback(ui, &prev_resp, self.theme.accent_highlight);
                 prev_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Previous track"))
                 });
@@ -98,6 +100,7 @@ impl<'a> NowPlayingCard<'a> {
                     play_resp
                         .clone()
                         .on_hover_text(if self.is_playing { "Pause" } else { "Play" });
+                control_feedback(ui, &play_resp, self.theme.accent_highlight);
                 play_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
@@ -115,6 +118,7 @@ impl<'a> NowPlayingCard<'a> {
                 let next_rect = Rect::from_center_size(next_slot.center(), Vec2::new(22.0, 22.0));
                 crate::components::icons::draw_skip_next(ui, next_rect, self.theme.text_primary);
                 let _ = next_resp.clone().on_hover_text(tr!(Msg::SDC4932D8AABB325F));
+                control_feedback(ui, &next_resp, self.theme.accent_highlight);
                 next_resp.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Next track"))
                 });
@@ -137,6 +141,7 @@ impl<'a> NowPlayingCard<'a> {
                 } else {
                     "Repeat — click to repeat all"
                 });
+                control_feedback(ui, &rep_resp, self.theme.accent_highlight);
                 rep_resp.widget_info(|| {
                     egui::WidgetInfo::selected(
                         egui::Role::Button,
@@ -185,6 +190,7 @@ impl<'a> NowPlayingCard<'a> {
                     );
                     let icon_rect = eq_rect.shrink2(Vec2::new(3.5, 3.5));
                     crate::components::icons::draw_equalizer_sliders(ui, icon_rect, icon_color);
+                    control_feedback(ui, &eq_resp, self.theme.accent_highlight);
                     eq_resp.widget_info(|| {
                         egui::WidgetInfo::selected(
                             egui::Role::Button,
@@ -232,6 +238,7 @@ impl<'a> NowPlayingCard<'a> {
                         ap_rect.shrink2(Vec2::new(3.0, 3.0)),
                         ap_color,
                     );
+                    control_feedback(ui, &ap_resp, self.theme.accent_highlight);
                     ap_resp.widget_info(|| {
                         egui::WidgetInfo::selected(
                             egui::Role::Button,
@@ -276,6 +283,7 @@ impl<'a> NowPlayingCard<'a> {
                         zone_rect.shrink2(Vec2::new(3.0, 3.0)),
                         self.theme.text_secondary,
                     );
+                    control_feedback(ui, &zone_resp, self.theme.accent_highlight);
                     zone_resp.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Audio zones hub"))
                     });
@@ -331,6 +339,7 @@ impl<'a> NowPlayingCard<'a> {
                         Some(l) => tr_args!("Sleep timer: {label}", "label" => l),
                         None => "Sleep timer".to_string(),
                     };
+                    control_feedback(ui, &tm_resp, self.theme.accent_highlight);
                     tm_resp.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::Role::Button, true, hover_text.clone())
                     });

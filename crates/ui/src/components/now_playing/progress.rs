@@ -16,7 +16,11 @@ impl<'a> NowPlayingCard<'a> {
         // coloured up to the playhead. Decorative, and the compact
         // layout needs the vertical space for the table, so it is
         // omitted below the responsive breakpoint.
-        let time_label_w = 32.0;
+        let time_label_w = if self.duration_secs >= 3600.0 {
+            58.0
+        } else {
+            38.0
+        };
         let time_gap = 8.0;
         let bar_width = (ui.available_width() - (time_label_w * 2.0 + time_gap * 2.0)).max(60.0);
         if !compact {
@@ -55,7 +59,7 @@ impl<'a> NowPlayingCard<'a> {
                 egui::Align2::CENTER_CENTER,
                 &elapsed_str,
                 crate::theme::font(12.0),
-                self.theme.text_muted,
+                self.theme.text_secondary,
             );
 
             // Waveform scrubber. Falls back to the plain line
@@ -82,7 +86,7 @@ impl<'a> NowPlayingCard<'a> {
                 egui::Align2::CENTER_CENTER,
                 &duration_str,
                 crate::theme::font(12.0),
-                self.theme.text_muted,
+                self.theme.text_secondary,
             );
         });
 

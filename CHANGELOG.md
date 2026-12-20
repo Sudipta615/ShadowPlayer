@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.15] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Improve contrast for song headers and playback metadata, widen long timestamps and show hover and keyboard focus on player controls.
+
 ## [0.37.14] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

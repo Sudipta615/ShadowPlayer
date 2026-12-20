@@ -145,3 +145,23 @@ impl<'a> NowPlayingCard<'a> {
         events
     }
 }
+
+fn control_feedback(
+    ui: &eframe::egui::Ui,
+    response: &eframe::egui::Response,
+    accent: eframe::egui::Color32,
+) {
+    use eframe::egui::{CursorIcon, Stroke, StrokeKind};
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    if response.has_focus() || response.hovered() {
+        let width = if response.has_focus() { 2.0 } else { 1.0 };
+        ui.painter().rect_stroke(
+            response.rect.expand(1.0),
+            5.0,
+            Stroke::new(width, accent),
+            StrokeKind::Outside,
+        );
+    }
+}
