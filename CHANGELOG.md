@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.14] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Reserve space for standalone volume below the library, settings and narrow queue overlay.
+
 ## [0.37.13] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*

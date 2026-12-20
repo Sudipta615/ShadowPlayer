@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.37.14" date="2026-12-20">
+      <description><p>Reserve space for standalone volume below the library, settings and narrow queue overlay.</p></description>
+    </release>
     <release version="0.37.13" date="2026-12-20">
       <description><p>Show the prepared stereo HRTF rate, effective filter length and tier limit, including analytic and dataset-limited rendering.</p></description>
     </release>

@@ -71,7 +71,19 @@ impl ShadowPlayerApp {
                 } else {
                     avail_h
                 };
-                let center_rect = Rect::from_min_size(full_rect.min, Vec2::new(center_w, avail_h));
+                // Standalone volume occupies its own space, including in Settings
+                // and below the narrow queue overlay.
+                let content_bottom = if show_right_panel {
+                    full_rect.bottom()
+                } else {
+                    vol_rect.top() - 8.0
+                };
+                let content = Rect::from_min_max(
+                    full_rect.min,
+                    Pos2::new(full_rect.right(), content_bottom.max(full_rect.top())),
+                );
+                let center_rect =
+                    Rect::from_min_size(full_rect.min, Vec2::new(center_w, content.height()));
                 let right_rect = Rect::from_min_size(
                     Pos2::new(full_rect.max.x - right_w, full_rect.min.y),
                     Vec2::new(right_w, right_h),
@@ -105,7 +117,7 @@ impl ShadowPlayerApp {
                     ctx,
                     window_w,
                     super::drawer::DrawerLayout {
-                        full_rect,
+                        full_rect: content,
                         avail_w,
                         avail_h,
                         show_right_panel,
