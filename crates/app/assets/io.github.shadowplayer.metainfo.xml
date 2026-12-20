@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.38.0" date="2026-12-20">
+      <description><p>Add responsive Compact, Standard and Expanded player sizes under Appearance and open full-screen playback from the artwork.</p></description>
+    </release>
     <release version="0.37.16" date="2026-12-20">
       <description><p>Show listening guidance while idle and hide unavailable track actions, seek controls and placeholder waveform data.</p></description>
     </release>

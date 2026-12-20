@@ -50,6 +50,7 @@ impl ShadowPlayerApp {
         let waveform = current_track.and_then(|t| self.services.waveform.peaks(&t.id));
 
         let np_events = NowPlayingCard {
+            size: self.dsp_state.settings_tab.player_size,
             title,
             artist,
             album,
@@ -72,6 +73,9 @@ impl ShadowPlayerApp {
         .show(ui);
 
         // Handle Now Playing card interactions
+        if np_events.fullscreen {
+            self.set_now_playing_full(ui.ctx(), true);
+        }
         if np_events.toggle_play {
             self.coordinator.toggle_play_pause();
         }

@@ -467,6 +467,14 @@ impl ShadowPlayerApp {
             // populated library: the song table with its quality tags, the
             // populated state of every view, and the loudness inspector.
             if self.app_state.frame_count == 1 {
+                if let Ok(mode) = std::env::var("SHADOWPLAYER_EVAL_PLAYER_SIZE") {
+                    use crate::components::now_playing::PlayerSize;
+                    self.dsp_state.settings_tab.player_size = match mode.as_str() {
+                        "compact" => PlayerSize::Compact,
+                        "expanded" => PlayerSize::Expanded,
+                        _ => PlayerSize::Standard,
+                    };
+                }
                 if let Ok(raw) = std::env::var("SHADOWPLAYER_EVAL_TRACKS") {
                     let count: usize = raw.parse().unwrap_or(0);
                     for i in 0..count {

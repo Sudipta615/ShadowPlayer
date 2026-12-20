@@ -4,19 +4,39 @@ use super::NowPlayingCard;
 use eframe::egui::{self, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 
 impl<'a> NowPlayingCard<'a> {
-    pub(super) fn render_artwork(&self, ui: &mut Ui) -> Vec2 {
+    pub(super) fn render_artwork(
+        &self,
+        ui: &mut Ui,
+        events: &mut super::NowPlayingEvents,
+        dense: bool,
+        expanded: bool,
+    ) -> Vec2 {
         // 1. Album Artwork (Rounded Square)
         //
         // The artwork scales with the width the card has, instead of
         // jumping between three fixed sizes, so the card keeps its
         // proportions at every window size.
-        let limit = if self.format_str.is_some() {
+        let limit = if dense {
+            96.0
+        } else if expanded {
+            if self.format_str.is_some() {
+                226.0
+            } else {
+                158.0
+            }
+        } else if self.format_str.is_some() {
             170.0
         } else {
             120.0
         };
         let art_size = Vec2::splat((ui.available_width() * 0.30).clamp(64.0, limit));
-        let (art_rect, _) = ui.allocate_exact_size(art_size, Sense::hover());
+        let (art_rect, response) = ui.allocate_exact_size(art_size, Sense::click());
+        let label = tr!("Open full-screen player");
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
+        events.fullscreen = response.clicked();
+        let response = response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(label);
         let painter = ui.painter_at(art_rect);
 
         if let Some(texture) = self.artwork {
@@ -54,6 +74,14 @@ impl<'a> NowPlayingCard<'a> {
                 ui,
                 Rect::from_center_size(art_rect.center(), Vec2::splat(art_size.x * 0.27)),
                 self.theme.accent_highlight,
+            );
+        }
+        if response.hovered() || response.has_focus() {
+            painter.rect_stroke(
+                art_rect,
+                self.theme.radius_lg,
+                Stroke::new(2.0, self.theme.accent_highlight),
+                egui::StrokeKind::Inside,
             );
         }
         art_size
