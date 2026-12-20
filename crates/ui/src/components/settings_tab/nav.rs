@@ -2,100 +2,12 @@
 //!
 //! Split from `mod.rs` so the façade keeps the tab shell and category
 //! dispatch, while every way of choosing a category lives in one place: the
-//! wide rail with its sub-headings, the narrow dropdown, and the persona
-//! toggle that decides which categories are visible at all.
+//! wide rail and the narrow dropdown.
 
-use super::{
-    index, request_settings_jump, CategoryGroup, SettingsCategory, SettingsTabState,
-    SettingsViewMode,
-};
+use super::{index, request_settings_jump, CategoryGroup, SettingsCategory, SettingsTabState};
 use crate::theme::Theme;
 use eframe::egui::{self, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 
-/// Experience persona mode toggle pill (Standard vs Pro Studio)
-pub(super) fn render_view_mode_toggle_pill(
-    ui: &mut egui::Ui,
-    state: &mut SettingsTabState,
-    theme: &Theme,
-) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(theme.space_xs, 0.0);
-        let is_pro = state.view_mode == SettingsViewMode::ProStudio;
-
-        let std_btn = ui.add(
-            egui::Button::new(
-                egui::RichText::new(tr!("Standard"))
-                    .font(crate::theme::font(11.0))
-                    .strong()
-                    .color(if !is_pro {
-                        crate::theme::on_fill(theme.accent)
-                    } else {
-                        theme.text_secondary
-                    }),
-            )
-            .fill(if !is_pro { theme.accent } else { theme.bg_pill })
-            .stroke(Stroke::new(
-                1.0,
-                if !is_pro {
-                    theme.accent_highlight
-                } else {
-                    theme.border_subtle
-                },
-            ))
-            .corner_radius(CornerRadius::same(theme.radius_sm))
-            .min_size(Vec2::new(76.0, 26.0)),
-        );
-        if std_btn
-            .on_hover_text(tr!("Standard Mode: Curated playback, hardware DAC, library, and appearance"))
-            .clicked()
-            && is_pro
-        {
-            state.view_mode = SettingsViewMode::Standard;
-            if state.active_category.is_pro() {
-                state.active_category = SettingsCategory::Playback;
-            }
-        }
-
-        let pro_btn = ui.add(
-            egui::Button::new(
-                egui::RichText::new(tr!("Pro Studio"))
-                    .font(crate::theme::font(11.0))
-                    .strong()
-                    .color(if is_pro {
-                        crate::theme::on_fill(theme.accent_warm)
-                    } else {
-                        theme.text_secondary
-                    }),
-            )
-            .fill(if is_pro {
-                theme.accent_warm
-            } else {
-                theme.bg_pill
-            })
-            .stroke(Stroke::new(
-                1.0,
-                if is_pro {
-                    theme.accent_warm
-                } else {
-                    theme.border_subtle
-                },
-            ))
-            .corner_radius(CornerRadius::same(theme.radius_sm))
-            .min_size(Vec2::new(84.0, 26.0)),
-        );
-        if pro_btn
-            .on_hover_text(tr!(
-                "Pro Studio Mode: Full audio lab (Spatial 3D radar, Matrix FIR routing, multitrack mix bus, DSD decimation, batch converter)"
-            ))
-            .clicked()
-            && !is_pro
-        {
-            state.view_mode = SettingsViewMode::ProStudio;
-        }
-    });
-}
-
-/// The narrow-pane category switcher: a responsive category dropdown plus mode toggle.
 pub(super) fn render_settings_nav_compact(
     ui: &mut egui::Ui,
     state: &mut SettingsTabState,
@@ -104,20 +16,8 @@ pub(super) fn render_settings_nav_compact(
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
 
-        let is_pro = state.view_mode == SettingsViewMode::ProStudio;
-        let avail_w = ui.available_width();
-        let combo_w = (avail_w - 74.0).max(140.0);
-
-        let current_text = format!(
-            "{} {}",
-            state.active_category.title(),
-            if state.active_category.is_pro() {
-                "· PRO"
-            } else {
-                ""
-            }
-        );
-
+        let combo_w = ui.available_width();
+        let current_text = state.active_category.title();
         egui::ComboBox::from_id_salt("settings_nav_compact_combo")
             .selected_text(current_text)
             .width(combo_w)
@@ -125,79 +25,21 @@ pub(super) fn render_settings_nav_compact(
                 for group in CategoryGroup::ALL {
                     ui.label(
                         egui::RichText::new(group.title())
-                            .font(crate::theme::mono_font(9.0))
+                            .font(crate::theme::mono_font(11.0))
                             .strong()
-                            .color(theme.text_dim),
+                            .color(theme.text_secondary),
                     );
                     for &cat in group.categories() {
-                        let is_disabled =
-                            state.view_mode == SettingsViewMode::Standard && cat.is_pro();
-                        let is_sel = state.active_category == cat;
-                        let text = format!(
-                            "{} {}",
-                            cat.title(),
-                            if cat.is_pro() {
-                                if is_disabled {
-                                    "· PRO (Pro only)"
-                                } else {
-                                    "· PRO"
-                                }
-                            } else {
-                                ""
-                            }
-                        );
-                        if is_disabled {
-                            ui.add_enabled_ui(false, |ui| {
-                                ui.selectable_label(false, text).on_hover_text(tr!(
-                                    "Pro Studio feature — switch to Pro Studio mode to enable"
-                                ));
-                            });
-                        } else if ui.selectable_label(is_sel, text).clicked() {
+                        if ui
+                            .selectable_label(state.active_category == cat, cat.title())
+                            .clicked()
+                        {
                             state.active_category = cat;
                         }
                     }
                     ui.separator();
                 }
             });
-
-        let mode_label = if is_pro { "Pro" } else { "Std" };
-        let mode_btn = ui.add(
-            egui::Button::new(
-                egui::RichText::new(mode_label)
-                    .font(crate::theme::font(10.5))
-                    .strong()
-                    .color(if is_pro {
-                        crate::theme::on_fill(theme.accent_warm)
-                    } else {
-                        crate::theme::on_fill(theme.accent)
-                    }),
-            )
-            .fill(if is_pro {
-                theme.accent_warm
-            } else {
-                theme.accent
-            })
-            .stroke(Stroke::new(1.0, theme.border_subtle))
-            .corner_radius(CornerRadius::same(theme.radius_sm))
-            .min_size(Vec2::new(40.0, 24.0)),
-        );
-        if mode_btn
-            .on_hover_text(if is_pro {
-                tr!("Active: Pro Studio Mode. Click to switch to Standard Mode")
-            } else {
-                tr!("Active: Standard Mode. Click to switch to Pro Studio Mode")
-            })
-            .clicked()
-        {
-            state.view_mode = if is_pro {
-                SettingsViewMode::Standard
-            } else {
-                SettingsViewMode::ProStudio
-            };
-            if state.view_mode == SettingsViewMode::Standard && state.active_category.is_pro() {
-                state.active_category = SettingsCategory::Playback;
-            }
-        }
     });
 }
 
@@ -240,17 +82,15 @@ pub(super) fn render_settings_nav(ui: &mut egui::Ui, state: &mut SettingsTabStat
                 ui.add_space(theme.space_sm);
                 ui.label(
                     egui::RichText::new(group.title())
-                        .font(crate::theme::mono_font(9.0))
+                        .font(crate::theme::mono_font(11.0))
                         .strong()
-                        .color(theme.text_dim.gamma_multiply(0.7)),
+                        .color(theme.text_secondary),
                 );
                 ui.add_space(2.0);
 
                 for &category in group.categories() {
-                    let is_disabled =
-                        state.view_mode == SettingsViewMode::Standard && category.is_pro();
-                    let is_active = category == state.active_category && !is_disabled;
-                    let (rect, mut resp) =
+                    let is_active = category == state.active_category;
+                    let (rect, resp) =
                         ui.allocate_exact_size(Vec2::new(row_w, 36.0), Sense::click());
                     resp.widget_info(|| {
                         egui::WidgetInfo::selected(
@@ -260,18 +100,14 @@ pub(super) fn render_settings_nav(ui: &mut egui::Ui, state: &mut SettingsTabStat
                             category.title(),
                         )
                     });
-                    if is_disabled {
-                        resp = resp.on_hover_text(tr!(
-                            "Pro Studio feature — switch to Pro Studio mode to enable"
-                        ));
-                    } else if resp.clicked() {
+                    if resp.clone().on_hover_text(category.subtitle()).clicked() {
                         state.active_category = category;
                     }
 
                     // Hover snaps out instead of fading out. A 120 ms crossfade
                     // left the previous category lit while the next one lit up,
                     // which read as "two tabs highlighted at once".
-                    let hover_t = if resp.hovered() && !is_active && !is_disabled {
+                    let hover_t = if (resp.hovered() || resp.has_focus()) && !is_active {
                         ui.ctx().animate_bool_with_time(
                             resp.id.with("cat_hover"),
                             true,
@@ -319,27 +155,19 @@ pub(super) fn render_settings_nav(ui: &mut egui::Ui, state: &mut SettingsTabStat
                         Pos2::new(rect.min.x + 20.0, rect.center().y),
                         Vec2::splat(15.0),
                     );
-                    let icon_color = if is_disabled {
-                        theme.text_dim.gamma_multiply(0.35)
-                    } else if is_active {
+                    let icon_color = if is_active {
                         theme.accent
                     } else {
                         crate::theme::lerp_color(theme.text_muted, theme.text_secondary, hover_t)
                     };
                     category.draw_icon(ui, icon_rect, icon_color);
 
-                    let text_color = if is_disabled {
-                        theme.text_dim.gamma_multiply(0.45)
-                    } else if is_active {
+                    let text_color = if is_active {
                         theme.text_primary
                     } else {
                         crate::theme::lerp_color(theme.text_secondary, theme.text_primary, hover_t)
                     };
-                    let max_right = if category.is_pro() {
-                        rect.max.x - 34.0
-                    } else {
-                        rect.max.x - 8.0
-                    };
+                    let max_right = rect.max.x - 8.0;
                     paint_elided(
                         ui,
                         Rect::from_min_max(
@@ -350,38 +178,6 @@ pub(super) fn render_settings_nav(ui: &mut egui::Ui, state: &mut SettingsTabStat
                         crate::theme::font(if is_active { 12.5 } else { 12.0 }),
                         text_color,
                     );
-
-                    // PRO badge on Pro categories
-                    if category.is_pro() {
-                        let pro_r = Rect::from_min_size(
-                            Pos2::new(rect.max.x - 30.0, rect.center().y - 7.0),
-                            Vec2::new(24.0, 14.0),
-                        );
-                        ui.painter().rect_filled(
-                            pro_r,
-                            CornerRadius::same(theme.radius_xs),
-                            if is_disabled {
-                                theme.bg_pill.gamma_multiply(0.35)
-                            } else if is_active {
-                                theme.accent_warm.linear_multiply(0.2)
-                            } else {
-                                theme.bg_pill
-                            },
-                        );
-                        ui.painter().text(
-                            pro_r.center(),
-                            egui::Align2::CENTER_CENTER,
-                            "PRO",
-                            crate::theme::mono_font(7.5),
-                            if is_disabled {
-                                theme.text_dim.gamma_multiply(0.4)
-                            } else if is_active {
-                                theme.accent_warm
-                            } else {
-                                theme.text_dim
-                            },
-                        );
-                    }
 
                     if is_active {
                         ui.add_space(2.0);

@@ -74,7 +74,7 @@ pub(in crate::components::eq_panel) fn render_tab_navigation(
                         if idx > 0 {
                             ui.label(
                                 egui::RichText::new("→")
-                                    .font(crate::theme::font(10.5))
+                                    .font(crate::theme::font(11.5))
                                     .color(theme.text_dim.gamma_multiply(0.4)),
                             );
                         }
@@ -117,13 +117,13 @@ pub(in crate::components::eq_panel) fn render_tab_navigation(
                 ui.spacing_mut().item_spacing = Vec2::new(theme.space_xs, 0.0);
                 ui.label(
                     egui::RichText::new(tr!("Equalizer Engine:"))
-                        .font(crate::theme::font(10.5))
+                        .font(crate::theme::font(11.5))
                         .color(theme.text_muted),
                 );
 
                 let is_graphic = state.eq_mode == audio_session::engine::config::EqMode::Graphic;
                 let graphic_label = format!("{} (10-64 Bands)", tr!("Graphic EQ"));
-                if choice_pill(ui, &graphic_label, is_graphic, theme.accent_warm, theme).clicked()
+                if choice_pill(ui, &graphic_label, is_graphic, theme.accent, theme).clicked()
                     && !is_graphic
                 {
                     state.active_tab = EqTab::Graphic;
@@ -134,14 +134,7 @@ pub(in crate::components::eq_panel) fn render_tab_navigation(
                 let is_parametric =
                     state.eq_mode == audio_session::engine::config::EqMode::Parametric;
                 let parametric_label = format!("{} (AutoEQ / Biquad)", tr!("Parametric"));
-                if choice_pill(
-                    ui,
-                    &parametric_label,
-                    is_parametric,
-                    theme.accent_warm,
-                    theme,
-                )
-                .clicked()
+                if choice_pill(ui, &parametric_label, is_parametric, theme.accent, theme).clicked()
                     && !is_parametric
                 {
                     state.active_tab = EqTab::Parametric;

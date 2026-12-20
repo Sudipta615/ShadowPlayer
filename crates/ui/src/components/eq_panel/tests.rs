@@ -553,3 +553,23 @@ fn undo_redo_curve_buffer_preserves_history() {
     assert!((state.graphic_gains[0] - 6.0).abs() < 1e-4);
     assert!(!state.redo());
 }
+
+#[test]
+fn graphic_comparison_keeps_preamp_shared_and_resets_on_layout_change() {
+    let mut eq = EqPanelState::default();
+    eq.set_preamp(-3.);
+    eq.graphic_gains[0] = 2.;
+    eq.select_curve(true);
+    assert_eq!(eq.graphic_gains[0], 2.);
+    eq.push_undo();
+    eq.graphic_gains[0] = -4.;
+    eq.select_curve(false);
+    assert_eq!(eq.graphic_gains[0], 2.);
+    assert!(!eq.undo());
+    eq.select_curve(true);
+    assert_eq!(eq.graphic_gains[0], -4.);
+    assert_eq!(eq.preamp_db, -3.);
+    eq.set_graphic_layout(GraphicEqLayout::FifteenBand);
+    assert!(eq.alternate_curve.is_none());
+    assert!(!eq.comparing_b);
+}

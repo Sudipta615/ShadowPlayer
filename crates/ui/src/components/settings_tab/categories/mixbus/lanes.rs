@@ -108,45 +108,25 @@ pub(super) fn render_lane_mixer_card(
             theme,
             |ui| {
                 let slot = state.track_slot;
-                ui.label(tr!(Msg::S05EEC723A5F2B92C));
-                let mut g = state.lane_state(slot).gain;
-                // The engine clamps a lane's gain to [0, 1]; a 2.0 ceiling
-                // would advertise a boost that is silently discarded, and the
-                // summation law reads this gain as the lane's weight.
-                if dual_tone_slider(ui, &mut g, 0.0..=1.0, 0.01, 0.0, theme) {
-                    if let Some(trim) = state.lane_state_mut(slot) {
-                        trim.gain = g;
-                    }
-                    actions.track_gain_changed = Some((slot, g));
-                }
-                let gain = state.lane_state(slot).gain;
-                badge_label(ui, format!("{:.2}x", gain), theme);
-                // A mixer strip reads in dB; the multiplier alone hides that
-                // 0.50x is −6 dB. Zero gain is silence, not a finite dB value.
-                badge_label(
-                    ui,
-                    if gain <= 0.0001 {
-                        "-∞ dB".to_string()
-                    } else {
-                        let db = 20.0 * gain.log10();
-                        if db > -0.05 {
-                            "0.0 dB".to_string()
-                        } else {
-                            format!("{db:.1} dB")
+                // Each slider owns its row. Put the readouts above the rail on
+                // narrow panes so even the longest dB value stays on one line.
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = theme.space_sm;
+                    let mut gain = state.lane_state(slot).gain;
+                    if lane_slider(ui, tr!(Msg::S05EEC723A5F2B92C), &mut gain, true, theme) {
+                        if let Some(trim) = state.lane_state_mut(slot) {
+                            trim.gain = gain;
                         }
-                    },
-                    theme,
-                );
-
-                ui.label(tr!(Msg::S2DFAE419ECFC86C2));
-                let mut p = state.lane_state(slot).pan;
-                if dual_tone_slider(ui, &mut p, -1.0..=1.0, 0.02, 0.0, theme) {
-                    if let Some(trim) = state.lane_state_mut(slot) {
-                        trim.pan = p;
+                        actions.track_gain_changed = Some((slot, gain));
                     }
-                    actions.track_pan_changed = Some((slot, p));
-                }
-                badge_label(ui, format!("{:+.2}", state.lane_state(slot).pan), theme);
+                    let mut pan = state.lane_state(slot).pan;
+                    if lane_slider(ui, tr!(Msg::S2DFAE419ECFC86C2), &mut pan, false, theme) {
+                        if let Some(trim) = state.lane_state_mut(slot) {
+                            trim.pan = pan;
+                        }
+                        actions.track_pan_changed = Some((slot, pan));
+                    }
+                });
             },
         );
 
@@ -302,4 +282,45 @@ pub(super) fn render_sidechain_card(
     });
 
     // Card 3: Stereo Image Enhancer & Aux
+}
+
+fn lane_slider(
+    ui: &mut egui::Ui,
+    label: String,
+    value: &mut f32,
+    is_gain: bool,
+    theme: &Theme,
+) -> bool {
+    let width = ui.available_width();
+    let stacked = width < 340.;
+    let mut changed = false;
+    let slider = |ui: &mut egui::Ui, value: &mut f32, rail: f32| {
+        // Lane gain is a linear weight capped at unity. Pan is bipolar.
+        if is_gain {
+            dual_tone_slider(ui, value, 0.0..=1.0, 0.01, rail, theme)
+        } else {
+            dual_tone_slider(ui, value, -1.0..=1.0, 0.02, rail, theme)
+        }
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(label);
+        if !stacked {
+            changed = slider(ui, value, width - 225.);
+        }
+        let text = if is_gain {
+            let db = if *value <= 0.0001 {
+                "-∞".to_owned()
+            } else {
+                format!("{:.1}", 20. * value.log10())
+            };
+            format!("{value:.2}x · {db} dB")
+        } else {
+            format!("{value:+.2}")
+        };
+        badge_label(ui, text, theme);
+    });
+    if stacked {
+        changed = slider(ui, value, width);
+    }
+    changed
 }

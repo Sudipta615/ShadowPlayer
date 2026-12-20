@@ -20,20 +20,7 @@ pub fn render_genres_view(
     genre_repo: &GenreRepo,
     favorites_repo: &FavoritesRepo,
 ) -> bool {
-    if let Some(ref genre) = library_state.selected_genre {
-        let is_mismatched = library_state.genre_tracks.is_empty()
-            || library_state
-                .genre_tracks
-                .first()
-                .map(|t| t.genre.as_deref() != Some(genre.as_str()))
-                .unwrap_or(true);
-        if is_mismatched {
-            library_state.genre_tracks = genre_repo.get_tracks_by_genre(genre).unwrap_or_default();
-        }
-    } else if !library_state.genre_tracks.is_empty() {
-        library_state.genre_tracks.clear();
-    }
-
+    let previous = library_state.selected_genre.clone();
     let gnr_action = GenresView {
         genres: &library_state.genres,
         selected_genre: &mut library_state.selected_genre,
@@ -52,30 +39,28 @@ pub fn render_genres_view(
     }
 
     // If a genre was just selected during this frame, immediately load its tracks.
-    if let Some(ref genre) = library_state.selected_genre {
-        let is_mismatched = library_state.genre_tracks.is_empty()
-            || library_state
-                .genre_tracks
-                .first()
-                .map(|t| t.genre.as_deref() != Some(genre.as_str()))
-                .unwrap_or(true);
-        if is_mismatched {
-            library_state.genre_tracks = genre_repo.get_tracks_by_genre(genre).unwrap_or_default();
-            ui.ctx().request_repaint();
-        }
+    if previous != library_state.selected_genre {
+        library_state.genre_tracks = library_state
+            .selected_genre
+            .as_deref()
+            .map(|name| genre_repo.get_tracks_by_genre(name).unwrap_or_default())
+            .unwrap_or_default();
+        ui.ctx().request_repaint();
     }
 
     let open_folders = gnr_action.open_folders;
     if let Some(genre) = gnr_action.play_genre {
-        let tracks = genre_repo.get_tracks_by_genre(&genre).unwrap_or_default();
-        if let Some(first) = tracks.first().cloned() {
-            coordinator.play_track(first, Some(tracks));
+        if library_state.selected_genre.as_ref() == Some(&genre) {
+            if let Some(first) = library_state.genre_tracks.first().cloned() {
+                coordinator.play_track(first, Some(library_state.genre_tracks.clone()));
+            }
         }
     }
     if let Some(genre) = gnr_action.queue_genre {
-        let tracks = genre_repo.get_tracks_by_genre(&genre).unwrap_or_default();
-        for t in tracks {
-            coordinator.add_to_queue(t);
+        if library_state.selected_genre.as_ref() == Some(&genre) {
+            for track in &library_state.genre_tracks {
+                coordinator.add_to_queue(track.clone());
+            }
         }
     }
     if let Some(t_id) = gnr_action.play_track {

@@ -192,6 +192,21 @@ impl ShadowPlayerApp {
                         self.media_tools.update_check = None;
                     }
                 },
+                MediaToolEvent::UpdateInstalled(result) => match result {
+                    Ok(status) => {
+                        use media_tools::update::InstallStatus;
+                        self.media_tools.update_check = None;
+                        self.media_tools.update_message = Some(match status {
+                            InstallStatus::RestartRequired => {
+                                tr!("Update installed. Restart ShadowPlayer to use it.")
+                            }
+                            InstallStatus::InstallerOpened => {
+                                tr!("Follow the system installer to finish updating.")
+                            }
+                        });
+                    }
+                    Err(error) => self.media_tools.update_error = Some(error),
+                },
                 MediaToolEvent::UpdateDownloaded(result) => match result {
                     Ok(download) => {
                         self.media_tools.update_message = Some(if download.signature_verified {

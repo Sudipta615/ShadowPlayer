@@ -106,6 +106,14 @@ fn paint(ui: &Ui, rect: Rect, response: &Response, is_playing: bool, theme: &The
         StrokeKind::Inside,
     );
 
+    if response.has_focus() {
+        painter.rect_stroke(
+            button_rect,
+            radius,
+            Stroke::new(2.0, theme.accent_highlight),
+            StrokeKind::Inside,
+        );
+    }
     // A tiny specular highlight on the top-left of the control so it reads as
     // a physical key rather than a flat circle.
     painter.circle_filled(

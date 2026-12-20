@@ -27,6 +27,7 @@ pub enum MediaToolEvent {
     },
     TranscodeFinished(Result<Vec<TranscodeReport>, String>),
     UpdateChecked(Result<UpdateCheck, String>),
+    UpdateInstalled(Result<media_tools::update::InstallStatus, String>),
     UpdateDownloaded(Result<VerifiedDownload, String>),
 }
 
@@ -82,6 +83,7 @@ impl MediaToolsService {
                             | MediaToolEvent::RipFinished(_)
                             | MediaToolEvent::TranscodeFinished(_)
                             | MediaToolEvent::UpdateChecked(_)
+                            | MediaToolEvent::UpdateInstalled(_)
                             | MediaToolEvent::UpdateDownloaded(_)
                     ) {
                         self.busy = false;
@@ -396,6 +398,25 @@ impl MediaToolsService {
             })
             .ok();
         true
+    }
+
+    pub fn install_update(&mut self, enabled: bool, check: UpdateCheck) {
+        if !enabled || !check.installable || !self.start("Verifying and installing update…") {
+            return;
+        }
+        let (tx, rx) = unbounded();
+        self.rx = Some(rx);
+        let cancel = Arc::clone(&self.cancel);
+        let result_tx = tx.clone();
+        if let Err(error) = std::thread::Builder::new()
+            .name("update-install".to_owned())
+            .spawn(move || {
+                let result = UpdateClient::new(enabled).install_update(&check, &cancel);
+                let _ = result_tx.send(MediaToolEvent::UpdateInstalled(result));
+            })
+        {
+            let _ = tx.send(MediaToolEvent::UpdateInstalled(Err(error.to_string())));
+        }
     }
 
     /// Download and verify a release asset into `directory`.

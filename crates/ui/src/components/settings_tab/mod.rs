@@ -5,7 +5,7 @@
 //! - [`index`] — the category model and the searchable row index.
 //! - [`state`] — persisted state, actions, and borrowed view context.
 //! - [`widgets`] — shared cards, rows, sliders, and toggles.
-//! - [`nav`] — the category rail, the compact switcher, and the persona toggle.
+//! - [`nav`] — the category rail and compact switcher.
 //! - [`search`] — the search box and its search-as-jump results.
 //! - [`jump`] — the one-frame scroll-and-flash request.
 //! - [`categories`] — one renderer per settings category.
@@ -30,7 +30,7 @@ use categories::{
     render_mixbus_category, render_output_category, render_playback_category,
     render_spatial_category, render_tools_category,
 };
-use nav::{render_settings_nav, render_settings_nav_compact, render_view_mode_toggle_pill};
+use nav::{render_settings_nav, render_settings_nav_compact};
 use search::{render_settings_search, render_settings_search_results};
 
 pub use index::{search_settings, settings_index, CategoryGroup, SettingsCategory, SettingsEntry};
@@ -53,11 +53,6 @@ pub fn show_settings_tab_extended(
     let mut actions = SettingsTabActions::default();
     // A pending jump should land on its row without a smooth-scroll detour.
     let jump_pending = settings_jump_pending();
-
-    // Safety guard: if currently in Standard mode, cannot be on a Pro category
-    if state.view_mode == SettingsViewMode::Standard && state.active_category.is_pro() {
-        state.active_category = SettingsCategory::Playback;
-    }
 
     let is_wide = ui.available_width() >= SETTINGS_COMPACT_BREAKPOINT;
     if is_wide {
@@ -88,23 +83,7 @@ pub fn show_settings_tab_extended(
                 |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_md);
 
-                    // Header toolbar in the right column: Search bar + View Mode Switcher
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(theme.space_md, 0.0);
-                        let mode_w = 175.0;
-                        let search_w = (ui.available_width() - mode_w - theme.space_md).max(120.0);
-                        ui.allocate_ui_with_layout(
-                            Vec2::new(search_w, 32.0),
-                            egui::Layout::left_to_right(egui::Align::Center),
-                            |ui| {
-                                render_settings_search(ui, state, theme);
-                            },
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            render_view_mode_toggle_pill(ui, state, theme);
-                        });
-                    });
-
+                    render_settings_search(ui, state, theme);
                     if !state.search_query.trim().is_empty() {
                         render_settings_search_results(ui, state, theme);
                         ui.add_space(32.0);
@@ -170,10 +149,6 @@ fn render_active_category(
     extra: &SettingsExtraContext<'_>,
     actions: &mut SettingsTabActions,
 ) {
-    if state.view_mode == SettingsViewMode::Standard && state.active_category.is_pro() {
-        state.active_category = SettingsCategory::Playback;
-    }
-
     match state.active_category {
         SettingsCategory::Playback => render_playback_category(ui, state, theme, extra, actions),
         SettingsCategory::Output => render_output_category(ui, state, theme, extra, actions),

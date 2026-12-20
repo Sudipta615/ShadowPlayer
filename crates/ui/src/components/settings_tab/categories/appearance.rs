@@ -39,6 +39,22 @@ pub(in crate::components::settings_tab) fn render_appearance_category(
             theme,
         );
 
+        ui.horizontal_wrapped(|ui| {
+            use crate::components::now_playing::PlayerSize;
+            ui.label(tr!("Player size"));
+            for (choice, label) in [
+                (PlayerSize::Compact, tr!("Compact")),
+                (PlayerSize::Standard, tr!("Standard")),
+                (PlayerSize::Expanded, tr!("Expanded")),
+            ] {
+                if ui
+                    .add(pill_btn(label, state.player_size == choice, theme))
+                    .clicked()
+                {
+                    state.player_size = choice;
+                }
+            }
+        });
         setting_item(
             ui,
             tr!("Interface Scale"),

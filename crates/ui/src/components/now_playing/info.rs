@@ -37,12 +37,12 @@ impl<'a> NowPlayingCard<'a> {
             self.theme.text_secondary,
             self.theme.bg_card,
         );
-        if !compact {
+        if !compact && !self.album.is_empty() {
             paint_faded_singleline(
                 ui,
                 self.album,
                 crate::theme::font(12.5),
-                self.theme.text_muted,
+                self.theme.text_secondary,
                 self.theme.bg_card,
             );
         }
@@ -50,7 +50,7 @@ impl<'a> NowPlayingCard<'a> {
         // The listener's own rating, drawn from vectors because
         // the bundled fonts have no star glyph. An unrated track
         // shows five faint outlines rather than a blank gap.
-        if !dense {
+        if !dense && self.format_str.is_some() {
             let (rating_rect, rating_resp) =
                 ui.allocate_exact_size(Vec2::new(64.0, 13.0), Sense::hover());
             crate::components::songs_table::paint_rating_stars(

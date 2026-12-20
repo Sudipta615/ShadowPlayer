@@ -83,6 +83,18 @@ impl ShadowPlayerApp {
                 "Settings"
             };
             ui.horizontal(|ui| {
+                if is_help_view {
+                    let title_width = ui
+                        .painter()
+                        .layout_no_wrap(
+                            title.to_owned(),
+                            crate::theme::font(18.0),
+                            self.theme.text_primary,
+                        )
+                        .size()
+                        .x;
+                    ui.add_space(((ui.available_width() - title_width) * 0.5).max(0.0));
+                }
                 ui.label(
                     egui::RichText::new(title)
                         .font(crate::theme::font(18.0))
@@ -91,7 +103,15 @@ impl ShadowPlayerApp {
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.render_topbar_actions(ui, window_w, false);
-
+                    if is_help_view {
+                        ui.hyperlink_to(
+                            tr!("Feedback on GitHub"),
+                            format!(
+                                "https://github.com/{}/issues",
+                                media_tools::update::DEFAULT_REPOSITORY
+                            ),
+                        );
+                    }
                     // The engine's state belongs with the page's
                     // title, not in a second heading row below it.
                     // Right-to-left reads back to front, so these

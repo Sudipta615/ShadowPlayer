@@ -81,6 +81,8 @@ pub struct EqPanelState {
     /// auto-expansion made it look like the resize had been ignored.
     pub window_size: Option<[f32; 2]>,
     /// Curve undo history buffer.
+    pub comparing_b: bool,
+    pub alternate_curve: Option<[f32; 64]>,
     pub undo_stack: Vec<[f32; 64]>,
     /// Curve redo history buffer.
     pub redo_stack: Vec<[f32; 64]>,
@@ -253,6 +255,8 @@ impl Default for EqPanelState {
             fx: audio_session::engine::config::FxConfig::default(),
             window_pos: None,
             window_size: None,
+            comparing_b: false,
+            alternate_curve: None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -260,6 +264,30 @@ impl Default for EqPanelState {
 }
 
 impl EqPanelState {
+    pub(crate) fn reset_curve_history(&mut self) {
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.comparing_b = false;
+        self.alternate_curve = None;
+    }
+
+    /// Compare only the slider gains. Global preamp and processing stay fixed.
+    fn select_curve(&mut self, b: bool) {
+        if self.comparing_b == b {
+            return;
+        }
+        let current = self.graphic_gains;
+        self.graphic_gains = self.alternate_curve.replace(current).unwrap_or(current);
+        self.comparing_b = b;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.mark_custom_curve();
+    }
+
+    fn mark_custom_curve(&mut self) {
+        self.selected_preset = EqPreset::Custom;
+        self.selected_custom_preset_idx = None;
+    }
     /// Record a curve checkpoint for undo.
     pub fn push_undo(&mut self) {
         if self.undo_stack.last() != Some(&self.graphic_gains) {
@@ -276,6 +304,7 @@ impl EqPanelState {
         if let Some(prev) = self.undo_stack.pop() {
             self.redo_stack.push(self.graphic_gains);
             self.graphic_gains = prev;
+            self.mark_custom_curve();
             true
         } else {
             false
@@ -287,6 +316,7 @@ impl EqPanelState {
         if let Some(next) = self.redo_stack.pop() {
             self.undo_stack.push(self.graphic_gains);
             self.graphic_gains = next;
+            self.mark_custom_curve();
             true
         } else {
             false
@@ -301,6 +331,7 @@ impl EqPanelState {
     /// gains onto the new ladder keeps the shape the user is looking at; the
     /// engine receives every new slider in the same atomic snapshot.
     pub fn set_graphic_layout(&mut self, layout: GraphicEqLayout) {
+        self.reset_curve_history();
         let old_freqs = self.graphic_layout.frequencies();
         let old_count = old_freqs.len().min(self.graphic_gains.len());
         let old_gains = self.graphic_gains[..old_count].to_vec();

@@ -8,13 +8,15 @@ impl ShadowPlayerApp {
     /// Render the unified now playing / player card across library views.
     pub(super) fn render_player_card(&mut self, ui: &mut egui::Ui, playback: &PlaybackView<'_>) {
         let current_track = playback.current_track;
+        let idle_title = tr!("No track is playing");
+        let idle_hint = tr!("Choose a song to start listening");
         let title = current_track
             .map(|t| t.title.as_str())
-            .unwrap_or("No Track Selected");
+            .unwrap_or(&idle_title);
         let artist = current_track
             .map(|t| t.artist.as_str())
-            .unwrap_or("ShadowPlayer");
-        let album = current_track.map(|t| t.album.as_str()).unwrap_or("Ready");
+            .unwrap_or(&idle_hint);
+        let album = current_track.map(|t| t.album.as_str()).unwrap_or("");
 
         let art_tex = current_track
             .and_then(|t| self.services.artwork.get_texture(&t.id))
@@ -48,6 +50,7 @@ impl ShadowPlayerApp {
         let waveform = current_track.and_then(|t| self.services.waveform.peaks(&t.id));
 
         let np_events = NowPlayingCard {
+            size: self.dsp_state.settings_tab.player_size,
             title,
             artist,
             album,
@@ -70,6 +73,9 @@ impl ShadowPlayerApp {
         .show(ui);
 
         // Handle Now Playing card interactions
+        if np_events.fullscreen {
+            self.set_now_playing_full(ui.ctx(), true);
+        }
         if np_events.toggle_play {
             self.coordinator.toggle_play_pause();
         }

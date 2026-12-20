@@ -358,11 +358,10 @@ impl GenreRepo {
     pub fn list(&self) -> Result<Vec<Genre>> {
         self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT genre, COUNT(*) as trk_cnt
+                "SELECT trim(coalesce(genre, '')) AS genre_key, COUNT(*) as trk_cnt
                  FROM tracks
-                 WHERE genre IS NOT NULL AND genre != ''
-                 GROUP BY genre
-                 ORDER BY genre COLLATE NOCASE ASC;",
+                 GROUP BY genre_key
+                 ORDER BY genre_key = '', genre_key COLLATE NOCASE ASC;",
             )?;
             let iter = stmt.query_map([], |row| {
                 let name: String = row.get(0)?;
@@ -381,7 +380,7 @@ impl GenreRepo {
         self.db.with_read_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT * FROM tracks
-                 WHERE genre = ?1
+                 WHERE trim(coalesce(genre, '')) = trim(?1)
                  ORDER BY artist COLLATE NOCASE ASC, album COLLATE NOCASE ASC, track_number ASC;",
             )?;
             let iter = stmt.query_map(params![genre], map_track)?;

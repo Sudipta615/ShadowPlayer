@@ -12,7 +12,16 @@ mod header;
 mod info;
 mod progress;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PlayerSize {
+    Compact,
+    #[default]
+    Standard,
+    Expanded,
+}
+
 pub struct NowPlayingEvents {
+    pub fullscreen: bool,
     pub toggle_play: bool,
     pub next_track: bool,
     pub prev_track: bool,
@@ -42,6 +51,7 @@ pub enum SleepTimerRequest {
 }
 
 pub struct NowPlayingCard<'a> {
+    pub size: PlayerSize,
     pub title: &'a str,
     pub artist: &'a str,
     pub album: &'a str,
@@ -68,6 +78,7 @@ pub struct NowPlayingCard<'a> {
 impl<'a> NowPlayingCard<'a> {
     pub fn show(self, ui: &mut Ui) -> NowPlayingEvents {
         let mut events = NowPlayingEvents {
+            fullscreen: false,
             toggle_play: false,
             next_track: false,
             prev_track: false,
@@ -84,8 +95,10 @@ impl<'a> NowPlayingCard<'a> {
         };
 
         let compact = ui.available_width() < 620.0;
-        let dense = ui.available_height() < 460.0;
+        let dense = self.size == PlayerSize::Compact || ui.available_height() < 460.0;
         let compact = compact || dense;
+        let expanded =
+            self.size == PlayerSize::Expanded && !compact && ui.available_height() >= 530.0;
         let card_frame = egui::Frame::NONE
             .fill(self.theme.bg_card)
             .stroke(Stroke::new(1.0_f32, self.theme.border_card))
@@ -126,7 +139,7 @@ impl<'a> NowPlayingCard<'a> {
                     0.0,
                 );
 
-                let art_size = self.render_artwork(ui);
+                let art_size = self.render_artwork(ui, &mut events, dense, expanded);
 
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, if dense { 2.0 } else { 3.0 });
@@ -143,5 +156,66 @@ impl<'a> NowPlayingCard<'a> {
             });
         });
         events
+    }
+}
+
+fn control_feedback(
+    ui: &eframe::egui::Ui,
+    response: &eframe::egui::Response,
+    // The accessible hit area can be as tall as the entire row.
+    face: egui::Rect,
+    theme: &Theme,
+) {
+    use eframe::egui::{CursorIcon, Stroke, StrokeKind};
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    if response.has_focus() || response.hovered() {
+        let width = if response.has_focus() { 2.0 } else { 1.0 };
+        ui.painter().rect_stroke(
+            face,
+            CornerRadius::same(theme.radius_sm),
+            Stroke::new(width, theme.accent_highlight),
+            StrokeKind::Inside,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timer_hover_stays_on_the_button_face() {
+        for theme in [Theme::dark(), Theme::light()] {
+            let ctx = egui::Context::default();
+            let mut face = egui::Rect::NOTHING;
+            let mut draw = |ui: &mut Ui| {
+                let (slot, response) =
+                    ui.allocate_exact_size(Vec2::new(28., 48.), egui::Sense::click());
+                face = egui::Rect::from_center_size(slot.center(), Vec2::splat(26.));
+                control_feedback(ui, &response, face, &theme);
+                face
+            };
+            let mut target = egui::Pos2::ZERO;
+            ctx.run_ui(Default::default(), |ui| target = draw(ui).center())
+                .textures_delta
+                .clear();
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    events: vec![egui::Event::PointerMoved(target)],
+                    ..Default::default()
+                },
+                |ui| {
+                    draw(ui);
+                },
+            );
+            output.textures_delta.clear();
+            assert!(output.shapes.iter().any(|s| matches!(
+             &s.shape, egui::Shape::Rect(r)
+             if r.rect == face && r.stroke.color == theme.accent_highlight
+             && r.stroke_kind == egui::StrokeKind::Inside
+            )));
+        }
     }
 }

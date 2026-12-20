@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.37.13-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.44.2-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -131,8 +131,11 @@ its own README, test matrix, and C ABI.
 - **Transcode export.** Batch-copy local files to FLAC or 48 kHz Opus, carrying
   tags where the source and target formats allow.
 - **Opt-in update check.** Contacts GitHub only when asked, selects the right
-  asset, requires a published SHA-256 checksum, verifies the bytes, and hands
-  back a file. It never installs or runs the download.
+  asset, requires a published SHA-256 checksum, and offers a download or an explicit installation.
+  On Linux, restart after updating a writable portable player or AppImage.
+  Debian installs use the system authentication prompt. Windows opens the
+  setup program and macOS opens the disk image for installation. Releases
+  without a compatible installer still offer download and verification.
 - **Album liner notes.** User-written Markdown kept one document per album and
   rendered by the bundled dependency-free reader.
 - **Loudness inspector, scrobble log, listening history, and library
@@ -251,7 +254,7 @@ gates in the code.
 | FLAC and Opus export | Yes | Yes | Yes | 16/24-bit FLAC and 48 kHz Ogg-Opus through dynamically loaded libsndfile. |
 | CLAP plugin editor windows | Yes | Yes | Yes | A plugin that implements clap.gui opens its own floating native editor from the plugin rack. |
 | Headless mode | Yes | Yes | Yes | --headless runs the engine and the loopback control socket without opening a window. |
-| Opt-in update check | Yes | Yes | Yes | Contacts GitHub only when enabled; a download is SHA-256 verified and is never installed automatically. |
+| Opt-in update check | Yes | Yes | Yes | Checks GitHub on request. Choose a SHA-256 verified download or installation when available. |
 | Null output backend | Yes | Yes | Yes | A platform-independent output used by the bit-identical Pure Direct test. |
 <!-- platform-features:end -->
 

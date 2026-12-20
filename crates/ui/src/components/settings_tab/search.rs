@@ -163,7 +163,12 @@ pub(super) fn render_settings_search_results(
 
                                 // Context Breadcrumb: Category > Card Section
                                 let breadcrumb = if category.is_pro() {
-                                    format!("{}  ›  {}  [PRO]", category.title(), location)
+                                    format!(
+                                        "{}  ›  {}  ·  {}",
+                                        category.title(),
+                                        location,
+                                        tr!("Advanced")
+                                    )
                                 } else {
                                     format!("{}  ›  {}", category.title(), location)
                                 };
@@ -203,9 +208,6 @@ pub(super) fn render_settings_search_results(
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
                 if response.clicked() {
-                    if category.is_pro() && state.view_mode == super::SettingsViewMode::Standard {
-                        state.view_mode = super::SettingsViewMode::ProStudio;
-                    }
                     state.active_category = category;
                     request_settings_jump(jump_label);
                     state.search_query.clear();

@@ -26,6 +26,7 @@ pub(super) fn render_spline_eq_canvas(
 
     let (canvas_rect, canvas_resp) =
         ui.allocate_exact_size(Vec2::new(avail_w, canvas_h), Sense::click_and_drag());
+    crate::widgets::canvas_keys(&canvas_resp);
     canvas_resp.widget_info(|| {
         egui::WidgetInfo::labeled(
             egui::Role::Slider,
@@ -301,6 +302,11 @@ pub(super) fn render_spline_eq_canvas(
         }
     }
 
+    // Connect the visible gain settings, not a measured audio response.
+    painter.add(egui::Shape::line(
+        node_positions.clone(),
+        Stroke::new(1.6, theme.accent_highlight),
+    ));
     // Draw Node Thumbs (white circular nodes with glow and border)
     let base_node_r = if num_bands <= 15 {
         5.5

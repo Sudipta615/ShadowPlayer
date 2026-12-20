@@ -146,7 +146,7 @@ pub const FEATURES: &[Feature] = &[
         id: "update_check",
         label: "Opt-in update check",
         platforms: &[Platform::Linux, Platform::Windows, Platform::MacOs],
-        note: "Contacts GitHub only when enabled; a download is SHA-256 verified and is never installed automatically.",
+        note: "Checks GitHub on request. Choose a SHA-256 verified download or installation when available.",
     },
     Feature {
         id: "null_backend",

@@ -53,6 +53,45 @@ impl ShadowPlayerApp {
                     0.0
                 };
                 let spacing = if show_right_panel { 16.0 } else { 0.0 };
+                let max_width = (avail_w - spacing - 560.0).clamp(272.0, 460.0);
+                let width = &mut self.dsp_state.settings_tab.drawer_width;
+                let right_w = if show_right_panel {
+                    width.unwrap_or(right_w).clamp(272.0, max_width)
+                } else {
+                    0.0
+                };
+                if show_right_panel {
+                    let x = full_rect.right() - right_w - spacing * 0.5;
+                    let grip = Rect::from_center_size(
+                        egui::pos2(x, full_rect.center().y),
+                        Vec2::new(12., avail_h),
+                    );
+                    let resp = root_ui
+                        .interact(
+                            grip,
+                            root_ui.scope_id().with("queue_resize"),
+                            egui::Sense::click_and_drag(),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal)
+                        .on_hover_text(tr!("Drag to resize · Double-click to reset"));
+                    if resp.double_clicked() {
+                        *width = None;
+                        self.settings_dirty = true;
+                    } else if resp.dragged() {
+                        *width = Some((right_w - resp.drag_delta().x).clamp(272., max_width));
+                        self.settings_dirty = true;
+                    }
+                    let color = if resp.hovered() || resp.dragged() {
+                        self.theme.accent_highlight
+                    } else {
+                        self.theme.border_card
+                    };
+                    root_ui.painter().vline(
+                        x,
+                        grip.center().y - 22.0..=grip.center().y + 22.0,
+                        egui::Stroke::new(2., color),
+                    );
+                }
                 let center_w = (avail_w - right_w - spacing).max(0.0);
 
                 let vol_h = 36.0;
@@ -71,7 +110,19 @@ impl ShadowPlayerApp {
                 } else {
                     avail_h
                 };
-                let center_rect = Rect::from_min_size(full_rect.min, Vec2::new(center_w, avail_h));
+                // Standalone volume occupies its own space, including in Settings
+                // and below the narrow queue overlay.
+                let content_bottom = if show_right_panel {
+                    full_rect.bottom()
+                } else {
+                    vol_rect.top() - 8.0
+                };
+                let content = Rect::from_min_max(
+                    full_rect.min,
+                    Pos2::new(full_rect.right(), content_bottom.max(full_rect.top())),
+                );
+                let center_rect =
+                    Rect::from_min_size(full_rect.min, Vec2::new(center_w, content.height()));
                 let right_rect = Rect::from_min_size(
                     Pos2::new(full_rect.max.x - right_w, full_rect.min.y),
                     Vec2::new(right_w, right_h),
@@ -105,7 +156,7 @@ impl ShadowPlayerApp {
                     ctx,
                     window_w,
                     super::drawer::DrawerLayout {
-                        full_rect,
+                        full_rect: content,
                         avail_w,
                         avail_h,
                         show_right_panel,

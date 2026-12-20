@@ -40,6 +40,57 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.44.2" date="2026-12-21">
+      <description><p>Center Help headings and tab labels, keep search and topics visible, simplify the overview and link directly to feedback on GitHub.</p></description>
+    </release>
+    <release version="0.44.1" date="2026-12-21">
+      <description><p>Fit genre tiles to the available space, provide full names on hover and group tracks with missing genre tags under Untagged.</p></description>
+    </release>
+    <release version="0.44.0" date="2026-12-21">
+      <description><p>Add explicit Download and Install alongside verified downloads, with package-aware Linux installation and native installer handoff on Windows and macOS.</p></description>
+    </release>
+    <release version="0.43.5" date="2026-12-21">
+      <description><p>Give lane gain and pan distinct responsive rows and reserve room for values so the mixer and following cards stay inside Settings.</p></description>
+    </release>
+    <release version="0.43.4" date="2026-12-21">
+      <description><p>Keep theme selection in Themes and Appearance and remove the duplicate Library card.</p></description>
+    </release>
+    <release version="0.43.3" date="2026-12-21">
+      <description><p>Remove the duplicate track details dropdown from the queue while keeping properties accessible from Now Playing.</p></description>
+    </release>
+    <release version="0.43.2" date="2026-12-21">
+      <description><p>Restore the decorative Now Playing waveform while idle or waiting for real track peaks and disable seeking until duration is known.</p></description>
+    </release>
+    <release version="0.43.1" date="2026-12-21">
+      <description><p>Fit hover and focus outlines to visible player buttons while preserving their larger click targets and themed play button shape.</p></description>
+    </release>
+    <release version="0.43.0" date="2026-12-21">
+      <description><p>Show actual negotiated output and source details in the signal path, distinguish unverified processing and suppress inactive diagnostics when idle.</p></description>
+    </release>
+    <release version="0.42.0" date="2026-12-20">
+      <description><p>Show the stereo spread on the room radar, support click and keyboard positioning and isolate canvas arrow keys from playback shortcuts.</p></description>
+    </release>
+    <release version="0.41.0" date="2026-12-20">
+      <description><p>Compare graphic EQ gain curves with A/B controls, connect slider gains visually and keep curve undo scoped to the current layout.</p></description>
+    </release>
+    <release version="0.40.0" date="2026-12-20">
+      <description><p>Open every settings category directly from navigation or search and improve compact navigation and section label contrast.</p></description>
+    </release>
+    <release version="0.39.0" date="2026-12-20">
+      <description><p>Resize the queue and lyrics drawer, search from an empty queue, inspect track details and listening history, and exclude the current song from Up Next.</p></description>
+    </release>
+    <release version="0.38.0" date="2026-12-20">
+      <description><p>Add responsive Compact, Standard and Expanded player sizes under Appearance and open full-screen playback from the artwork.</p></description>
+    </release>
+    <release version="0.37.16" date="2026-12-20">
+      <description><p>Show listening guidance while idle and hide unavailable track actions, seek controls and placeholder waveform data.</p></description>
+    </release>
+    <release version="0.37.15" date="2026-12-20">
+      <description><p>Improve contrast for song headers and playback metadata, widen long timestamps and show hover and keyboard focus on player controls.</p></description>
+    </release>
+    <release version="0.37.14" date="2026-12-20">
+      <description><p>Reserve space for standalone volume below the library, settings and narrow queue overlay.</p></description>
+    </release>
     <release version="0.37.13" date="2026-12-20">
       <description><p>Show the prepared stereo HRTF rate, effective filter length and tier limit, including analytic and dataset-limited rendering.</p></description>
     </release>

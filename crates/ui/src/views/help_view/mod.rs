@@ -94,48 +94,38 @@ pub fn render_help_view(
     _app_state: &mut AppState,
     _dsp_state: &mut DspState,
 ) {
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
-
-            // 1. The lead line. The page's title is the topbar's, which is
-            // sticky; the 230px hero that used to sit here was the same
-            // information twice, and it pushed the manual below the fold.
-            crate::components::page::page_lead(
-                ui,
-                theme,
-                "Every stage of the audio pipeline, what it does, and why. Search it, or pick a section.",
-            );
-
-            // 2. The search field
-            render_manual_search(ui, state, theme);
-            ui.add_space(theme.space_md);
-
-            // 3. The section strip — the app's one tab-strip component
-            render_category_nav_bar(ui, state, theme);
-            ui.add_space(theme.space_lg);
-
-            // 3. Search Results Overlay or Active Category Tab
-            if !state.search_query.trim().is_empty() {
-                render_search_results(ui, state, theme);
-            } else {
-                match state.active_tab {
-                    HelpTab::QuickStart => render_quick_start_tab(ui, state, theme),
-                    HelpTab::SignalPath => render_signal_path_tab(ui, state, theme),
-                    HelpTab::EqualizerAcoustics => render_equalizer_tab(ui, state, theme),
-                    HelpTab::BitPerfectDac => render_bit_perfect_tab(ui, state, theme),
-                    HelpTab::SpatialBinaural => render_spatial_tab(ui, state, theme),
-                    HelpTab::PlaybackDsp => render_playback_tab(ui, state, theme),
-                    HelpTab::MixBusStudio => render_mixbus_tab(ui, state, theme),
-                    HelpTab::KeyboardShortcuts => render_shortcuts_tab(ui, state, theme),
-                    HelpTab::Glossary => render_glossary_tab(ui, state, theme),
-                    HelpTab::ThisBuild => render_this_build_tab(ui, state, theme),
-                }
+    // Keep navigation reachable on long pages. Each topic remembers its scroll position.
+    let changed = render_manual_search(ui, state, theme);
+    render_category_nav_bar(ui, state, theme);
+    let searching = !state.search_query.trim().is_empty();
+    let mut body = egui::ScrollArea::vertical()
+        .id_salt(("help_body", state.active_tab as usize, searching))
+        .auto_shrink([false, false]);
+    if searching && changed {
+        body = body.vertical_scroll_offset(0.0);
+    }
+    body.show(ui, |ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
+        // 3. Search Results Overlay or Active Category Tab
+        if !state.search_query.trim().is_empty() {
+            render_search_results(ui, state, theme);
+        } else {
+            match state.active_tab {
+                HelpTab::QuickStart => render_quick_start_tab(ui, state, theme),
+                HelpTab::SignalPath => render_signal_path_tab(ui, state, theme),
+                HelpTab::EqualizerAcoustics => render_equalizer_tab(ui, state, theme),
+                HelpTab::BitPerfectDac => render_bit_perfect_tab(ui, state, theme),
+                HelpTab::SpatialBinaural => render_spatial_tab(ui, state, theme),
+                HelpTab::PlaybackDsp => render_playback_tab(ui, state, theme),
+                HelpTab::MixBusStudio => render_mixbus_tab(ui, state, theme),
+                HelpTab::KeyboardShortcuts => render_shortcuts_tab(ui, state, theme),
+                HelpTab::Glossary => render_glossary_tab(ui, state, theme),
+                HelpTab::ThisBuild => render_this_build_tab(ui, state, theme),
             }
+        }
 
-            ui.add_space(40.0);
-        });
+        ui.add_space(40.0);
+    });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -148,13 +138,13 @@ pub fn render_help_view(
 /// a version badge and a second row for the field. A manual is for reading,
 /// so the chrome gets out of the way and the field stays where the reader
 /// left it.
-fn render_manual_search(ui: &mut egui::Ui, state: &mut HelpState, theme: &Theme) {
+fn render_manual_search(ui: &mut egui::Ui, state: &mut HelpState, theme: &Theme) -> bool {
     crate::components::search_field::search_field(
         ui,
         &mut state.search_query,
         tr!("Search the manual — LUFS, ASIO, HRTF, Biquad, Dither…"),
         theme,
-    );
+    )
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -184,7 +174,12 @@ fn render_category_nav_bar(ui: &mut egui::Ui, state: &mut HelpState, theme: &The
         .position(|(tab, _)| *tab == state.active_tab)
         .unwrap_or(0);
 
-    // Nine sections do not fit across a narrow window, so the strip wraps
+    let selected = if state.search_query.trim().is_empty() {
+        selected
+    } else {
+        usize::MAX
+    };
+    // Ten sections do not fit across a narrow window, so the strip wraps
     // rather than overflowing.
     if let Some(picked) = crate::components::page::tab_strip_wrapping(
         ui,

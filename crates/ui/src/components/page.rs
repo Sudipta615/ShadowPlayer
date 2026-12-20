@@ -205,7 +205,18 @@ pub fn tab_strip_wrapping(
                     })
                     .collect();
                 let needed: f32 = text_widths.iter().map(|w| w + 48.0).sum::<f32>() + gap + 4.0;
-                let fill = fill_width && ui.available_width() >= needed;
+                let fill = fill_width
+                    && ui.available_width() >= needed
+                    && text_widths.iter().all(|w| even_w >= w + 48.0);
+                let spare = if wrap && tabs.iter().all(|tab| tab.icon.is_none()) {
+                    ((ui.available_width() - gap - text_widths.iter().sum::<f32>())
+                        / tabs.len() as f32
+                        - 26.0)
+                        .max(0.0)
+                        .floor()
+                } else {
+                    0.
+                };
 
                 for (index, tab) in tabs.iter().enumerate() {
                     let is_active = index == selected;
@@ -216,7 +227,12 @@ pub fn tab_strip_wrapping(
                     let tab_w = if fill {
                         even_w
                     } else {
-                        text_w + if tab.icon.is_some() { 48.0 } else { 26.0 }
+                        text_w
+                            + if tab.icon.is_some() {
+                                48.0
+                            } else {
+                                26.0 + spare
+                            }
                     };
 
                     let (tab_rect, resp) =
@@ -234,7 +250,7 @@ pub fn tab_strip_wrapping(
                     // pointer moving across the strip does not strobe.
                     let hover_t = ui.ctx().animate_bool_with_time(
                         ui.scope_id().with((id_salt, "tab-hover", index)),
-                        resp.hovered(),
+                        resp.hovered() || resp.has_focus(),
                         theme.motion_time(0.12),
                     );
 
@@ -261,7 +277,7 @@ pub fn tab_strip_wrapping(
                     );
 
                     let fg = if is_active {
-                        Color32::WHITE
+                        crate::theme::on_fill(theme.accent)
                     } else {
                         theme.text_secondary
                     };
@@ -274,14 +290,10 @@ pub fn tab_strip_wrapping(
                         icon(ui, icon_rect, fg);
                     }
 
-                    let text_left = if tab.icon.is_some() {
-                        tab_rect.min.x + 28.0
-                    } else {
-                        tab_rect.min.x + 26.0
-                    };
+                    let offset = if tab.icon.is_some() { 10.0 } else { 0.0 };
                     p.text(
-                        Pos2::new(text_left, tab_rect.center().y),
-                        egui::Align2::LEFT_CENTER,
+                        tab_rect.center() + Vec2::new(offset, 0.),
+                        egui::Align2::CENTER_CENTER,
                         tab.label,
                         crate::theme::font(12.0),
                         fg,

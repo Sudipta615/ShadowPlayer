@@ -193,6 +193,7 @@ pub struct MediaToolsActions {
     pub start_export: bool,
     pub pick_update_dir: bool,
     pub check_update: bool,
+    pub install_update: bool,
     pub download_update: bool,
     pub open_release_page: bool,
     /// The opt-in checkbox changed.

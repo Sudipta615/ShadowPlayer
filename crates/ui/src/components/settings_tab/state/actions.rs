@@ -125,7 +125,6 @@ pub struct SettingsTabActions {
     // Library & Appearance
     pub trigger_scan: Option<PathBuf>,
     pub remove_scan_root: Option<ScanRootId>,
-    pub toggle_theme: bool,
     /// The interface language changed. `None` means "follow the environment".
     pub locale_changed: Option<String>,
     /// User pressed "Import Songs…" — open the native file picker.

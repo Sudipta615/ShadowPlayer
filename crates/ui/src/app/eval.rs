@@ -63,6 +63,9 @@ impl ShadowPlayerApp {
                 if let Ok(cat_str) = std::env::var("SHADOWPLAYER_EVAL_SETTINGS_CAT") {
                     match cat_str.as_str() {
                         "spatial" => {
+                            if std::env::var_os("SHADOWPLAYER_EVAL_RADAR").is_some() {
+                                self.dsp_state.settings_tab.spatial_enabled = true;
+                            }
                             self.dsp_state.settings_tab.active_category =
                                 crate::components::settings_tab::SettingsCategory::Spatial
                         }
@@ -467,6 +470,14 @@ impl ShadowPlayerApp {
             // populated library: the song table with its quality tags, the
             // populated state of every view, and the loudness inspector.
             if self.app_state.frame_count == 1 {
+                if let Ok(mode) = std::env::var("SHADOWPLAYER_EVAL_PLAYER_SIZE") {
+                    use crate::components::now_playing::PlayerSize;
+                    self.dsp_state.settings_tab.player_size = match mode.as_str() {
+                        "compact" => PlayerSize::Compact,
+                        "expanded" => PlayerSize::Expanded,
+                        _ => PlayerSize::Standard,
+                    };
+                }
                 if let Ok(raw) = std::env::var("SHADOWPLAYER_EVAL_TRACKS") {
                     let count: usize = raw.parse().unwrap_or(0);
                     for i in 0..count {
@@ -476,7 +487,22 @@ impl ShadowPlayerApp {
                             title: EVAL_TRACK_TITLES[i % EVAL_TRACK_TITLES.len()].to_string(),
                             artist: EVAL_TRACK_ARTISTS[i % EVAL_TRACK_ARTISTS.len()].to_string(),
                             album: EVAL_TRACK_ALBUMS[i % EVAL_TRACK_ALBUMS.len()].to_string(),
-                            genre: Some("Ambient".to_string()),
+                            genre: if self.app_state.shell.active_nav
+                                == crate::components::sidebar::NavItem::Genres
+                            {
+                                [
+                                    Some("Bollywood"),
+                                    Some("Club"),
+                                    Some("Entertainment"),
+                                    Some("Music"),
+                                    Some("People & Blogs"),
+                                    Some("Alternative and Experimental Instrumental Music"),
+                                    None,
+                                ][i % 7]
+                                    .map(str::to_owned)
+                            } else {
+                                Some("Ambient".to_string())
+                            },
                             year: Some(2019 + (i % 6) as u32),
                             track_number: Some((i % 6) as u32 + 1),
                             disc_number: None,

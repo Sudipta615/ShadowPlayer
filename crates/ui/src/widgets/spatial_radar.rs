@@ -13,6 +13,7 @@ pub struct SpatialRadarWidget<'a> {
     pub room_depth_m: f32,
     pub theme: &'a Theme,
     pub size: Vec2,
+    pub half_width: f32,
 }
 
 pub struct SpatialRadarResponse {
@@ -27,10 +28,15 @@ impl<'a> SpatialRadarWidget<'a> {
             room_width_m: 6.0,
             room_depth_m: 8.0,
             theme,
+            half_width: 30.,
             size: Vec2::new(320.0, 260.0),
         }
     }
 
+    pub fn half_width(mut self, width: f32) -> Self {
+        self.half_width = width.clamp(0., 90.);
+        self
+    }
     pub fn room_dimensions(mut self, w: f32, d: f32) -> Self {
         self.room_width_m = w;
         self.room_depth_m = d;
@@ -44,6 +50,7 @@ impl<'a> SpatialRadarWidget<'a> {
 
     pub fn show(self, ui: &mut egui::Ui) -> SpatialRadarResponse {
         let (rect, response) = ui.allocate_exact_size(self.size, egui::Sense::click_and_drag());
+        crate::widgets::canvas_keys(&response);
         response.widget_info(|| {
             egui::WidgetInfo::labeled(
                 egui::Role::Slider,
@@ -53,14 +60,21 @@ impl<'a> SpatialRadarWidget<'a> {
         });
         let painter = ui.painter_at(rect);
         let center = rect.center();
-        let mut changed = false;
+        let previous = *self.center_azimuth_deg;
 
         // Background radar card
         painter.rect_filled(rect, 12.0, self.theme.meter_bg);
         painter.rect_stroke(
             rect,
             12.0,
-            Stroke::new(1.0_f32, self.theme.border_subtle),
+            Stroke::new(
+                1.5,
+                if response.has_focus() {
+                    self.theme.accent_highlight
+                } else {
+                    self.theme.border_subtle
+                },
+            ),
             egui::StrokeKind::Inside,
         );
 
@@ -80,14 +94,11 @@ impl<'a> SpatialRadarWidget<'a> {
             egui::StrokeKind::Inside,
         );
         painter.text(
-            Pos2::new(room_rect.left() + 6.0, room_rect.top() + 4.0),
+            Pos2::new(rect.left() + 10., rect.top() + 8.),
             egui::Align2::LEFT_TOP,
-            format!(
-                "Virtual Room: {:.1}m × {:.1}m",
-                self.room_width_m, self.room_depth_m
-            ),
-            crate::theme::font(9.5),
-            self.theme.text_muted,
+            format!("{:.1} m × {:.1} m", self.room_width_m, self.room_depth_m),
+            crate::theme::font(12.0),
+            self.theme.text_secondary,
         );
 
         // 2. Draw Distance Concentric Rings
@@ -96,13 +107,6 @@ impl<'a> SpatialRadarWidget<'a> {
             let r = dist * scale;
             if r <= radar_radius {
                 painter.circle_stroke(center, r, grid_stroke);
-                painter.text(
-                    Pos2::new(center.x + 4.0, center.y - r + 2.0),
-                    egui::Align2::LEFT_TOP,
-                    format!("{:.0}m", dist),
-                    crate::theme::font(8.5),
-                    self.theme.text_muted,
-                );
             }
         }
 
@@ -135,25 +139,38 @@ impl<'a> SpatialRadarWidget<'a> {
         );
         painter.line_segment([center, nose_tip], Stroke::new(2.5_f32, self.theme.accent));
 
-        // 5. Handle Dragging of the Virtual Centre
-        let mouse_pos = ui.input(|i| i.pointer.hover_pos());
-        if response.dragged() {
-            if let Some(mpos) = mouse_pos {
-                let dx = mpos.x - center.x;
-                let dy = mpos.y - center.y;
-
-                // Azimuth in degrees: 0° is ahead (negative Y), 90° right, -90° left
-                let angle_rad = dy.atan2(dx);
-                let mut deg = angle_rad.to_degrees() + 90.0;
-                if deg > 180.0 {
-                    deg -= 360.0;
-                }
-
-                *self.center_azimuth_deg = deg;
-                changed = true;
+        if response.double_clicked() {
+            *self.center_azimuth_deg = 0.;
+        } else if let Some(pos) = response
+            .interact_pointer_pos()
+            .filter(|_| response.dragged() || response.clicked())
+        {
+            let delta = pos - center;
+            if delta.length() > 4. {
+                *self.center_azimuth_deg = delta.x.atan2(-delta.y).to_degrees();
             }
         }
-
+        if response.has_focus() && response.enabled() {
+            ui.input(|i| {
+                use egui::Key;
+                let step = if i.modifiers.shift { 1. } else { 5. };
+                if i.key_pressed(Key::Home) {
+                    *self.center_azimuth_deg = 0.;
+                } else if i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::ArrowDown) {
+                    *self.center_azimuth_deg = (*self.center_azimuth_deg - step).max(-180.);
+                } else if i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::ArrowUp) {
+                    *self.center_azimuth_deg = (*self.center_azimuth_deg + step).min(180.);
+                }
+            });
+        }
+        let changed = previous != *self.center_azimuth_deg;
+        // Depict the same angular extent as the left and right screen sources.
+        for side in [-1., 1.] {
+            let angle = (*self.center_azimuth_deg + side * self.half_width - 90.).to_radians();
+            let endpoint = center + Vec2::angled(angle) * 3. * scale;
+            painter.line_segment([center, endpoint], Stroke::new(1., self.theme.accent));
+            painter.circle_stroke(endpoint, 4., Stroke::new(1.5, self.theme.accent_highlight));
+        }
         // 6. Draw the Virtual Centre Node
         let src_az_rad = (*self.center_azimuth_deg - 90.0).to_radians();
         let src_dist_px = 3.0 * scale;
@@ -188,10 +205,10 @@ impl<'a> SpatialRadarWidget<'a> {
         let source_info =
             tr_args!("Centre {degrees}°", "degrees" => format!("{:+.0}", *self.center_azimuth_deg));
         painter.text(
-            Pos2::new(source_pos.x, source_pos.y - 12.0),
-            egui::Align2::CENTER_BOTTOM,
+            rect.right_bottom() - Vec2::splat(10.),
+            egui::Align2::RIGHT_BOTTOM,
             source_info,
-            crate::theme::font(10.0),
+            crate::theme::font(12.0),
             self.theme.text_primary,
         );
 

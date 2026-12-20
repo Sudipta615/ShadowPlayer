@@ -368,6 +368,14 @@ impl eframe::App for ShadowPlayerApp {
             .as_ref()
             .and_then(|t| self.services.lyrics.source(&t.id));
 
+        #[cfg(feature = "eval-tools")]
+        let current_track = if std::env::var_os("SHADOWPLAYER_EVAL").is_some()
+            && std::env::var_os("SHADOWPLAYER_EVAL_SELECTED").is_some()
+        {
+            self.library_state.displayed_tracks.first().cloned()
+        } else {
+            current_track
+        };
         let playback = render::PlaybackView {
             current_track: current_track.as_ref(),
             telemetry: &telemetry,

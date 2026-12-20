@@ -6,6 +6,125 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Center Help headings and tab labels, keep search and topics visible, simplify the overview and link directly to feedback on GitHub.
+
+## [0.44.1] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Fit genre tiles to the available space, provide full names on hover and group tracks with missing genre tags under Untagged.
+
+## [0.44.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Add explicit Download and Install alongside verified downloads, with package-aware Linux installation and native installer handoff on Windows and macOS.
+
+## [0.43.5] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Give lane gain and pan distinct responsive rows and reserve room for values so the mixer and following cards stay inside Settings.
+
+## [0.43.4] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Keep theme selection in Themes and Appearance and remove the duplicate Library card.
+
+## [0.43.3] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Remove the duplicate track details dropdown from the queue while keeping properties accessible from Now Playing.
+
+## [0.43.2] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Restore the decorative Now Playing waveform while idle or waiting for real track peaks and disable seeking until duration is known.
+
+## [0.43.1] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Fit hover and focus outlines to visible player buttons while preserving their larger click targets and themed play button shape.
+
+## [0.43.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show actual negotiated output and source details in the signal path, distinguish unverified processing and suppress inactive diagnostics when idle.
+
+## [0.42.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show the stereo spread on the room radar, support click and keyboard positioning and isolate canvas arrow keys from playback shortcuts.
+
+## [0.41.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Compare graphic EQ gain curves with A/B controls, connect slider gains visually and keep curve undo scoped to the current layout.
+
+## [0.40.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Open every settings category directly from navigation or search and improve compact navigation and section label contrast.
+
+## [0.39.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Resize the queue and lyrics drawer, search from an empty queue, inspect track details and listening history, and exclude the current song from Up Next.
+
+## [0.38.0] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Add responsive Compact, Standard and Expanded player sizes under Appearance and open full-screen playback from the artwork.
+
+## [0.37.16] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Show listening guidance while idle and hide unavailable track actions, seek controls and placeholder waveform data.
+
+## [0.37.15] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Improve contrast for song headers and playback metadata, widen long timestamps and show hover and keyboard focus on player controls.
+
+## [0.37.14] - 2026-12-20
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Reserve space for standalone volume below the library, settings and narrow queue overlay.
+
 ## [0.37.13] - 2026-12-20
 
 *Released with audio-engine 1.18.5.*
