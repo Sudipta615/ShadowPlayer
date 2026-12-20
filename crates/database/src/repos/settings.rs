@@ -78,13 +78,23 @@ impl SettingsRepo {
                 format!("could not serialize app settings: {e}"),
             )))
         })?;
-        self.db.with_conn(|conn| {
-            conn.execute(
-                "INSERT INTO settings (key, value) VALUES ('app_settings', ?1)
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
-                params![json],
-            )?;
-            Ok(())
+        self.set_value("app_settings", &json)
+    }
+
+    /// Commit a complete profile together. Serialize before entering the writer lock.
+    pub fn save_batch(&self, values: &[(&str, String)]) -> Result<()> {
+        self.db.with_write_conn(|conn| {
+            let tx = conn.transaction()?;
+            {
+                let mut upsert = tx.prepare_cached(
+                    "INSERT INTO settings (key, value) VALUES (?1, ?2)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+                )?;
+                for (key, value) in values {
+                    upsert.execute(params![key, value])?;
+                }
+            }
+            tx.commit()
         })
     }
 

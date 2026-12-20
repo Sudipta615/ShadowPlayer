@@ -54,6 +54,7 @@ mod repos;
 mod service_poll;
 mod services;
 mod settings_io;
+mod settings_writer;
 mod shortcuts;
 mod watcher_hub;
 
@@ -110,6 +111,7 @@ pub struct ShadowPlayerApp {
     /// egui's font atlas must be rebuilt before the next frame is drawn.
     applied_fonts: Option<ThemeFonts>,
     settings_dirty: bool,
+    settings_writer: settings_writer::SettingsWriter,
     /// Last time settings were flushed to disk; used to throttle writes.
     settings_last_save: std::time::Instant,
     /// Whether the persisted interface scale has been installed in egui.
@@ -243,6 +245,7 @@ impl ShadowPlayerApp {
             applied_theme: None,
             applied_fonts: None,
             settings_dirty: false,
+            settings_writer: settings_writer::SettingsWriter::new(db.clone()),
             settings_last_save: std::time::Instant::now(),
             ui_scale_applied: false,
             ui_scale_grace: 0,
@@ -312,7 +315,7 @@ impl eframe::App for ShadowPlayerApp {
         // telemetry/artwork/widget layout until restored. Service polling and
         // reactive transport updates above have already run.
         if !eval_holds_persistence() && ctx.input(|i| i.viewport().minimized == Some(true)) {
-            self.persist_settings_if_dirty();
+            self.persist_settings_if_dirty(&ctx);
             return;
         }
 
@@ -377,12 +380,12 @@ impl eframe::App for ShadowPlayerApp {
 
         if self.render_now_playing_full(ui, &ctx, &playback) {
             self.render_bypass_warning(&ctx);
-            self.persist_settings_if_dirty();
+            self.persist_settings_if_dirty(&ctx);
             return;
         }
         if self.render_mini_player(ui, &playback) {
             self.render_bypass_warning(&ctx);
-            self.persist_settings_if_dirty();
+            self.persist_settings_if_dirty(&ctx);
             return;
         }
 
@@ -391,7 +394,14 @@ impl eframe::App for ShadowPlayerApp {
 
         self.render_modals(&ctx, playback.current_track);
         self.render_bypass_warning(&ctx);
-        self.persist_settings_if_dirty();
+        self.persist_settings_if_dirty(&ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // eframe's storage callback is optional. Always snapshot the final edit.
+        if !eval_holds_persistence() {
+            self.save_persisted_settings();
+        }
     }
 
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {

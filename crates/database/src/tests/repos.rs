@@ -112,6 +112,40 @@ mod unit {
     }
 
     #[test]
+    fn settings_batch_rolls_back_earlier_keys_on_failure() {
+        let db = Database::in_memory().unwrap();
+        let repo = SettingsRepo::new(db.clone());
+        repo.set_value("app_settings", "original").unwrap();
+        db.with_conn(|conn| {
+            conn.execute_batch(
+                "CREATE TRIGGER reject_dsp BEFORE INSERT ON settings
+             WHEN NEW.key = 'dsp_settings' BEGIN SELECT RAISE(ABORT, 'write failed'); END;",
+            )
+        })
+        .unwrap();
+        let values = [
+            ("app_settings", "changed".to_owned()),
+            ("dsp_settings", "new".to_owned()),
+        ];
+        assert!(repo.save_batch(&values).is_err());
+        assert_eq!(
+            repo.get_value("app_settings").unwrap().as_deref(),
+            Some("original")
+        );
+        db.with_conn(|conn| conn.execute_batch("DROP TRIGGER reject_dsp"))
+            .unwrap();
+        repo.save_batch(&values).unwrap();
+        assert_eq!(
+            repo.get_value("app_settings").unwrap().as_deref(),
+            Some("changed")
+        );
+        assert_eq!(
+            repo.get_value("dsp_settings").unwrap().as_deref(),
+            Some("new")
+        );
+    }
+
+    #[test]
     fn test_settings_persistence() {
         let db = Database::in_memory().expect("In-memory DB creation failed");
         let settings_repo = SettingsRepo::new(db.clone());
