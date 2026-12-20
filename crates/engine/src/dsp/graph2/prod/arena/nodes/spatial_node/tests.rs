@@ -905,3 +905,29 @@ fn default_hrtf_matches_explicit_spherical_output_at_each_rate() {
         assert_eq!(render(false), render(true));
     }
 }
+
+#[test]
+fn hrtf_rejection_keeps_the_previous_dataset_and_profile() {
+    let mut node = SpatialNode::new(48000.0);
+    assert!(node.set_hrtf_profile("kemar_reference"));
+    let mut missing = HrtfProfile::kemar_reference(48000);
+    missing.id = "custom_kemar".into();
+    missing.dataset_ref = Some("file:///missing/kemar-test.json".into());
+    node.register_hrtf_profile(missing);
+    assert!(!node.set_hrtf_profile("custom_kemar"));
+    assert!(!node.set_hrtf_profile("unknown"));
+    assert!(node.binaural.has_dataset());
+    assert_eq!(node.active_hrtf_profile().unwrap().id, "kemar_reference");
+    node.prepare(96000.0, 2);
+    assert!(node.binaural.has_dataset());
+    assert_eq!(node.active_hrtf_profile().unwrap().sampling_rate, 96000);
+    assert!(node.set_hrtf_profile("spherical_model"));
+    assert!(!node.binaural.has_dataset());
+    node.register_hrtf_dataset(
+        "builtin://kemar",
+        Arc::new(HrtfDataset::synthetic(48000, 32, 30.0, 30.0)),
+    );
+    assert!(!node.set_hrtf_profile("kemar_reference"));
+    assert!(!node.binaural.has_dataset());
+    assert_eq!(node.active_hrtf_profile().unwrap().id, "spherical_model");
+}

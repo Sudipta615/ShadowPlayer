@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.11] - 2026-12-20
+
+*Released with audio-engine 1.18.4.*
+
+### Fixed
+- Validate HRTF switches before applying them, report failures and display the active head model.
+
 ## [0.37.10] - 2026-12-20
 
 *Released with audio-engine 1.18.3.*

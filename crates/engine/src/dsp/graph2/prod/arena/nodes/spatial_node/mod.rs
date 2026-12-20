@@ -193,6 +193,8 @@ pub struct SpatialNode {
     listener_motion_active: bool,
     /// Active HRTF profile manager (spec §4.6, Item 21).
     hrtf_manager: HrtfProfileManager,
+    // The registry can be edited while a previous profile remains audible.
+    applied_hrtf: Option<HrtfProfile>,
     /// Sample rate at last successful `prepare` (re-prepare on change).
     prepared_rate: f32,
     prepared: bool,
@@ -254,6 +256,18 @@ impl DspNode for SpatialNode {
                 .prepare(&layout, sample_rate.max(1.0) as u32)
                 .is_ok();
             self.prepared_rate = sample_rate.max(1.0);
+            if let Some(active) = &mut self.applied_hrtf {
+                if active.dataset_ref.is_some() && !self.binaural.has_dataset() {
+                    // The renderer discarded an incompatible IR. Rebuild the built-in
+                    // model at the new rate, never read a user file during prepare.
+                    let builtin = active.dataset_ref.as_deref() == Some("builtin://kemar");
+                    if !builtin || !self.set_hrtf_profile("kemar_reference") {
+                        self.set_hrtf_profile("spherical_model");
+                    }
+                } else {
+                    active.sampling_rate = self.prepared_rate as u32;
+                }
+            }
 
             // A rate change invalidates the multichannel renderer too, so
             // re-prepare it against the same layout it was built for. Skipped

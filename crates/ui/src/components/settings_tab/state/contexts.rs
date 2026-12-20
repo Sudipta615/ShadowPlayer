@@ -22,6 +22,8 @@ pub struct CrossfadePreviewContext<'a> {
 
 #[derive(Default)]
 pub struct SettingsExtraContext<'a> {
+    /// Read back the applied profile independently of the requested settings.
+    pub engine_settings: Option<&'a audio_session::engine::playback_info::EngineSettings>,
     /// Live preview state for the Track Transitions card.
     pub crossfade_preview: CrossfadePreviewContext<'a>,
     pub scan_roots: &'a [ScanRoot],

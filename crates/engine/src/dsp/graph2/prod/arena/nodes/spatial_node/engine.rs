@@ -60,6 +60,7 @@ impl SpatialNode {
             listener_target_pos: Vec3::ZERO,
             listener_motion_active: false,
             hrtf_manager,
+            applied_hrtf: None,
             prepared_rate: -1.0,
             prepared: false,
         };
@@ -338,31 +339,43 @@ impl SpatialNode {
 
     /// Set the active HRTF profile and sync head model / dataset into the renderer (§4.6, Item 21).
     pub fn set_hrtf_profile(&mut self, profile_id: &str) -> bool {
-        if self.hrtf_manager.set_active_profile(profile_id) {
-            if let Some(profile) = self.hrtf_manager.active_profile().cloned() {
-                let radius =
-                    profile.anthropometry.head_radius_m * profile.personalization.itd_scaling;
-                self.binaural
-                    .set_head_parameters(radius, DEFAULT_SPEED_OF_SOUND);
-                match self
-                    .hrtf_manager
-                    .resolve_dataset(&profile, self.sample_rate.max(1.0) as u32)
-                {
-                    Ok(ds_opt) => {
-                        self.binaural.use_dataset(ds_opt);
-                    }
-                    Err(e) => {
-                        log::warn!(
-                            "Failed to resolve HRTF dataset for profile '{}': {}",
-                            profile.id,
-                            e
-                        );
-                    }
-                }
-                return true;
+        match self.try_hrtf_profile(profile_id) {
+            Ok(()) => true,
+            Err(reason) => {
+                log::warn!("HRTF profile {profile_id} rejected: {reason}");
+                false
             }
         }
-        false
+    }
+
+    pub(crate) fn try_hrtf_profile(&mut self, id: &str) -> Result<(), String> {
+        // Resolve and validate before touching either ear or the public read-back.
+        let mut profile = self
+            .hrtf_manager
+            .all_profiles()
+            .iter()
+            .find(|p| p.id == id)
+            .cloned()
+            .ok_or_else(|| format!("Unknown HRTF profile '{id}'"))?;
+        let rate = self.sample_rate.max(1.0) as u32;
+        let dataset = self.hrtf_manager.resolve_dataset(&profile, rate)?;
+        if let Some(ds) = &dataset {
+            let hz = ds.sample_rate();
+            if hz > 0.0 && (hz - self.sample_rate).abs() > 1.0 {
+                return Err(format!("Dataset {hz} Hz does not match output {rate} Hz"));
+            }
+        }
+        let radius = profile.anthropometry.head_radius_m * profile.personalization.itd_scaling;
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err("Invalid HRTF head radius".into());
+        }
+        self.binaural
+            .set_head_parameters(radius, DEFAULT_SPEED_OF_SOUND);
+        self.binaural.use_dataset(dataset);
+        profile.sampling_rate = rate;
+        self.hrtf_manager.set_active_profile(id);
+        self.applied_hrtf = Some(profile);
+        Ok(())
     }
 
     /// Register a custom HRTF profile into the node's profile manager.
@@ -377,7 +390,7 @@ impl SpatialNode {
 
     /// Access active HRTF profile (if any).
     pub fn active_hrtf_profile(&self) -> Option<&HrtfProfile> {
-        self.hrtf_manager.active_profile()
+        self.applied_hrtf.as_ref()
     }
 
     pub fn enabled(&self) -> bool {

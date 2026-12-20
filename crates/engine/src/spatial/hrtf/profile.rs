@@ -343,7 +343,8 @@ impl HrtfProfileManager {
     ///    generates a synthetic KEMAR dataset resampled at `target_sample_rate`.
     /// 4. If `dataset_ref` starts with "file://" or points to an existing file:
     ///    loads via `load_hrtf_corpus_json`.
-    /// 5. Fallback: if reference or profile ID contains "kemar", generates synthetic dataset.
+    ///
+    /// Unresolved references fail, even if the filename contains "kemar".
     pub fn resolve_dataset(
         &self,
         profile: &HrtfProfile,
@@ -361,10 +362,7 @@ impl HrtfProfileManager {
             return Ok(Some(Arc::clone(ds)));
         }
 
-        if ref_str == "builtin://kemar"
-            || ref_str == "kemar"
-            || ref_str.starts_with("synthetic://")
-            || profile.id == "kemar_reference"
+        if ref_str == "builtin://kemar" || ref_str == "kemar" || ref_str.starts_with("synthetic://")
         {
             let sr = target_sample_rate.max(1);
             let ds = HrtfDataset::synthetic(sr, 64, 15.0, 15.0);
@@ -403,12 +401,6 @@ impl HrtfProfileManager {
                     ));
                 }
             }
-        }
-
-        if ref_str.contains("kemar") || profile.id.contains("kemar") {
-            let sr = target_sample_rate.max(1);
-            let ds = HrtfDataset::synthetic(sr, 64, 15.0, 15.0);
-            return Ok(Some(Arc::new(ds)));
         }
 
         Err(format!(

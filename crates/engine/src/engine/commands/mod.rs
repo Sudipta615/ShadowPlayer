@@ -1061,14 +1061,13 @@ impl AudioEngine {
                     .set_spatial_listener(yaw_deg, pitch_deg, roll_deg);
             }
             EngineCommand::SetHrtfProfile(id) => {
-                let applied = self
+                if let Err(reason) = self
                     .graph
-                    .with_graph(|g| g.spatial_mut().set_hrtf_profile(&id));
-                if !applied {
-                    // A profile the manager does not have must not be a silent
-                    // no-op: the settings field would keep the typed name while
-                    // the renderer kept the previous head model.
-                    log::warn!("HRTF profile '{id}' is not available; keeping the active one");
+                    .with_graph(|g| g.spatial_mut().try_hrtf_profile(&id))
+                {
+                    let message = format!("HRTF '{id}': {reason}. Keeping the active model.");
+                    log::warn!("{message}");
+                    self.emit_event(crate::events::EngineEvent::Error(message));
                 }
             }
             EngineCommand::SetLimiterEnabled(enabled) => {
