@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.3] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Keep an executable recovery copy when replacing portable Linux and AppImage installations.
+
 ## [0.51.2] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

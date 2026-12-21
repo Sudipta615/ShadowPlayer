@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.51.2-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.51.3-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -641,3 +641,11 @@ before touching DSP, the audio thread, or the C ABI.
 
 Apache-2.0 — see [`LICENSE`](LICENSE). The engine (`crates/engine`) is licensed
 the same way and ships its own copy at `crates/engine/LICENSE-APACHE`.
+
+### Recovering a portable Linux installation
+
+When the built-in updater replaces a portable Linux executable or AppImage, it
+keeps the last executable alongside it with `.previous` appended. If the new
+version fails to launch, close ShadowPlayer, rename the new file out of the way
+and rename the previous file to the original name. This restores the executable
+only. For a Debian installation, use the package manager to change versions.

@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.51.3" date="2026-12-21">
+      <description><p>Keep an executable recovery copy when replacing portable Linux and AppImage installations.</p></description>
+    </release>
     <release version="0.51.2" date="2026-12-21">
       <description><p>Cache remaining queue duration across repaints and cursor changes and invalidate the cache when tracks change.</p></description>
     </release>
