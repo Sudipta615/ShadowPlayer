@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.1] - 2026-12-21
+
+*Released with audio-engine 1.18.6.*
+
+### Changed
+- Small Bass Shelf boosts add more deep bass and kick punch. Dynamic Bass limiting now makes room for the kick earlier on loud tracks.
+- With a positive Bass Shelf setting, Master Preamp adjusts bass slightly more than the rest of the mix in both directions.
+
 ## [0.52.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*
