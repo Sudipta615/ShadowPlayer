@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.7] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Clarify the required conversion destination and space the settings toolbar controls.
+
 ## [0.51.6] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

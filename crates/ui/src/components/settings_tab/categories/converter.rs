@@ -125,7 +125,7 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                 ui.horizontal_wrapped(|ui| {
                     let mut dir_str = state.converter_output_dir.to_string_lossy().into_owned();
                     let edit = egui::TextEdit::singleline(&mut dir_str)
-                        .hint_text(tr!("Default (source file directory)"))
+                        .hint_text(tr!("Choose a destination folder"))
                         .desired_width(240.0)
                         .font(crate::theme::font(12.0));
                     if ui.add(edit).changed() {

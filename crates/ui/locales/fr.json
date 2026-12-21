@@ -232,7 +232,6 @@
   "S3B0AB4B52326316F": "Clair",
   "S3B26FCAC4385BD79": "Renforcement vocal",
   "S3B51EDAF2A3E7F11": "Encadrer le flux PCM→SDM en DoP quand le DSD natif est indisponible",
-  "S3C71C668ABD9B053": "Par défaut (répertoire du fichier source)",
   "S3DF4D1EBC96F38A3": "Préréglage de chaîne « {name} » enregistré",
   "S3E3F8D2B0E256412": "L'identité du périphérique système ouverte par le moteur, y compris le nœud ALSA `hw:` ou `plughw:` le cas échéant.",
   "S3E709790919B06F9": "+ Ajouter une règle",

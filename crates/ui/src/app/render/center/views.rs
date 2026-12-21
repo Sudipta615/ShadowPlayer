@@ -92,6 +92,7 @@ impl ShadowPlayerApp {
             }
             NavItem::Settings => {
                 ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::Vec2::splat(self.theme.space_sm);
                     self.profile_controls(ui);
                     if ui.button(tr!("Audio diagnostics")).clicked() {
                         self.app_state.modals.bit_perfect_modal_open = true;

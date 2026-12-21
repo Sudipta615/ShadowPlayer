@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.51.7" date="2026-12-21">
+      <description><p>Clarify the required conversion destination and space the settings toolbar controls.</p></description>
+    </release>
     <release version="0.51.6" date="2026-12-21">
       <description><p>Fit the smart playlist rule list to its contents and avoid showing errors on a fresh draft.</p></description>
     </release>
