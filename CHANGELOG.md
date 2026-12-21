@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show live audio buffer, timing, underrun and peak diagnostics with troubleshooting and report copying.
+
 ## [0.46.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

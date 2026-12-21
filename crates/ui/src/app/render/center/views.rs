@@ -91,6 +91,11 @@ impl ShadowPlayerApp {
                 }
             }
             NavItem::Settings => {
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button(tr!("Audio diagnostics")).clicked() {
+                        self.app_state.modals.bit_perfect_modal_open = true;
+                    }
+                });
                 let prev_light = self.theme.is_light;
                 let mut scan_to_start = None;
                 let mut import_req = None;

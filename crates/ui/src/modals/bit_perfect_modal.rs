@@ -53,6 +53,10 @@ pub fn show_bit_perfect_modal(
                     ui.heading(tr!("No track is playing"));
                     ui.label(tr!("Play a track to inspect the signal path."));
                 } else {
+                    if let Some(s)=engine_stats{
+                        if session.is_playing(){ctx.request_repaint_after(std::time::Duration::from_millis(250));}
+                        dashboard(ui,s,theme);
+                    }
                     // 1. Status Banner
                     let banner_color = if is_bit_perfect {
                         theme.bit_perfect_green.linear_multiply(0.18)
@@ -621,4 +625,81 @@ fn paint_warning_triangle(ui: &mut egui::Ui, color: Color32) {
         color,
         Stroke::NONE,
     ));
+}
+
+fn dashboard(
+    ui: &mut egui::Ui,
+    s: &audio_session::engine::playback_info::EngineStats,
+    theme: &Theme,
+) {
+    let metrics = [
+        (
+            tr!("Output"),
+            format!(
+                "{} · {} Hz · {} bit",
+                s.output_backend, s.output_sample_rate, s.output_bit_depth
+            ),
+        ),
+        (tr!("Latency"), format!("{:.1} ms", s.output_latency_ms)),
+        (
+            tr!("Underruns"),
+            format!("{} / {} Σ", s.underruns, s.starvation_count),
+        ),
+        (tr!("Missed deadlines"), s.deadline_miss_count.to_string()),
+        (tr!("Clipping"), s.clip_count.to_string()),
+        (tr!("True peak"), format!("{:.2} dBTP", s.true_peak_dbtp)),
+        (
+            tr!("DSP time"),
+            format!("{} µs · max {} µs", s.dsp_time_us, s.worst_dsp_time_us),
+        ),
+    ];
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, theme.space_sm);
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(tr!("Audio diagnostics"));
+            if ui.button(tr!("Copy report")).clicked() {
+                let mut report = metrics
+                    .iter()
+                    .map(|(k, v)| format!("{k}  {v}"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                report.push_str(&format!(
+                    "\n{} / {} frames",
+                    s.buffer_available_frames, s.buffer_capacity_frames
+                ));
+                ui.ctx().copy_text(report);
+            }
+        });
+        egui::Grid::new("engine_metrics")
+            .spacing(Vec2::new(theme.space_lg, theme.space_xs))
+            .show(ui, |ui| {
+                for (label, value) in &metrics {
+                    ui.weak(label.as_str());
+                    ui.label(value.as_str());
+                    ui.end_row();
+                }
+            });
+        if s.buffer_capacity_frames > 0 {
+            ui.add(
+                egui::ProgressBar::new(s.buffer_fill_ratio.clamp(0., 1.)).text(format!(
+                    "{} / {} · {:.0}%",
+                    s.buffer_available_frames,
+                    s.buffer_capacity_frames,
+                    s.buffer_fill_ratio * 100.
+                )),
+            );
+        }
+        if s.underruns > 0 || s.deadline_miss_count > 0 {
+            ui.colored_label(
+                theme.accent_warm,
+                tr!("Try a larger audio buffer or reduce DSP load."),
+            );
+        }
+        if s.clip_count > 0 {
+            ui.colored_label(
+                theme.accent_warm,
+                tr!("Lower the preamp to leave more headroom."),
+            );
+        }
+    });
 }

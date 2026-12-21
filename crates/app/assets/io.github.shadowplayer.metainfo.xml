@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.47.0" date="2026-12-21">
+      <description><p>Show live audio buffer, timing, underrun and peak diagnostics with troubleshooting and report copying.</p></description>
+    </release>
     <release version="0.46.0" date="2026-12-21">
       <description><p>Verify duplicate candidates byte for byte in the background and let listeners protect a preferred copy.</p></description>
     </release>
