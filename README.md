@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.51.9-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.52.0-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -405,7 +405,8 @@ On the receiving computer choose **Import settings**, review the profile and
 choose **Apply on restart**. Playback volume and mute stay local unless you
 select the volume checkbox. You can cancel the pending import before quitting.
 After restarting, **Restore previous settings** stages the previous setup for
-the following launch.
+the following launch. Named EQ curves are merged into your preset library.
+Restoring settings keeps these additional presets.
 
 Device names, library folders, lane sources, impulse response files and
 plug-in paths remain local. Install any matching plug-ins and fonts separately.

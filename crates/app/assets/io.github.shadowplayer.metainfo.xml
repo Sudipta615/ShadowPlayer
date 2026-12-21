@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.52.0" date="2026-12-21">
+      <description><p>Include named EQ library curves in portable profiles and merge them atomically without duplicating identical entries.</p></description>
+    </release>
     <release version="0.51.9" date="2026-12-21">
       <description><p>Apply imported profiles before initializing window dimensions and the startup audio profile.</p></description>
     </release>

@@ -21,6 +21,8 @@ struct Profile {
     settings: Snapshot,
     // Presets have their own storage key and are skipped by DSP serialization.
     chains: Vec<ChainPreset>,
+    #[serde(default)]
+    curves: Vec<(String, crate::state::StoredCurve, bool)>,
 }
 
 impl Profile {
@@ -32,6 +34,7 @@ impl Profile {
             skin,
             settings: s,
             chains,
+            curves: Vec::new(),
         };
         p.localize(Snapshot::default(), true);
         p
@@ -82,6 +85,13 @@ impl Profile {
             || p.theme.len() > 256
         {
             return Err("Invalid or unsupported ShadowPlayer profile".into());
+        }
+        if p.curves.len() > 4096
+            || p.curves
+                .iter()
+                .any(|(name, c, _)| name.trim().is_empty() || !(1..=256).contains(&c.point_count()))
+        {
+            return Err("Invalid EQ library in profile".into());
         }
         if let Some(t) = &mut p.skin {
             t.migrate_to_latest(&p.theme);
@@ -144,7 +154,12 @@ pub fn commit_pending(
             (SKIN, serde_json::to_string(&p.skin)?),
             (STAGED, String::new()),
         ]);
-        repo.save_batch(&rows)?;
+        let curves = p
+            .curves
+            .into_iter()
+            .map(|(name, c, default)| Ok((name, c.to_json()?, default)))
+            .collect::<Result<Vec<_>>>()?;
+        repo.save_profile(&rows, &curves)?;
     }
     Ok(())
 }
@@ -217,7 +232,7 @@ impl ShadowPlayerApp {
                 "{} · {} · {} EQ · {} DSP",
                 p.theme,
                 p.settings.app.locale,
-                p.settings.eq.custom_presets.len(),
+                p.settings.eq.custom_presets.len() + p.curves.len(),
                 p.chains.len()
             ));
             ui.checkbox(
@@ -247,6 +262,7 @@ impl ShadowPlayerApp {
                             .transpose()?
                             .flatten(),
                         chains: local.dsp.chain_presets.clone(),
+                        curves: Vec::new(),
                         settings: local,
                     };
                     let previous = serde_json::to_string(&backup)?;
@@ -280,7 +296,17 @@ impl ShadowPlayerApp {
                     Some(path) => Some(serde_json::from_slice(&read(&path)?)?),
                     None => None,
                 };
-                let data = serde_json::to_vec_pretty(&Profile::portable(s, theme, skin))?;
+                let mut p = Profile::portable(s, theme, skin);
+                for row in database::EqPresetsRepo::new(db).list()? {
+                    if row.source != database::SOURCE_BUILTIN {
+                        p.curves.push((
+                            row.name,
+                            crate::state::StoredCurve::from_json(&row.curve_json)?,
+                            row.is_default,
+                        ));
+                    }
+                }
+                let data = serde_json::to_vec_pretty(&p)?;
                 Profile::decode(&data)?;
                 std::fs::write(path_out, data)?;
                 Ok(Event::Done(tr!("Settings exported")))
@@ -313,7 +339,9 @@ mod tests {
     use super::*;
     #[test]
     fn staged_profile_survives_autosave_and_runs_once() {
-        let repo = database::SettingsRepo::new(database::Database::in_memory().unwrap());
+        let db = database::Database::in_memory().unwrap();
+        let eq = database::EqPresetsRepo::new(db.clone());
+        let repo = database::SettingsRepo::new(db);
         let mut s = Snapshot::default();
         s.dsp.chain_presets.push(ChainPreset::capture(
             "Studio",
@@ -328,11 +356,21 @@ mod tests {
         local.app.volume = 0.2;
         local.dsp.output_device = "Local DAC".into();
         profile.localize(local, false);
+        profile.curves.push((
+            "Headphones".into(),
+            crate::state::StoredCurve::capture(&Default::default()),
+            true,
+        ));
         repo.set_value(STAGED, &serde_json::to_string(&profile).unwrap())
             .unwrap();
         repo.save_batch(&Snapshot::default().rows().unwrap())
             .unwrap();
         commit_pending(&repo).unwrap();
+        assert_eq!(eq.default_preset().unwrap().unwrap().name, "Headphones");
+        repo.set_value(STAGED, &serde_json::to_string(&profile).unwrap())
+            .unwrap();
+        commit_pending(&repo).unwrap();
+        assert_eq!(eq.list().unwrap().len(), 1);
         assert_eq!(repo.load().unwrap().volume, 0.2);
         assert!(repo
             .get_value("dsp_settings")

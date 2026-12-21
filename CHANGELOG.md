@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Include named EQ library curves in portable profiles and merge them atomically without duplicating identical entries.
+
 ## [0.51.9] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*
