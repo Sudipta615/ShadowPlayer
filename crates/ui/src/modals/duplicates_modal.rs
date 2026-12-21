@@ -1,10 +1,7 @@
 //! Duplicate-track finder.
 //!
-//! Duplicates are identified by the content fingerprint added in v0.4.0 — files
-//! whose bytes (size plus head/tail fingerprint) are identical, regardless of
-//! their tags or file name. Nothing is guessed from metadata, so the list is
-//! trustworthy. Removing a track only unlinks it from the library; deleting the
-//! file from disk is a separate, off-by-default opt-in.
+//! Compare sampled fingerprint candidates byte for byte on a worker before
+//! offering removal. Unreadable files and virtual tracks are never selected.
 
 use domain::ids::TrackId;
 use domain::models::Track;
@@ -15,8 +12,7 @@ use crate::theme::Theme;
 /// One set of byte-identical files.
 #[derive(Debug, Clone, Default)]
 pub struct DuplicateGroup {
-    /// The copy kept when the group is pruned (the lowest id, i.e. the one the
-    /// library has known longest) — shown as "keep" to the user.
+    /// Prefer favorites, ratings, play count and then the oldest import.
     pub keep: Option<TrackId>,
     pub tracks: Vec<Track>,
 }
@@ -31,6 +27,8 @@ impl DuplicateGroup {
 /// Persistent (per-session) UI state for the finder.
 #[derive(Debug, Default)]
 pub struct DuplicatesState {
+    pending: Option<std::sync::mpsc::Receiver<Result<Vec<DuplicateGroup>, String>>>,
+    error: Option<String>,
     pub is_open: bool,
     pub groups: Vec<DuplicateGroup>,
     /// `true` once a scan has run, so an empty list means "no duplicates"
@@ -42,7 +40,83 @@ pub struct DuplicatesState {
     pub delete_from_disk: bool,
 }
 
+fn identical(a: &std::path::Path, b: &std::path::Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let mut left = std::fs::File::open(a)?;
+    let mut right = std::fs::File::open(b)?;
+    let size = left.metadata()?.len();
+    if size == 0 || size != right.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut x = vec![0; 65536];
+    let mut y = vec![0; 65536];
+    loop {
+        let n = left.read(&mut x)?;
+        if n == 0 {
+            return Ok(right.read(&mut y)? == 0);
+        }
+        right.read_exact(&mut y[..n])?;
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+    }
+}
+
+fn verified(repo: database::TrackRepo) -> Result<Vec<DuplicateGroup>, String> {
+    let mut result = Vec::new();
+    for candidates in repo.find_duplicates().map_err(|e| e.to_string())? {
+        let mut groups: Vec<Vec<Track>> = Vec::new();
+        for t in candidates {
+            if !t.path.is_file() {
+                continue;
+            }
+            if let Some(g) = groups
+                .iter_mut()
+                .find(|g| identical(&g[0].path, &t.path).unwrap_or(false))
+            {
+                if !g.iter().any(|item| item.path == t.path) {
+                    g.push(t)
+                }
+            } else {
+                groups.push(vec![t])
+            }
+        }
+        for tracks in groups.into_iter().filter(|g| g.len() > 1) {
+            let keep = tracks
+                .iter()
+                .max_by_key(|t| {
+                    (
+                        t.is_favorite,
+                        t.rating,
+                        t.play_count,
+                        std::cmp::Reverse(t.added_at),
+                    )
+                })
+                .map(|t| t.id);
+            result.push(DuplicateGroup { keep, tracks });
+        }
+    }
+    result.sort_by_key(|g| std::cmp::Reverse(g.tracks.len()));
+    Ok(result)
+}
 impl DuplicatesState {
+    pub(crate) fn scan(&mut self, repo: database::TrackRepo) {
+        self.is_open = true;
+        if self.pending.is_some() {
+            return;
+        }
+        self.groups.clear();
+        self.selected.clear();
+        self.scanned = false;
+        self.error = None;
+        self.delete_from_disk = false;
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.pending = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(verified(repo));
+        });
+    }
+
     /// Load fresh scan results, defaulting the selection to every extra copy.
     pub fn set_groups(&mut self, groups: Vec<DuplicateGroup>) {
         self.selected.clear();
@@ -91,9 +165,9 @@ pub fn show_duplicates_modal(
 
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(
-                        tr!("Tracks with identical audio content, found by content fingerprint \n                         (tags and file names are ignored)."),
-                    )
+                    egui::RichText::new(tr!(
+                        "Files matched byte for byte. Choose which copy to keep."
+                    ))
                     .font(crate::theme::font(12.0))
                     .color(theme.text_muted),
                 );
@@ -106,6 +180,32 @@ pub fn show_duplicates_modal(
 
             ui.separator();
 
+            let mut protect = None;
+            if let Some(rx) = &state.pending {
+                match rx.try_recv() {
+                    Ok(Ok(groups)) => {
+                        state.pending = None;
+                        state.set_groups(groups);
+                    }
+                    Ok(Err(e)) => {
+                        state.pending = None;
+                        state.error = Some(e);
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        state.pending = None;
+                        state.error = Some(tr!("Error"));
+                    }
+                    Err(_) => {
+                        ui.spinner();
+                        ctx.request_repaint_after(std::time::Duration::from_millis(150));
+                        return;
+                    }
+                }
+            }
+            if let Some(e) = &state.error {
+                ui.label(e);
+                return;
+            }
             if !state.scanned {
                 ui.label(
                     egui::RichText::new(tr!("Press Rescan to look for duplicates."))
@@ -114,9 +214,11 @@ pub fn show_duplicates_modal(
                 );
             } else if state.groups.is_empty() {
                 ui.label(
-                    egui::RichText::new(tr!("No duplicates found. Your library is clean."))
-                        .font(crate::theme::font(12.5))
-                        .color(theme.text_muted),
+                    egui::RichText::new(tr!(
+                        "No verified duplicates among readable, fingerprinted files."
+                    ))
+                    .font(crate::theme::font(12.5))
+                    .color(theme.text_muted),
                 );
             } else {
                 // Flattened rows (group headers + one row per copy)
@@ -138,6 +240,7 @@ pub fn show_duplicates_modal(
                         )
                     })
                     .collect();
+
                 let groups = &state.groups;
                 let selected = &mut state.selected;
                 egui::ScrollArea::vertical()
@@ -187,12 +290,16 @@ pub fn show_duplicates_modal(
                                                             .font(crate::theme::font(11.0))
                                                             .color(theme.bit_perfect_green),
                                                     );
-                                                } else if ui.checkbox(&mut checked, label).changed()
-                                                {
-                                                    if checked {
-                                                        selected.insert(t.id);
-                                                    } else {
-                                                        selected.remove(&t.id);
+                                                } else {
+                                                    if ui.small_button(tr!("keep")).clicked() {
+                                                        protect = Some((gi, t.id));
+                                                    }
+                                                    if ui.checkbox(&mut checked, label).changed() {
+                                                        if checked {
+                                                            selected.insert(t.id);
+                                                        } else {
+                                                            selected.remove(&t.id);
+                                                        }
                                                     }
                                                 }
                                             });
@@ -212,6 +319,10 @@ pub fn show_duplicates_modal(
             ui.separator();
 
             ui.horizontal(|ui| {
+                if let Some((i, id)) = protect {
+                    state.groups[i].keep = Some(id);
+                    state.selected.remove(&id);
+                }
                 let n = state.selected_count();
                 let can_remove = n > 0;
                 let label = if state.delete_from_disk {
@@ -251,4 +362,28 @@ pub fn show_duplicates_modal(
 
     state.is_open = is_open;
     actions
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn checks_bytes_between_fingerprint_probes() {
+        let dir = std::env::temp_dir().join(format!(
+            "shadow-compare-{}-{}",
+            std::process::id(),
+            domain::ids::PlaylistId::new()
+        ));
+        std::fs::create_dir(&dir).unwrap();
+        let a = dir.join("a");
+        let b = dir.join("b");
+        let mut bytes = vec![1; 524288];
+        std::fs::write(&a, &bytes).unwrap();
+        std::fs::write(&b, &bytes).unwrap();
+        assert!(identical(&a, &b).unwrap());
+        bytes[90000] = 0;
+        std::fs::write(&b, &bytes).unwrap();
+        assert!(!identical(&a, &b).unwrap());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

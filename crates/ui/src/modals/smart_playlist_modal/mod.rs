@@ -180,6 +180,66 @@ pub fn show_smart_playlist_editor(
                 .color(theme.text_muted),
             );
 
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::splat(theme.space_sm);
+                if state.is_new
+                    && state.draft.name.is_empty()
+                    && state.draft.rules.len() == 1
+                    && state.draft.rules[0].field == SmartField::Artist
+                    && state.draft.rules[0].value.is_empty()
+                {
+                    for (name, field, op, value, sort) in [
+                        (
+                            tr!("Never Played"),
+                            SmartField::NeverPlayed,
+                            SmartOp::IsTrue,
+                            "",
+                            SmartField::Added,
+                        ),
+                        (
+                            tr!("Rating") + " ★★★★+",
+                            SmartField::Rating,
+                            SmartOp::GreaterThan,
+                            "3",
+                            SmartField::Rating,
+                        ),
+                        (
+                            tr!("Date Added") + " · 30d",
+                            SmartField::Added,
+                            SmartOp::InLastDays,
+                            "30",
+                            SmartField::Added,
+                        ),
+                        (
+                            tr!("Lossless") + " · Top 50",
+                            SmartField::Lossless,
+                            SmartOp::IsTrue,
+                            "",
+                            SmartField::PlayCount,
+                        ),
+                    ] {
+                        if ui.button(&name).clicked() {
+                            state.draft.name = name;
+                            state.draft.rules = vec![SmartRule {
+                                field,
+                                op,
+                                value: value.into(),
+                            }];
+                            state.draft.sort_by = Some(sort);
+                            state.draft.sort_desc = true;
+                            state.draft.limit_count = (field == SmartField::Lossless).then_some(50);
+                            state.draft_dirty = true;
+                        }
+                    }
+                } else if !state.is_new && ui.button(tr!("Duplicate playlist")).clicked() {
+                    state.draft.id = PlaylistId::new();
+                    state.draft.name.push_str(" (2)");
+                    state.draft.created_at = 0;
+                    state.draft.updated_at = 0;
+                    state.is_new = true;
+                    state.draft_dirty = true;
+                }
+            });
             let validation = state.draft.validation_error();
             let can_save = !state.draft.name.trim().is_empty() && validation.is_none();
 
@@ -227,7 +287,10 @@ pub fn show_smart_playlist_editor(
                     );
                 });
 
-                if let Some(message) = &validation {
+                if let Some(message) = validation
+                    .as_ref()
+                    .filter(|_| !state.is_new || !state.draft.name.trim().is_empty())
+                {
                     ui.add_space(theme.space_xs);
                     ui.label(
                         egui::RichText::new(message)
@@ -244,10 +307,11 @@ pub fn show_smart_playlist_editor(
                     section_heading(ui, tr!("Rules"), theme);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new(tr_args!(
-                                "{n} rules",
-                                "n" => state.draft.rules.len()
-                            ))
+                            egui::RichText::new(if state.draft.rules.len() == 1 {
+                                tr!("1 rule")
+                            } else {
+                                tr_args!("{n} rules","n"=>state.draft.rules.len())
+                            })
                             .font(crate::theme::font(11.0))
                             .color(theme.text_muted),
                         );
@@ -264,7 +328,7 @@ pub fn show_smart_playlist_editor(
                     let mut remove: Option<usize> = None;
                     egui::ScrollArea::vertical()
                         .id_salt("smart_rules")
-                        .auto_shrink([false, false])
+                        .auto_shrink([false, true])
                         .max_height(228.0)
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_sm);

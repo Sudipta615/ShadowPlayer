@@ -16,7 +16,6 @@ pub mod recommendation_analysis_service;
 pub mod recommendation_service;
 pub mod scanner_service;
 pub mod transport;
-pub mod waveform_service;
 
 pub use artwork_fetch_service::{ArtworkFetchEvent, ArtworkFetchProgress, ArtworkFetchService};
 pub use artwork_service::ArtworkService;
@@ -48,7 +47,6 @@ pub use transport::{
     apply_mpris_command, clamp_mpris_rate, loop_status_choice, loop_status_mpris, TransportHost,
     TransportOutcome, MAX_MPRIS_RATE, MIN_MPRIS_RATE,
 };
-pub use waveform_service::WaveformService;
 
 /// Spawn a named background worker, or abort with the reason.
 ///

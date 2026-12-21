@@ -83,6 +83,16 @@ impl SettingsRepo {
 
     /// Commit a complete profile together. Serialize before entering the writer lock.
     pub fn save_batch(&self, values: &[(&str, String)]) -> Result<()> {
+        self.save_profile(values, &[])
+    }
+
+    /// Merge named EQ curves in the same transaction as profile activation.
+    /// Preserve local IDs, existing device bindings and the user's default.
+    pub fn save_profile(
+        &self,
+        values: &[(&str, String)],
+        curves: &[(String, String, bool)],
+    ) -> Result<()> {
         self.db.with_write_conn(|conn| {
             let tx = conn.transaction()?;
             {
@@ -92,6 +102,16 @@ impl SettingsRepo {
                 )?;
                 for (key, value) in values {
                     upsert.execute(params![key, value])?;
+                }
+            }
+            if !curves.is_empty(){
+                let mut insert=tx.prepare_cached("INSERT INTO eq_presets
+                    (id,name,source,curve_json,output_pattern,is_default,created_at,updated_at)
+                    SELECT ?1,?2,?3,?4,NULL,?5 AND NOT EXISTS(SELECT 1 FROM eq_presets WHERE is_default=1),
+                        unixepoch(),unixepoch()
+                    WHERE NOT EXISTS(SELECT 1 FROM eq_presets WHERE name=?2 AND curve_json=?4)")?;
+                for (name,curve,default) in curves{
+                    insert.execute(params![uuid::Uuid::new_v4().to_string(),name,crate::SOURCE_USER,curve,default])?;
                 }
             }
             tx.commit()

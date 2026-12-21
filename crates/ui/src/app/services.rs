@@ -17,7 +17,7 @@ use crate::services::{
     ArtworkFetchService, ArtworkService, AutoEqCatalogService, AutotagService, ControlService,
     CrossfadePreview, FileTaskService, ImportService, LoudnessService, LyricsService,
     MediaToolsService, MprisService, PresetIoService, RecommendationAnalysisService,
-    RecommendationService, ScannerService, WaveformService,
+    RecommendationService, ScannerService,
 };
 
 /// One handle per background service the UI polls or sends to.
@@ -40,7 +40,6 @@ pub(super) struct Services {
     pub(super) recommendation: RecommendationService,
     pub(super) recommendation_analysis: RecommendationAnalysisService,
     pub(super) scanner: ScannerService,
-    pub(super) waveform: WaveformService,
 }
 
 impl Services {
@@ -67,7 +66,6 @@ impl Services {
             recommendation: RecommendationService::new(db.clone()),
             recommendation_analysis: RecommendationAnalysisService::new(db.clone()),
             scanner,
-            waveform: WaveformService::new(db.clone()),
         }
     }
 }

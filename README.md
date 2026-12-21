@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.44.2-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.52.0-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -98,8 +98,7 @@ its own README, test matrix, and C ABI.
   Vorbis, Opus, WavPack, DSD, CUE sheets, and the rest of the engine's decoders.
 - **ReplayGain and EBU R128.** Read from tags, from the on-disk loudness cache,
   or from a library-wide scan.
-- **Waveform seek bars.** Peaks are computed once in the background and shared
-  by the now-playing bar and the full-screen view.
+- **Decorative waveform.** Seek by clicking or dragging the synthetic bars. No extra audio decode is required.
 - **Audition before commit.** A crossfade can be rendered locally and heard
   against the current queue without changing it.
 
@@ -181,8 +180,8 @@ when a request could not be honoured.
 
 - **0% CPU when idle.** Repaints are event-driven; playback and animation ask
   for frames, an idle app does not.
-- **No I/O on the UI thread.** Scans, tag reads and writes, artwork, waveform
-  decoding, network requests, and CD extraction run on workers.
+- **No I/O on the UI thread.** Scans, tag reads and writes, artwork,
+   network requests, and CD extraction run on workers.
 - **Virtualized lists.** The drawing cost is proportional to visible rows, not
   library size.
 - **A tested performance budget.** CI keeps a 100,000-track library inside the
@@ -394,6 +393,27 @@ unavailable, the app falls back to shared mode **and says so**. See
 | Linux | `~/.local/share/shadowplayer/library.db` |
 | macOS | `~/Library/Application Support/shadowplayer/library.db` |
 | Windows | `%LOCALAPPDATA%\shadowplayer\library.db` |
+
+### Share a player setup
+
+In **Settings**, choose **Export settings** to save a JSON profile. It includes
+the current theme, language, layout, EQ, DSP chain and presets, speaker
+calibration, and converter preferences. Review preset names and notes before
+sharing. Profiles do not include your library or history.
+
+On the receiving computer choose **Import settings**, review the profile and
+choose **Apply on restart**. Playback volume and mute stay local unless you
+select the volume checkbox. You can cancel the pending import before quitting.
+After restarting, **Restore previous settings** stages the previous setup for
+the following launch. Named EQ curves are merged into your preset library.
+Restoring settings keeps these additional presets.
+
+Device names, library folders, lane sources, impulse response files and
+plug-in paths remain local. Install any matching plug-ins and fonts separately.
+The profile carries plug-in parameters but omits opaque plug-in state.
+Different hardware and external files can change the audible result.
+
+### Library backup
 
 The database is an ordinary SQLite file. **Settings → Library → Library backup**
 writes a validated, portable copy of the whole library (tracks, playlists,
@@ -642,3 +662,11 @@ before touching DSP, the audio thread, or the C ABI.
 
 Apache-2.0 — see [`LICENSE`](LICENSE). The engine (`crates/engine`) is licensed
 the same way and ships its own copy at `crates/engine/LICENSE-APACHE`.
+
+### Recovering a portable Linux installation
+
+When the built-in updater replaces a portable Linux executable or AppImage, it
+keeps the last executable alongside it with `.previous` appended. If the new
+version fails to launch, close ShadowPlayer, rename the new file out of the way
+and rename the previous file to the original name. This restores the executable
+only. For a Debian installation, use the package manager to change versions.

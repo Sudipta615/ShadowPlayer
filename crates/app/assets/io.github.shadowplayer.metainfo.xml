@@ -40,6 +40,60 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.52.0" date="2026-12-21">
+      <description><p>Include named EQ library curves in portable profiles and merge them atomically without duplicating identical entries.</p></description>
+    </release>
+    <release version="0.51.9" date="2026-12-21">
+      <description><p>Apply imported profiles before initializing window dimensions and the startup audio profile.</p></description>
+    </release>
+    <release version="0.51.8" date="2026-12-21">
+      <description><p>Create the audio engine settings folder before the first DSP snapshot on fresh installations.</p></description>
+    </release>
+    <release version="0.51.7" date="2026-12-21">
+      <description><p>Clarify the required conversion destination and space the settings toolbar controls.</p></description>
+    </release>
+    <release version="0.51.6" date="2026-12-21">
+      <description><p>Fit the smart playlist rule list to its contents and avoid showing errors on a fresh draft.</p></description>
+    </release>
+    <release version="0.51.5" date="2026-12-21">
+      <description><p>Handle a missing settings review without panicking when applying a profile.</p></description>
+    </release>
+    <release version="0.51.4" date="2026-12-21">
+      <description><p>Show a pending settings import until restart, allow cancellation and verify one-time activation after autosave.</p></description>
+    </release>
+    <release version="0.51.3" date="2026-12-21">
+      <description><p>Keep an executable recovery copy when replacing portable Linux and AppImage installations.</p></description>
+    </release>
+    <release version="0.51.2" date="2026-12-21">
+      <description><p>Cache remaining queue duration across repaints and cursor changes and invalidate the cache when tracks change.</p></description>
+    </release>
+    <release version="0.51.1" date="2026-12-21">
+      <description><p>Keep separate undo and redo history for each graphic EQ comparison and treat one drag as one edit.</p></description>
+    </release>
+    <release version="0.51.0" date="2026-12-21">
+      <description><p>Share portable player profiles with theme, DSP, EQ, presets and interface preferences, import review and restore on restart.</p></description>
+    </release>
+    <release version="0.50.0" date="2026-12-21">
+      <description><p>Show individual files in a virtualized conversion queue, support removal, flag overwrite and require a destination.</p></description>
+    </release>
+    <release version="0.49.0" date="2026-12-21">
+      <description><p>Split EQ Filters into focused crossfeed, correction and speaker sections with quick mix levels and compact file controls.</p></description>
+    </release>
+    <release version="0.48.0" date="2026-12-21">
+      <description><p>Add filename parsing, field cleanup, change previews, reset and numeric validation to the song editor.</p></description>
+    </release>
+    <release version="0.47.0" date="2026-12-21">
+      <description><p>Show live audio buffer, timing, underrun and peak diagnostics with troubleshooting and report copying.</p></description>
+    </release>
+    <release version="0.46.0" date="2026-12-21">
+      <description><p>Verify duplicate candidates byte for byte in the background and let listeners protect a preferred copy.</p></description>
+    </release>
+    <release version="0.45.0" date="2026-12-21">
+      <description><p>Start smart playlists from editable rule templates and duplicate saved playlists without changing the original.</p></description>
+    </release>
+    <release version="0.44.3" date="2026-12-21">
+      <description><p>Remove track waveform decoding and worker polling while keeping the artificial waveform and seeking.</p></description>
+    </release>
     <release version="0.44.2" date="2026-12-21">
       <description><p>Center Help headings and tab labels, keep search and topics visible, simplify the overview and link directly to feedback on GitHub.</p></description>
     </release>

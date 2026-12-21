@@ -42,6 +42,7 @@ pub fn render_right_drawer(
             let right_action = RightPanel {
                 active_tab: app_state.shell.right_tab,
                 queue_tracks: coordinator.queue(),
+                upcoming_seconds: coordinator.upcoming_duration_secs(),
                 current_queue_idx: cur_queue_idx,
                 current_track,
                 lyrics_lines: active_lyrics,

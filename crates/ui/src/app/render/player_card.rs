@@ -47,7 +47,6 @@ impl ShadowPlayerApp {
             .sleep_timer
             .as_ref()
             .map(|t| t.label());
-        let waveform = current_track.and_then(|t| self.services.waveform.peaks(&t.id));
 
         let np_events = NowPlayingCard {
             size: self.dsp_state.settings_tab.player_size,
@@ -62,7 +61,6 @@ impl ShadowPlayerApp {
             position_secs: playback.telemetry.position_secs,
             duration_secs: playback.telemetry.duration_secs,
             spectrum_db: &playback.telemetry.spectrum.spectrum_db,
-            waveform,
             artwork: art_tex.as_ref(),
             format_str: format_str.as_deref(),
             bit_perfect: playback.telemetry.bit_perfect,

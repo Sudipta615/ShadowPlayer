@@ -12,7 +12,7 @@ impl<'a> NowPlayingCard<'a> {
         compact: bool,
         dense: bool,
     ) {
-        // 3. Show the decorative waveform until cached peaks are available.
+        // 3. Show the decorative waveform without reading the audio file.
         // The compact
         // layout needs the vertical space for the table, so it is
         // omitted below the responsive breakpoint.
@@ -36,7 +36,6 @@ impl<'a> NowPlayingCard<'a> {
                     |ui| {
                         let (_vis_resp, vis_seek) =
                             VisualizerWidget::new(self.is_playing, self.theme)
-                                .peaks(self.waveform)
                                 .progress(progress)
                                 .show(ui, Vec2::new(bar_width, 42.0));
                         if let Some(norm) = vis_seek {
@@ -71,10 +70,7 @@ impl<'a> NowPlayingCard<'a> {
                 self.theme.text_secondary,
             );
 
-            // Waveform scrubber. Falls back to the plain line
-            // while the first decode is still running.
             let (_bar_resp, seek) = crate::components::waveform_seek::WaveformSeek {
-                peaks: None,
                 position_secs: self.position_secs,
                 duration_secs: self.duration_secs,
                 height: if dense { 12.0 } else { 16.0 },

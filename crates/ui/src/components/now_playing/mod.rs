@@ -64,8 +64,6 @@ pub struct NowPlayingCard<'a> {
     pub position_secs: f64,
     pub duration_secs: f64,
     pub spectrum_db: &'a [f32],
-    /// Cached waveform peaks for the seek bar, when they have been generated.
-    pub waveform: Option<&'a [f32]>,
     pub artwork: Option<&'a TextureHandle>,
     pub format_str: Option<&'a str>,
     pub bit_perfect: bool,

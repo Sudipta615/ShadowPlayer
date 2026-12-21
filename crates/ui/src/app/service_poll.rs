@@ -469,7 +469,7 @@ impl ShadowPlayerApp {
         }
     }
 
-    /// 3. Poll media content services: lyrics, waveforms, presets, tools.
+    /// 3. Poll media content services: lyrics, presets, tools.
     fn poll_media_content_subsystems(&mut self, ctx: &egui::Context) {
         // Poll the EQ curve worker (file dialogs and parsing off-thread).
         if let Some(event) = self.services.preset_io.poll() {
@@ -482,11 +482,6 @@ impl ShadowPlayerApp {
             ctx.request_repaint();
         }
 
-        // Waveform decodes also happen off the UI thread.
-        // A finished waveform requests a repaint.
-        if self.services.waveform.poll() {
-            ctx.request_repaint();
-        }
         if self.services.crossfade_preview.is_playing() {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
@@ -540,8 +535,7 @@ impl ShadowPlayerApp {
             watch_pending: self.watcher_hub.pending.is_some(),
             scan_queued: !self.watcher_hub.scan_queue.is_empty(),
             toasts_visible: !self.toasts.is_empty(),
-            background_read_pending: self.services.lyrics.is_loading()
-                || self.services.waveform.has_pending(),
+            background_read_pending: self.services.lyrics.is_loading(),
         };
         if let Some(delay) = wake_after(signals) {
             ctx.request_repaint_after(delay);

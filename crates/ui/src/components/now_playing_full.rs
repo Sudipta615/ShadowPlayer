@@ -30,8 +30,6 @@ pub struct NowPlayingFull<'a> {
     pub position_secs: f64,
     pub duration_secs: f64,
     pub spectrum_db: &'a [f32],
-    /// Cached waveform peaks for the seek bar.
-    pub waveform: Option<&'a [f32]>,
     /// The synced lyric lines, if the track has any.
     pub lyrics_lines: &'a [SyncedLyricLine],
     /// The index of the line that is playing right now.
@@ -185,7 +183,6 @@ impl<'a> NowPlayingFull<'a> {
                             };
                             let (_vis_resp, vis_seek) =
                                 VisualizerWidget::new(self.is_playing, theme)
-                                    .peaks(self.waveform)
                                     .progress(progress)
                                     .show(ui, Vec2::new(details_w, vis_h));
                             if let Some(fraction) = vis_seek {
@@ -327,7 +324,6 @@ impl<'a> NowPlayingFull<'a> {
                             },
                         );
                         let (_resp, seek) = crate::components::waveform_seek::WaveformSeek {
-                            peaks: None,
                             position_secs: pos,
                             duration_secs: dur,
                             height: 20.0,

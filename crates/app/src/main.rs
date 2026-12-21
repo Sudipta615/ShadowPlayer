@@ -196,7 +196,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // This used to force `Fidelity` on every launch — silently overriding the
     // choice saved in Settings, and quietly changing a working setup for anyone
     // whose machine cannot afford the strict preset.
-    let saved_settings = SettingsRepo::new(db.clone()).load().unwrap_or_default();
+    let repo = SettingsRepo::new(db.clone());
+    if let Err(e) = ui::app::apply_pending_profile(&repo) {
+        log::warn!("Could not apply settings profile: {e}");
+    }
+    let saved_settings = repo.load().unwrap_or_default();
 
     // Keep the pre-database marker in step with the persisted preference. A
     // change takes effect on the next launch, which is the only time it can be
@@ -241,6 +245,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         engine::NAME,
         engine::VERSION
     );
+    // The engine persists its first DSP snapshot as soon as playback starts.
+    // Create its separate data directory here, before the audio thread starts.
+    if let Some(path) = audio_session::engine::engine::dsp_persistence::default_dsp_state_path() {
+        if let Some(parent) = path.parent() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                log::warn!("Could not prepare the DSP settings directory: {e}");
+            }
+        }
+    }
     let session = Arc::new(AudioSession::new()?);
 
     // Apply the persisted profile

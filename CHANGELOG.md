@@ -6,6 +6,132 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Include named EQ library curves in portable profiles and merge them atomically without duplicating identical entries.
+
+## [0.51.9] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Apply imported profiles before initializing window dimensions and the startup audio profile.
+
+## [0.51.8] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Create the audio engine settings folder before the first DSP snapshot on fresh installations.
+
+## [0.51.7] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Clarify the required conversion destination and space the settings toolbar controls.
+
+## [0.51.6] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Fit the smart playlist rule list to its contents and avoid showing errors on a fresh draft.
+
+## [0.51.5] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Handle a missing settings review without panicking when applying a profile.
+
+## [0.51.4] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Show a pending settings import until restart, allow cancellation and verify one-time activation after autosave.
+
+## [0.51.3] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Keep an executable recovery copy when replacing portable Linux and AppImage installations.
+
+## [0.51.2] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Cache remaining queue duration across repaints and cursor changes and invalidate the cache when tracks change.
+
+## [0.51.1] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Keep separate undo and redo history for each graphic EQ comparison and treat one drag as one edit.
+
+## [0.51.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Share portable player profiles with theme, DSP, EQ, presets and interface preferences, import review and restore on restart.
+
+## [0.50.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show individual files in a virtualized conversion queue, support removal, flag overwrite and require a destination.
+
+## [0.49.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Split EQ Filters into focused crossfeed, correction and speaker sections with quick mix levels and compact file controls.
+
+## [0.48.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Add filename parsing, field cleanup, change previews, reset and numeric validation to the song editor.
+
+## [0.47.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show live audio buffer, timing, underrun and peak diagnostics with troubleshooting and report copying.
+
+## [0.46.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Verify duplicate candidates byte for byte in the background and let listeners protect a preferred copy.
+
+## [0.45.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Start smart playlists from editable rule templates and duplicate saved playlists without changing the original.
+
+## [0.44.3] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Remove track waveform decoding and worker polling while keeping the artificial waveform and seeking.
+
 ## [0.44.2] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

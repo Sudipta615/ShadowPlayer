@@ -129,6 +129,27 @@ fn replace(target: &Path, input: File, appimage: bool, cancel: &AtomicBool) -> R
     if cancel.load(Ordering::Relaxed) {
         return Err("Update cancelled".into());
     }
+    // Stage the fallback beside the running program. Keep the old fallback
+    // until a complete, synced copy exists and never write through a symlink.
+    let parent = target.parent().ok_or("Missing application directory")?;
+    let mut backup_name = target
+        .file_name()
+        .ok_or("Missing application name")?
+        .to_os_string();
+    backup_name.push(".previous");
+    let backup = parent.join(backup_name);
+    let mut previous = tempfile::NamedTempFile::new_in(parent)?;
+    copy_limited(File::open(target)?, previous.as_file_mut())?;
+    previous
+        .as_file()
+        .set_permissions(std::fs::Permissions::from_mode(
+            meta.permissions().mode() & 0o755,
+        ))?;
+    previous.as_file().sync_all()?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Update cancelled".into());
+    }
+    previous.persist(backup)?;
     // Publish only after verification and extraction. The running inode remains open.
     staged.persist(target)?;
     Ok(())
@@ -178,6 +199,8 @@ mod tests {
         .is_err());
         assert!(replace(&target, File::open(&path)?, false, &AtomicBool::new(false)).is_err());
         assert_eq!(fs::read(&target)?, old);
+        let backup = dir.path().join("shadowplayer.previous");
+        assert!(!backup.exists());
         replace(
             &target,
             File::open(&package)?,
@@ -185,6 +208,8 @@ mod tests {
             &AtomicBool::new(false),
         )?;
         assert_eq!(fs::read(&target)?, binary);
+        assert_eq!(fs::read(&backup)?, old);
+        assert_eq!(backup.metadata()?.permissions().mode() & 0o777, 0o755);
         assert_eq!(target.metadata()?.permissions().mode() & 0o777, 0o755);
         Ok(())
     }

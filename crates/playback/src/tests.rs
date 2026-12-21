@@ -113,8 +113,15 @@ mod unit {
         assert_eq!(coord.queue().len(), 3);
         assert_eq!(coord.current_index(), Some(0));
 
+        let before = f64::from(t2.duration_secs) + f64::from(t3.duration_secs);
+        assert_eq!(coord.upcoming_duration_secs(), before);
+
         // 2. Add to queue next (should be placed immediately after index 0, so index 1)
         coord.add_to_queue_next(t_next.clone());
+        assert_eq!(
+            coord.upcoming_duration_secs(),
+            before + f64::from(t_next.duration_secs)
+        );
         assert_eq!(coord.queue().len(), 4);
         assert_eq!(coord.queue()[1].title, "Track Next");
         assert_eq!(coord.queue()[2].title, "Track 2");
@@ -129,6 +136,10 @@ mod unit {
         // 4. Remove from queue
         // Remove index 1 ("Track Next")
         coord.remove_from_queue(1);
+        assert_eq!(
+            coord.upcoming_duration_secs(),
+            before + f64::from(t_end.duration_secs)
+        );
         assert_eq!(coord.queue().len(), 4);
         assert_eq!(coord.queue()[1].title, "Track 2");
         // Current index should still be 0

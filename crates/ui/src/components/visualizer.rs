@@ -1,22 +1,6 @@
 //! The Now Playing card's waveform visualiser.
 //!
-//! The shape follows PlayTune's `WaveformVisualizer`: a strip of mirrored,
-//! capsule-capped bars whose heights trace the track's energy envelope and
-//! whose colour follows the playhead — bars the listener has already heard
-//! carry the theme's accent, the rest stay quiet. Clicking or dragging the
-//! strip seeks, the same gesture the seek bar below it accepts.
-//!
-//! Heights come from the cached per-track peaks the seek bar already uses, so
-//! painting is one bucket scan per bar and never decodes audio on the UI
-//! thread. Until the first decode lands the strip falls back to the
-//! deterministic envelope below — the same resting shape PlayTune shows before
-//! its first analysis window arrives.
-//!
-//! Colour is deliberately single-tone. PlayTune paints a two-colour gradient
-//! because it ships one theme; ShadowPlayer has dozens, so the strip takes the
-//! theme's own `accent_highlight` for the played span and a muted
-//! `text_dim` for the rest. Nothing here is hard-coded, so every theme —
-//! built-in, imported `.stm`, or user-authored — renders correctly.
+//! Decorative bars follow playback time without reading the audio stream.
 
 use crate::theme::Theme;
 use eframe::egui::{self, CornerRadius, Pos2, Rect, Response, Sense, Ui, Vec2};
@@ -36,9 +20,6 @@ const SHIMMER_DEPTH: f32 = 0.14;
 
 pub struct VisualizerWidget<'a> {
     is_playing: bool,
-    /// Cached normalised 0.0–1.0 peaks for the current track. `None` (or
-    /// empty) until the first decode finishes.
-    peaks: Option<&'a [f32]>,
     /// Playback position as a 0.0–1.0 fraction of the track.
     progress: f32,
     theme: &'a Theme,
@@ -48,16 +29,9 @@ impl<'a> VisualizerWidget<'a> {
     pub fn new(is_playing: bool, theme: &'a Theme) -> Self {
         Self {
             is_playing,
-            peaks: None,
             progress: 0.0,
             theme,
         }
-    }
-
-    /// Attach the track's cached waveform peaks.
-    pub fn peaks(mut self, peaks: Option<&'a [f32]>) -> Self {
-        self.peaks = peaks;
-        self
     }
 
     /// Attach the playback position as a 0.0–1.0 fraction.
@@ -114,7 +88,7 @@ impl<'a> VisualizerWidget<'a> {
         let mid_y = inner.center().y;
 
         for bar in 0..bars {
-            let amplitude = self.amplitude(bar, bars);
+            let amplitude = resting_envelope(bar, bars);
             let amplitude = if animate {
                 let phase = time * 3.1 + bar as f64 * 0.42;
                 amplitude * (1.0 - SHIMMER_DEPTH + SHIMMER_DEPTH * phase.sin().abs() as f32)
@@ -157,31 +131,9 @@ impl<'a> VisualizerWidget<'a> {
             seek,
         )
     }
-
-    /// Amplitude for one bar, as a 0.0–1.0 fraction of the strip's half-height.
-    fn amplitude(&self, bar: usize, bars: usize) -> f32 {
-        match self.peaks.filter(|peaks| !peaks.is_empty()) {
-            Some(peaks) => {
-                // Bucket max, like the seek bar: downsampling by peak keeps
-                // transients visible instead of averaging them away.
-                let from = bar * peaks.len() / bars;
-                let to = ((bar + 1) * peaks.len() / bars)
-                    .max(from + 1)
-                    .min(peaks.len());
-                peaks[from..to]
-                    .iter()
-                    .copied()
-                    .fold(0.0f32, f32::max)
-                    .clamp(0.0, 1.0)
-            }
-            None => resting_envelope(bar, bars),
-        }
-    }
 }
 
-/// The resting shape shown before the track's own peaks are decoded: a
-/// natural-looking wave that swells through the vocal mids and settles at both
-/// ends. It is deterministic, so it costs nothing and never flickers.
+/// Deterministic decorative envelope shared by both player views.
 fn resting_envelope(bar: usize, bars: usize) -> f32 {
     use std::f32::consts::PI;
 

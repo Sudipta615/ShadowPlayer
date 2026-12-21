@@ -122,10 +122,10 @@ pub(in crate::components::settings_tab) fn render_converter_category(
             tr!("Directory where converted audio files will be written"),
             theme,
             |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let mut dir_str = state.converter_output_dir.to_string_lossy().into_owned();
                     let edit = egui::TextEdit::singleline(&mut dir_str)
-                        .hint_text(tr!("Default (source file directory)"))
+                        .hint_text(tr!("Choose a destination folder"))
                         .desired_width(240.0)
                         .font(crate::theme::font(12.0));
                     if ui.add(edit).changed() {
@@ -223,26 +223,74 @@ pub(in crate::components::settings_tab) fn render_converter_category(
             tr!("Select audio files from disk to batch convert into the destination folder"),
             theme,
             |ui| {
-                ui.horizontal(|ui| {
-                    let count = state.converter_input_files.len();
-                    ui.label(
-                        egui::RichText::new(format!("{count} file(s) queued"))
-                            .font(crate::theme::font(12.0))
-                            .color(if count > 0 {
-                                theme.text_primary
-                            } else {
-                                theme.text_muted
-                            }),
-                    );
-                    if ui.add(pill_btn(tr!("Add Files…"), false, theme)).clicked() {
-                        actions.pick_converter_files = true;
-                    }
-                    if count > 0 && ui.add(pill_btn(tr!("Clear"), false, theme)).clicked() {
-                        actions.clear_converter_queue = true;
-                    }
+                ui.add_enabled_ui(!extra.converter_busy, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let count = state.converter_input_files.len();
+                        ui.label(
+                            egui::RichText::new(format!("{count} file(s) queued"))
+                                .font(crate::theme::font(12.0))
+                                .color(if count > 0 {
+                                    theme.text_primary
+                                } else {
+                                    theme.text_muted
+                                }),
+                        );
+                        if ui.add(pill_btn(tr!("Add Files…"), false, theme)).clicked() {
+                            actions.pick_converter_files = true;
+                        }
+                        if count > 0 && ui.add(pill_btn(tr!("Clear"), false, theme)).clicked() {
+                            actions.clear_converter_queue = true;
+                        }
+                    })
                 });
             },
         );
+
+        let files = &mut state.converter_input_files;
+        if !files.is_empty() {
+            let mut remove = None;
+            egui::ScrollArea::vertical()
+                .id_salt("conversion_queue")
+                .max_height(160.0)
+                .auto_shrink([false, true])
+                .show_rows(ui, 26.0, files.len(), |ui, range| {
+                    for i in range {
+                        let path = &files[i];
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add_enabled(!extra.converter_busy, egui::Button::new("×"))
+                                .on_hover_text(tr!("Remove"))
+                                .clicked()
+                            {
+                                remove = Some(i);
+                            }
+                            ui.weak(format!("{:02}", i + 1));
+                            ui.add(
+                                egui::Label::new(
+                                    path.file_name().unwrap_or_default().to_string_lossy(),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(path.display().to_string());
+                        });
+                    }
+                });
+            if let Some(i) = remove {
+                files.remove(i);
+            }
+            if state.converter_output_dir.as_os_str().is_empty() {
+                ui.colored_label(theme.accent_warm, tr!("Choose a destination folder"));
+            } else {
+                ui.add(
+                    egui::Label::new(format!("→ {}", state.converter_output_dir.display()))
+                        .truncate(),
+                )
+                .on_hover_text(state.converter_output_dir.display().to_string());
+            }
+            if state.converter_overwrite {
+                ui.colored_label(theme.destructive, tr!("Existing files may be overwritten."));
+            }
+        }
 
         setting_item(
             ui,
@@ -287,7 +335,8 @@ pub(in crate::components::settings_tab) fn render_converter_category(
                         }
                     });
                 } else {
-                    let can_start = !state.converter_input_files.is_empty();
+                    let can_start = !state.converter_input_files.is_empty()
+                        && !state.converter_output_dir.as_os_str().is_empty();
                     if ui
                         .add_enabled(
                             can_start,

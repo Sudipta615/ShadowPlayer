@@ -568,6 +568,13 @@ fn graphic_comparison_keeps_preamp_shared_and_resets_on_layout_change() {
     assert!(!eq.undo());
     eq.select_curve(true);
     assert_eq!(eq.graphic_gains[0], -4.);
+    assert!(eq.undo());
+    assert_eq!(eq.graphic_gains[0], 2.);
+    eq.select_curve(false);
+    assert!(!eq.redo());
+    eq.select_curve(true);
+    assert!(eq.redo());
+    assert_eq!(eq.graphic_gains[0], -4.);
     assert_eq!(eq.preamp_db, -3.);
     eq.set_graphic_layout(GraphicEqLayout::FifteenBand);
     assert!(eq.alternate_curve.is_none());
