@@ -1,4 +1,7 @@
 {
+  "S417B90913E05BC17": "Preview",
+  "SA23A2D2EE7AB3CE2": "Enter a title and use numbers from 1 to 9999 or leave numeric fields blank.",
+  "S561E40CBBE7E28BC": "Trim spaces",
   "SA0CFD46639DFB928": "Lower the preamp to leave more headroom.",
   "S2C155D0DE89FC010": "Try a larger audio buffer or reduce DSP load.",
   "S099956E8FC4051BE": "Copy report",

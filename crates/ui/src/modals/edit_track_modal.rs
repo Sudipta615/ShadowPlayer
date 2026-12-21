@@ -103,7 +103,7 @@ pub fn show_edit_track_modal(
     let disc_number_field_id = egui::Id::unique("edit_track_disc_number");
 
     let screen = crate::dialog::viewport_rect(ctx);
-    let width = 460.0_f32.min((screen.width() - 48.0).max(300.0));
+    let width = 540.0_f32.min((screen.width() - 48.0).max(300.0));
     let dialog_title = tr!(Msg::S5851EE93B1C93A0E);
 
     let closed = crate::dialog::show_modal_scrollable(
@@ -129,6 +129,58 @@ pub fn show_edit_track_modal(
 
             // ── Identity ──────────────────────────────────────────────
             section(ui, tr!("Song info"), theme);
+            if let Some(t) = state.editing.clone() {
+                ui.add(egui::Label::new(t.path.to_string_lossy()).truncate())
+                    .on_hover_text(t.path.display().to_string());
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme.space_sm;
+                    if ui.button(tr!("Reset")).clicked() {
+                        let write = state.write_to_file;
+                        state.open_with(&t);
+                        state.write_to_file = write;
+                    }
+                    if ui.button(tr!("Trim spaces")).clicked() {
+                        for s in [
+                            &mut state.title,
+                            &mut state.artist,
+                            &mut state.album,
+                            &mut state.genre,
+                        ] {
+                            *s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+                        }
+                    }
+                    if ui
+                        .button(format!("{} ⇄ {}", tr!("Artist"), tr!("Title")))
+                        .clicked()
+                    {
+                        std::mem::swap(&mut state.title, &mut state.artist);
+                    }
+                    if let Some(stem) = t.path.file_stem().and_then(|n| n.to_str()) {
+                        if ui
+                            .button(format!("{} → {}", tr!("File"), tr!("Title")))
+                            .on_hover_text(stem)
+                            .clicked()
+                        {
+                            state.title = stem.into();
+                        }
+                        if let Some((artist, title)) = stem.split_once(" - ") {
+                            if ui
+                                .button(format!(
+                                    "{} → {} + {}",
+                                    tr!("File"),
+                                    tr!("Artist"),
+                                    tr!("Title")
+                                ))
+                                .on_hover_text(stem)
+                                .clicked()
+                            {
+                                state.title = title.trim().into();
+                                state.artist = artist.trim().into();
+                            }
+                        }
+                    }
+                });
+            }
             field_block(ui, tr!("Title"), &mut state.title, title_field_id, theme);
             field_block(ui, tr!("Artist"), &mut state.artist, artist_field_id, theme);
             field_block(ui, tr!("Album"), &mut state.album, album_field_id, theme);
@@ -205,6 +257,50 @@ pub fn show_edit_track_modal(
             ui.separator();
             ui.add_space(theme.space_xs);
 
+            let valid = !state.title.trim().is_empty()
+                && [&state.year, &state.track_number, &state.disc_number]
+                    .iter()
+                    .all(|v| v.trim().is_empty() || matches!(parse_opt_u32(v), Some(1..=9999)));
+            if !valid {
+                ui.colored_label(theme.destructive,tr!("Enter a title and use numbers from 1 to 9999 or leave numeric fields blank."));
+            }
+            if let Some(t) = &state.editing {
+                let changes = [
+                    (tr!("Title"), t.title.clone(), &state.title),
+                    (tr!("Artist"), t.artist.clone(), &state.artist),
+                    (tr!("Album"), t.album.clone(), &state.album),
+                    (
+                        tr!("Genre"),
+                        t.genre.clone().unwrap_or_default(),
+                        &state.genre,
+                    ),
+                    (
+                        tr!("Year"),
+                        t.year.map(|v| v.to_string()).unwrap_or_default(),
+                        &state.year,
+                    ),
+                    (
+                        tr!("Track Number"),
+                        t.track_number.map(|v| v.to_string()).unwrap_or_default(),
+                        &state.track_number,
+                    ),
+                    (
+                        tr!("Disc Number"),
+                        t.disc_number.map(|v| v.to_string()).unwrap_or_default(),
+                        &state.disc_number,
+                    ),
+                ];
+                let count = changes.iter().filter(|(_, a, b)| a != *b).count();
+                if count > 0 {
+                    ui.collapsing(format!("{} ({count})", tr!("Preview")), |ui| {
+                        for (label, a, b) in changes {
+                            if &a != b {
+                                ui.label(format!("{label}   {a} → {b}"));
+                            }
+                        }
+                    });
+                }
+            }
             // ── Footer ────────────────────────────────────────────────
             ui.horizontal(|ui| {
                 if ui
@@ -225,7 +321,8 @@ pub fn show_edit_track_modal(
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add(
+                        .add_enabled(
+                            valid,
                             egui::Button::new(
                                 egui::RichText::new(tr!("Save"))
                                     .font(crate::theme::font(12.0))

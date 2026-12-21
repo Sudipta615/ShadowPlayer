@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Add filename parsing, field cleanup, change previews, reset and numeric validation to the song editor.
+
 ## [0.47.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*
