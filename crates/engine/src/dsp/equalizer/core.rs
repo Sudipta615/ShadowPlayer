@@ -75,22 +75,22 @@ pub const DEFAULT_BASS_TONE_Q: f32 = 1.1;
 /// adjustments audible as deep *weight*, while keeping sub-50 Hz energy
 /// balanced below the kick-thump band so sub-rumble does not steal limiter
 /// headroom from the 65–110 Hz punch.
-const BASS_WEIGHT_RATIO: f32 = 0.20;
-const BASS_WEIGHT_EARLY_DB: f32 = 2.4;
+const BASS_WEIGHT_RATIO: f32 = 0.14;
+const BASS_WEIGHT_EARLY_DB: f32 = 4.6;
 const BASS_WEIGHT_MAX_DB: f32 = 6.5;
 const BASS_WEIGHT_HZ: f32 = 48.0;
 
 /// How much of a positive Bass Shelf move the kick/chest-thump companion adds.
 ///
 /// Centred in the 65–110 Hz kick-drum body and chest-thump zone (85 Hz at the
-/// factory 100 Hz shelf, Q = 1.10), with a responsive early curve so even a
+/// factory 100 Hz shelf, Q = 1.25), with a responsive early curve so even a
 /// small 1–3 dB slider move delivers unmistakable physical thump while rolling
 /// off smoothly before the 200+ Hz low-mid region.
-const BASS_PUNCH_RATIO: f32 = 0.40;
-const BASS_PUNCH_EARLY_DB: f32 = 5.6;
+const BASS_PUNCH_RATIO: f32 = 0.19;
+const BASS_PUNCH_EARLY_DB: f32 = 8.7;
 const BASS_PUNCH_MAX_DB: f32 = 11.0;
 const BASS_PUNCH_HZ: f32 = 85.0;
-const BASS_PUNCH_Q: f32 = 1.10;
+const BASS_PUNCH_Q: f32 = 1.25;
 
 /// How much low-mid the Bass Shelf takes away as it adds low end.
 ///
@@ -103,7 +103,7 @@ const BASS_CLARITY_MAX_DB: f32 = 8.5;
 const BASS_CLARITY_Q: f32 = 1.05;
 
 // Reach the bass companions sooner, without deepening the low-mid cut.
-const BASS_EARLY_SCALE_DB: f32 = 1.8;
+const BASS_EARLY_SCALE_DB: f32 = 1.45;
 const CLARITY_EARLY_SCALE_DB: f32 = 3.5;
 
 /// How much of the Treble Shelf's gain the presence companion carries.
@@ -2585,8 +2585,8 @@ mod tests {
         let small_80 = gain_at(2.0, 80.0);
         let small_330 = gain_at(2.0, 330.0);
         assert!(
-            (6.0..7.5).contains(&small_80),
-            "a small +2 dB slider move must already add clear thump (6–7.5 dB at 80 Hz), got {small_80:.2} dB"
+            (8.0..10.0).contains(&small_80),
+            "a small +2 dB slider move must already add clear thump (8–10 dB at 80 Hz), got {small_80:.2} dB"
         );
         assert!(
             small_330 < -1.0,

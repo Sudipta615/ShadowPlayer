@@ -565,15 +565,16 @@ impl LookaheadLimiter {
         self.bass_priority_db = db;
         // Bound how much sustained bass can pull down vocals. The final
         // peak limiter still owns the ceiling when both bands are hot.
-        let max_yield_db = if db <= 12.0 {
-            0.0
-        } else {
-            ((db - 12.0) * 0.25).min(3.0)
-        };
+        // Start reserving room before the kick hits the low-band ceiling.
+        // The old +12 dB threshold left most of the normal slider travel
+        // pushing against the same ceiling on loud recordings. Only yield
+        // when the low envelope actually needs the room (see below).
+        let boost = (db - 2.0).max(0.0);
+        // Leave sparse mixes almost untouched, even with sustained sub-bass.
+        let max_yield_db = (boost * 0.05 + (db - 12.0).max(0.0) * 0.20).min(3.0);
         self.bass_min_high_yield_linear = 10.0_f64.powf(-max_yield_db / 20.0);
-        // Dense mixes still need the full reserve at extreme shelf settings
-        // to keep the sum out of the output knee. Reach it more gradually.
-        let dense_yield_db = ((db - 2.0).max(0.0) * 0.35).min(7.5);
+        // Keep reserve growing on dense mixes even beyond the normal range.
+        let dense_yield_db = (boost * 0.25 + (boost * 0.375).min(2.25)).min(7.5);
         self.bass_dense_min_high_yield_linear = 10.0_f64.powf(-dense_yield_db / 20.0);
     }
 
