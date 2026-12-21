@@ -181,6 +181,7 @@ pub fn show_smart_playlist_editor(
             );
 
             ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::splat(theme.space_sm);
                 if state.is_new
                     && state.draft.name.is_empty()
                     && state.draft.rules.len() == 1
@@ -286,7 +287,10 @@ pub fn show_smart_playlist_editor(
                     );
                 });
 
-                if let Some(message) = &validation {
+                if let Some(message) = validation
+                    .as_ref()
+                    .filter(|_| !state.is_new || !state.draft.name.trim().is_empty())
+                {
                     ui.add_space(theme.space_xs);
                     ui.label(
                         egui::RichText::new(message)
@@ -303,10 +307,11 @@ pub fn show_smart_playlist_editor(
                     section_heading(ui, tr!("Rules"), theme);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new(tr_args!(
-                                "{n} rules",
-                                "n" => state.draft.rules.len()
-                            ))
+                            egui::RichText::new(if state.draft.rules.len() == 1 {
+                                tr!("1 rule")
+                            } else {
+                                tr_args!("{n} rules","n"=>state.draft.rules.len())
+                            })
                             .font(crate::theme::font(11.0))
                             .color(theme.text_muted),
                         );
@@ -323,7 +328,7 @@ pub fn show_smart_playlist_editor(
                     let mut remove: Option<usize> = None;
                     egui::ScrollArea::vertical()
                         .id_salt("smart_rules")
-                        .auto_shrink([false, false])
+                        .auto_shrink([false, true])
                         .max_height(228.0)
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_sm);
