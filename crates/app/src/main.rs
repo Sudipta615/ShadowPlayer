@@ -241,6 +241,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         engine::NAME,
         engine::VERSION
     );
+    // The engine persists its first DSP snapshot as soon as playback starts.
+    // Create its separate data directory here, before the audio thread starts.
+    if let Some(path) = audio_session::engine::engine::dsp_persistence::default_dsp_state_path() {
+        if let Some(parent) = path.parent() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                log::warn!("Could not prepare the DSP settings directory: {e}");
+            }
+        }
+    }
     let session = Arc::new(AudioSession::new()?);
 
     // Apply the persisted profile

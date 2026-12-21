@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.8] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Create the audio engine settings folder before the first DSP snapshot on fresh installations.
+
 ## [0.51.7] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

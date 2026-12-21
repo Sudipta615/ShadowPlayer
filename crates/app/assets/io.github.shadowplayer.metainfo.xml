@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.51.8" date="2026-12-21">
+      <description><p>Create the audio engine settings folder before the first DSP snapshot on fresh installations.</p></description>
+    </release>
     <release version="0.51.7" date="2026-12-21">
       <description><p>Clarify the required conversion destination and space the settings toolbar controls.</p></description>
     </release>
