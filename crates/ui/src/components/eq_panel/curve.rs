@@ -185,6 +185,9 @@ pub(super) fn render_spline_eq_canvas(
     let mut node_positions = Vec::with_capacity(num_bands);
     let mut hovered_band: Option<(usize, f32, f32, Pos2)> = None;
 
+    if !canvas_resp.dragged() || canvas_resp.drag_started() {
+        state.drag_checkpoint = false;
+    }
     let pointer_pos = ui.input(|i| i.pointer.interact_pos());
 
     for i in 0..num_bands {
@@ -206,14 +209,17 @@ pub(super) fn render_spline_eq_canvas(
         );
 
         // Interactive Drag / Click for this band
-        if canvas_resp.dragged() || canvas_resp.clicked() {
+        if !canvas_resp.double_clicked() && (canvas_resp.dragged() || canvas_resp.clicked()) {
             if let Some(pos) = pointer_pos {
                 if band_rect.contains(Pos2::new(pos.x, plot_rect.center().y)) {
                     let norm = ((plot_rect.bottom() - pos.y) / plot_rect.height()).clamp(0.0, 1.0);
                     let new_gain = (norm * (2.0 * max_db) - max_db).clamp(-max_db, max_db);
                     let rounded_gain = (new_gain * 10.0).round() / 10.0;
                     if (state.graphic_gains[i] - rounded_gain).abs() > 0.05 {
-                        state.push_undo();
+                        if !state.drag_checkpoint {
+                            state.push_undo();
+                            state.drag_checkpoint = true;
+                        }
                         state.graphic_gains[i] = rounded_gain;
                         state.selected_preset = EqPreset::Custom;
                         state.selected_custom_preset_idx = None;

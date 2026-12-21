@@ -82,6 +82,9 @@ pub struct EqPanelState {
     pub window_size: Option<[f32; 2]>,
     /// Curve undo history buffer.
     pub comparing_b: bool,
+    pub alternate_undo: Vec<[f32; 64]>,
+    pub alternate_redo: Vec<[f32; 64]>,
+    pub drag_checkpoint: bool,
     pub alternate_curve: Option<[f32; 64]>,
     pub undo_stack: Vec<[f32; 64]>,
     /// Curve redo history buffer.
@@ -256,6 +259,9 @@ impl Default for EqPanelState {
             window_pos: None,
             window_size: None,
             comparing_b: false,
+            alternate_undo: Vec::new(),
+            alternate_redo: Vec::new(),
+            drag_checkpoint: false,
             alternate_curve: None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -267,6 +273,9 @@ impl EqPanelState {
     pub(crate) fn reset_curve_history(&mut self) {
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.alternate_undo.clear();
+        self.alternate_redo.clear();
+        self.drag_checkpoint = false;
         self.comparing_b = false;
         self.alternate_curve = None;
     }
@@ -279,8 +288,9 @@ impl EqPanelState {
         let current = self.graphic_gains;
         self.graphic_gains = self.alternate_curve.replace(current).unwrap_or(current);
         self.comparing_b = b;
-        self.undo_stack.clear();
-        self.redo_stack.clear();
+        self.drag_checkpoint = false;
+        std::mem::swap(&mut self.undo_stack, &mut self.alternate_undo);
+        std::mem::swap(&mut self.redo_stack, &mut self.alternate_redo);
         self.mark_custom_curve();
     }
 
@@ -295,8 +305,8 @@ impl EqPanelState {
             if self.undo_stack.len() > 25 {
                 self.undo_stack.remove(0);
             }
-            self.redo_stack.clear();
         }
+        self.redo_stack.clear();
     }
 
     /// Undo last curve tweak.

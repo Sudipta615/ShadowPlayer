@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.51.1" date="2026-12-21">
+      <description><p>Keep separate undo and redo history for each graphic EQ comparison and treat one drag as one edit.</p></description>
+    </release>
     <release version="0.51.0" date="2026-12-21">
       <description><p>Share portable player profiles with theme, DSP, EQ, presets and interface preferences, import review and restore on restart.</p></description>
     </release>
