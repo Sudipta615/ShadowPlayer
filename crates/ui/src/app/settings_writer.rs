@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Snapshot {
     pub app: domain::models::AppSettings,
     pub eq: crate::components::eq_panel::PersistentEqState,
@@ -19,8 +19,12 @@ pub(super) struct Snapshot {
 
 impl Snapshot {
     fn write(&self, repo: &SettingsRepo) -> Result<(), Box<dyn std::error::Error>> {
+        repo.save_batch(&self.rows()?)?;
+        Ok(())
+    }
+    pub(super) fn rows(&self) -> serde_json::Result<Vec<(&'static str, String)>> {
         use serde_json::to_string;
-        repo.save_batch(&[
+        Ok(vec![
             ("app_settings", to_string(&self.app)?),
             ("eq_settings", to_string(&self.eq)?),
             ("dsp_settings", to_string(&self.dsp)?),
@@ -30,8 +34,7 @@ impl Snapshot {
             ("clap_rack", to_string(&self.rack)?),
             ("song_table_prefs", to_string(&self.table)?),
             ("speaker_setup_state", to_string(&self.speakers)?),
-        ])?;
-        Ok(())
+        ])
     }
 }
 

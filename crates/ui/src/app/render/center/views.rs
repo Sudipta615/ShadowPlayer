@@ -92,6 +92,7 @@ impl ShadowPlayerApp {
             }
             NavItem::Settings => {
                 ui.horizontal_wrapped(|ui| {
+                    self.profile_controls(ui);
                     if ui.button(tr!("Audio diagnostics")).clicked() {
                         self.app_state.modals.bit_perfect_modal_open = true;
                     }

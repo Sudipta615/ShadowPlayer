@@ -47,6 +47,7 @@ mod history;
 mod imports;
 mod library_actions;
 mod modals;
+mod profiles;
 mod recommendation_actions;
 mod render;
 mod repaint_policy;
@@ -111,6 +112,7 @@ pub struct ShadowPlayerApp {
     /// egui's font atlas must be rebuilt before the next frame is drawn.
     applied_fonts: Option<ThemeFonts>,
     settings_dirty: bool,
+    transfer: profiles::Transfer,
     settings_writer: settings_writer::SettingsWriter,
     /// Last time settings were flushed to disk; used to throttle writes.
     settings_last_save: std::time::Instant,
@@ -245,6 +247,7 @@ impl ShadowPlayerApp {
             applied_theme: None,
             applied_fonts: None,
             settings_dirty: false,
+            transfer: profiles::Transfer::default(),
             settings_writer: settings_writer::SettingsWriter::new(db.clone()),
             settings_last_save: std::time::Instant::now(),
             ui_scale_applied: false,
@@ -277,6 +280,9 @@ impl ShadowPlayerApp {
         };
 
         // Load all persistent settings (normal, theme, EQ, DSP)
+        if let Err(e) = app.activate_profile() {
+            app.toasts.error(e.to_string());
+        }
         app.load_persisted_settings();
         app.services
             .recommendation

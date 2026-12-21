@@ -265,6 +265,9 @@ impl ShadowPlayerApp {
     }
 
     pub fn save_persisted_settings(&self) -> bool {
+        self.settings_writer.submit(self.settings_snapshot())
+    }
+    pub(super) fn settings_snapshot(&self) -> settings_writer::Snapshot {
         let (eq_persisted, dsp) = self.dsp_state.persisted_chain();
         // 1. Save AppSettings
         let app_settings = domain::models::AppSettings {
@@ -304,7 +307,7 @@ impl ShadowPlayerApp {
             ui_scale: self.dsp_state.settings_tab.ui_scale,
             locale: self.locale.clone(),
         };
-        self.settings_writer.submit(settings_writer::Snapshot {
+        settings_writer::Snapshot {
             app: app_settings,
             eq: eq_persisted,
             dsp,
@@ -325,7 +328,7 @@ impl ShadowPlayerApp {
                 active_preset: self.app_state.library.active_column_preset,
             },
             speakers: self.app_state.modals.speaker_setup_modal.clone(),
-        })
+        }
     }
 }
 
