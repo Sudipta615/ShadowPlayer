@@ -492,7 +492,8 @@ impl PlaybackCoordinator {
         }
     }
 
-    pub(crate) fn persist_queue(&self) {
+    pub(crate) fn persist_queue(&mut self) {
+        self.remaining_seconds.take();
         let ids: Vec<_> = self.queue.iter().map(|t| t.id).collect();
         // A failure here means the queue will not survive a restart, which is
         // worth a log line: it used to fail completely silently.

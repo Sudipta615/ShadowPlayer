@@ -28,6 +28,7 @@ impl PlaybackCoordinator {
             scrobble_repo,
             queue_repo,
             queue: Vec::new(),
+            remaining_seconds: Default::default(),
             unshuffled_queue: None,
             current_index: None,
             current_track: None,
@@ -63,6 +64,7 @@ impl PlaybackCoordinator {
                     (Some(i), None) if i < loaded.len() => i,
                     _ => 0,
                 };
+                self.remaining_seconds.take();
                 self.queue = loaded;
                 self.current_index = Some(idx);
                 self.current_track = self.queue.get(idx).cloned();
@@ -72,6 +74,22 @@ impl PlaybackCoordinator {
 
     pub fn queue(&self) -> &[Track] {
         &self.queue
+    }
+
+    /// Cache suffix sums once per queue revision. Cursor changes only need a lookup.
+    pub fn upcoming_duration_secs(&self) -> f64 {
+        let start = self
+            .current_index
+            .filter(|&i| i < self.queue.len())
+            .map_or(0, |i| i + 1);
+        let sums = self.remaining_seconds.get_or_init(|| {
+            let mut values = vec![0.; self.queue.len() + 1];
+            for (i, t) in self.queue.iter().enumerate().rev() {
+                values[i] = values[i + 1] + f64::from(t.duration_secs.max(0.));
+            }
+            values
+        });
+        sums[start]
     }
 
     pub fn current_track(&self) -> Option<&Track> {
@@ -330,6 +348,7 @@ impl PlaybackCoordinator {
     }
 
     pub fn clear_queue(&mut self) {
+        self.remaining_seconds.take();
         self.queue.clear();
         self.current_index = None;
         // The current track used to survive: the queue was emptied but the

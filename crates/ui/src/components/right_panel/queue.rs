@@ -26,11 +26,7 @@ impl<'a> RightPanel<'a> {
                     .color(self.theme.text_primary),
             );
 
-            let total_dur: f32 = self.queue_tracks[start..]
-                .iter()
-                .map(|t| t.duration_secs)
-                .sum();
-            let dur_str = format_duration(total_dur as f64);
+            let dur_str = format_duration(self.upcoming_seconds);
             let summary_str = format!(
                 "{} • {}",
                 crate::components::count_label(upcoming_len, "song", "songs"),

@@ -87,6 +87,7 @@ pub struct PlaybackCoordinator {
     scrobble_repo: ScrobbleRepo,
     queue_repo: QueueRepo,
     queue: Vec<Track>,
+    remaining_seconds: std::sync::OnceLock<Vec<f64>>,
     /// Original insertion order, kept while shuffle is active so we can restore
     /// it when shuffle is turned off.
     unshuffled_queue: Option<Vec<Track>>,

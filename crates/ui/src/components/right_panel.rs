@@ -36,6 +36,7 @@ pub struct RightPanelAction {
 
 pub struct RightPanel<'a> {
     pub active_tab: RightTab,
+    pub upcoming_seconds: f64,
     pub queue_tracks: &'a [Track],
     pub current_queue_idx: Option<usize>,
     pub current_track: Option<&'a Track>,

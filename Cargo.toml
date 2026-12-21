@@ -27,7 +27,7 @@ exclude = [
 # conservative promise, not a measured minimum for the engine-free crates
 # (`recommendation` keeps its own verified 1.70).
 [workspace.package]
-version = "0.51.1"
+version = "0.51.2"
 edition = "2021"
 license = "Apache-2.0"
 rust-version = "1.98"
