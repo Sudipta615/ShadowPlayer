@@ -51,7 +51,7 @@ pub struct RepaintSignals {
     pub scan_queued: bool,
     /// A notification is fading out.
     pub toasts_visible: bool,
-    /// Lyrics or a waveform are being read on a worker.
+    /// Lyrics are being read on a worker.
     pub background_read_pending: bool,
 }
 

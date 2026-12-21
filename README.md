@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.44.2-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.44.3-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -98,8 +98,7 @@ its own README, test matrix, and C ABI.
   Vorbis, Opus, WavPack, DSD, CUE sheets, and the rest of the engine's decoders.
 - **ReplayGain and EBU R128.** Read from tags, from the on-disk loudness cache,
   or from a library-wide scan.
-- **Waveform seek bars.** Peaks are computed once in the background and shared
-  by the now-playing bar and the full-screen view.
+- **Decorative waveform.** Seek by clicking or dragging the synthetic bars. No extra audio decode is required.
 - **Audition before commit.** A crossfade can be rendered locally and heard
   against the current queue without changing it.
 
@@ -181,8 +180,8 @@ when a request could not be honoured.
 
 - **0% CPU when idle.** Repaints are event-driven; playback and animation ask
   for frames, an idle app does not.
-- **No I/O on the UI thread.** Scans, tag reads and writes, artwork, waveform
-  decoding, network requests, and CD extraction run on workers.
+- **No I/O on the UI thread.** Scans, tag reads and writes, artwork,
+   network requests, and CD extraction run on workers.
 - **Virtualized lists.** The drawing cost is proportional to visible rows, not
   library size.
 - **A tested performance budget.** CI keeps a 100,000-track library inside the

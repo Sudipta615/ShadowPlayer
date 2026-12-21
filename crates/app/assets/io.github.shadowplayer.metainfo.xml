@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.44.3" date="2026-12-21">
+      <description><p>Remove track waveform decoding and worker polling while keeping the artificial waveform and seeking.</p></description>
+    </release>
     <release version="0.44.2" date="2026-12-21">
       <description><p>Center Help headings and tab labels, keep search and topics visible, simplify the overview and link directly to feedback on GitHub.</p></description>
     </release>

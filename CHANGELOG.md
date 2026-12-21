@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.3] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Remove track waveform decoding and worker polling while keeping the artificial waveform and seeking.
+
 ## [0.44.2] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

@@ -102,9 +102,6 @@ impl ShadowPlayerApp {
                 position_secs: playback.telemetry.position_secs,
                 duration_secs: playback.telemetry.duration_secs,
                 spectrum_db: &playback.telemetry.spectrum.spectrum_db,
-                waveform: playback
-                    .current_track
-                    .and_then(|t| self.services.waveform.peaks(&t.id)),
                 lyrics_lines: playback.active_lyrics,
                 active_lyric: playback.active_lyric_idx,
                 theme: &self.theme,
