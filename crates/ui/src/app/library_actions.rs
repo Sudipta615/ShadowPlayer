@@ -90,24 +90,8 @@ impl ShadowPlayerApp {
 
     /// Scan the library for byte-identical duplicates and load the finder.
     pub(super) fn scan_duplicates(&mut self) {
-        let groups = match self.repos.track.find_duplicates() {
-            Ok(groups) => groups,
-            Err(e) => {
-                log::warn!("Could not scan for duplicates: {e}");
-                return;
-            }
-        };
-        let groups: Vec<DuplicateGroup> = groups
-            .into_iter()
-            .map(|tracks| DuplicateGroup {
-                // The library has known the lowest-id copy longest, so keep it.
-                keep: tracks.first().map(|t| t.id),
-                tracks,
-            })
-            .collect();
-        log::info!("Duplicate scan: {} group(s)", groups.len());
-        self.duplicates.set_groups(groups);
-        self.duplicates.is_open = true;
+        self.duplicates
+            .scan(database::TrackRepo::new(self.repos.db.clone()));
     }
 
     /// Open the batch organizer for a set of tracks.

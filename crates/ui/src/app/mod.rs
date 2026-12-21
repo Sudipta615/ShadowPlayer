@@ -18,8 +18,8 @@ use crate::modals::{
     show_duplicates_modal, show_edit_track_modal, show_eq_panel, show_media_tools_modal,
     show_organize_modal, show_playlist_editor, show_room_measurement_modal,
     show_smart_playlist_editor, show_speaker_setup_modal, show_track_properties_modal,
-    ArtworkFetchModalState, AutotagModalState, DuplicateGroup, DuplicatesState, MediaToolsTab,
-    OrganizeState, RoomMeasurementState, SmartPlaylistEditorState,
+    ArtworkFetchModalState, AutotagModalState, DuplicatesState, MediaToolsTab, OrganizeState,
+    RoomMeasurementState, SmartPlaylistEditorState,
 };
 use crate::services::{
     ControlService, FileTask, FileTaskEvent, ImportKind, ImportResult, LyricsService,

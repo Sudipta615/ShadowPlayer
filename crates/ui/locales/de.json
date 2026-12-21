@@ -1,4 +1,7 @@
 {
+  "SE9622A3EC1E65C6C": "Keine bestätigten Duplikate in lesbaren Dateien mit Fingerabdruck.",
+  "S2D132462513862E0": "Bytegleiche Dateien. Zu behaltende Kopie wählen.",
+  "S5F343A43E7EA9F91": "Fehler",
   "S1B03957955B30A14": "Playlist duplizieren",
   "SAA26F8264884DB06": "Füge unter Einstellungen im Bereich Mediathek und App einen Musikordner hinzu. Wähle auf der Startseite einen Titel. Unter Tastenkürzel findest du die Steuerung und unter Dieser Build deine Audiogeräte.",
   "SDF9B1CEF38BF36FA": "Feedback auf GitHub",
@@ -32,7 +35,6 @@
   "S771AEC7856198BA7": "Ausgabe wird angeglichen",
   "S0C82267B26AEF33B": "Mit statischem Auto-Headroom den reservierten Anhebungsanteil am Ausgang wiederherstellen, um den Pegel ohne EQ anzugleichen. Die Kurvenform bleibt erhalten; die Ausgangsschutzstufe kontrolliert weiterhin Spitzen. Setzt statisches Auto-Headroom voraus.",
   "SD5D41FC5CCB612B1": "Ausgabepegel angleichen",
-  "S001C31457BB5F01A": "Titel mit identischem Audioinhalt, ermittelt durch Inhalts-Fingerabdruck \n                         (Tags und Dateinamen werden ignoriert).",
   "S00241551A6E6848E": "Hörverlauf nach {path} exportiert",
   "S003C36D82B6053B9": "Notch",
   "S0088693CCA6A40D5": "Aufsteigend sortiert — für absteigend klicken",
@@ -1542,7 +1544,6 @@
   "SEA0483F8D5D9386A": "Der lückenlose Modus ermöglicht eine nahtlose Albumwiedergabe ohne Knackser oder Stillepausen",
   "SEA0A8B54EFAB5A78": "Spielen Sie eine Internetradio- oder Stream-URL direkt ab, ohne eine Datei zu importieren.",
   "SEA1E5DECF132858A": "Mitten-Peak Q (Breite):",
-  "SEA1FE2BCA3EDB01B": "Keine Duplikate gefunden. Deine Bibliothek ist sauber.",
   "SEA2207D4A90CECF5": "STUDIO-LABOR & DSP",
   "SEA225AB55B0B61FB": "Steilere Flanken schützen die Hauptlautsprecher, erhöhen jedoch die Gruppenlaufzeit",
   "SEA4F08110BB8F15D": "Entfernen",

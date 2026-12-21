@@ -14,6 +14,7 @@ use database::{
 
 /// One handle per repository the UI reads and writes through.
 pub(super) struct Repos {
+    pub(super) db: Database,
     pub(super) track: TrackRepo,
     pub(super) track_dsp: TrackDspRepo,
     pub(super) playlist: PlaylistRepo,
@@ -34,6 +35,7 @@ impl Repos {
     /// Open every repository on one shared database handle.
     pub(super) fn new(db: &Database) -> Self {
         Self {
+            db: db.clone(),
             track: TrackRepo::new(db.clone()),
             track_dsp: TrackDspRepo::new(db.clone()),
             playlist: PlaylistRepo::new(db.clone()),

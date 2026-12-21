@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Verify duplicate candidates byte for byte in the background and let listeners protect a preferred copy.
+
 ## [0.45.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*
