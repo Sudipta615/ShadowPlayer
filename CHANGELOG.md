@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Start smart playlists from editable rule templates and duplicate saved playlists without changing the original.
+
 ## [0.44.3] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

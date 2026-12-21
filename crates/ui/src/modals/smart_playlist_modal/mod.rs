@@ -180,6 +180,65 @@ pub fn show_smart_playlist_editor(
                 .color(theme.text_muted),
             );
 
+            ui.horizontal_wrapped(|ui| {
+                if state.is_new
+                    && state.draft.name.is_empty()
+                    && state.draft.rules.len() == 1
+                    && state.draft.rules[0].field == SmartField::Artist
+                    && state.draft.rules[0].value.is_empty()
+                {
+                    for (name, field, op, value, sort) in [
+                        (
+                            tr!("Never Played"),
+                            SmartField::NeverPlayed,
+                            SmartOp::IsTrue,
+                            "",
+                            SmartField::Added,
+                        ),
+                        (
+                            tr!("Rating") + " ★★★★+",
+                            SmartField::Rating,
+                            SmartOp::GreaterThan,
+                            "3",
+                            SmartField::Rating,
+                        ),
+                        (
+                            tr!("Date Added") + " · 30d",
+                            SmartField::Added,
+                            SmartOp::InLastDays,
+                            "30",
+                            SmartField::Added,
+                        ),
+                        (
+                            tr!("Lossless") + " · Top 50",
+                            SmartField::Lossless,
+                            SmartOp::IsTrue,
+                            "",
+                            SmartField::PlayCount,
+                        ),
+                    ] {
+                        if ui.button(&name).clicked() {
+                            state.draft.name = name;
+                            state.draft.rules = vec![SmartRule {
+                                field,
+                                op,
+                                value: value.into(),
+                            }];
+                            state.draft.sort_by = Some(sort);
+                            state.draft.sort_desc = true;
+                            state.draft.limit_count = (field == SmartField::Lossless).then_some(50);
+                            state.draft_dirty = true;
+                        }
+                    }
+                } else if !state.is_new && ui.button(tr!("Duplicate playlist")).clicked() {
+                    state.draft.id = PlaylistId::new();
+                    state.draft.name.push_str(" (2)");
+                    state.draft.created_at = 0;
+                    state.draft.updated_at = 0;
+                    state.is_new = true;
+                    state.draft_dirty = true;
+                }
+            });
             let validation = state.draft.validation_error();
             let can_save = !state.draft.name.trim().is_empty() && validation.is_none();
 
