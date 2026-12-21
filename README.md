@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.51.3-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.51.4-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -393,6 +393,26 @@ unavailable, the app falls back to shared mode **and says so**. See
 | Linux | `~/.local/share/shadowplayer/library.db` |
 | macOS | `~/Library/Application Support/shadowplayer/library.db` |
 | Windows | `%LOCALAPPDATA%\shadowplayer\library.db` |
+
+### Share a player setup
+
+In **Settings**, choose **Export settings** to save a JSON profile. It includes
+the current theme, language, layout, EQ, DSP chain and presets, speaker
+calibration, and converter preferences. Review preset names and notes before
+sharing. Profiles do not include your library or history.
+
+On the receiving computer choose **Import settings**, review the profile and
+choose **Apply on restart**. Playback volume and mute stay local unless you
+select the volume checkbox. You can cancel the pending import before quitting.
+After restarting, **Restore previous settings** stages the previous setup for
+the following launch.
+
+Device names, library folders, lane sources, impulse response files and
+plug-in paths remain local. Install any matching plug-ins and fonts separately.
+The profile carries plug-in parameters but omits opaque plug-in state.
+Different hardware and external files can change the audible result.
+
+### Library backup
 
 The database is an ordinary SQLite file. **Settings → Library → Library backup**
 writes a validated, portable copy of the whole library (tracks, playlists,

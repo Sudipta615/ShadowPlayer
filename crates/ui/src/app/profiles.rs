@@ -95,6 +95,7 @@ impl Profile {
 enum Event {
     Review(Box<Profile>),
     Done(String),
+    Pending(bool),
     Cancel,
 }
 #[derive(Default)]
@@ -104,6 +105,7 @@ pub(super) struct Transfer {
     volume: bool,
     skin: Option<ThemeFile>,
     backup: bool,
+    pending: bool,
 }
 
 fn read(path: &std::path::Path) -> Result<Vec<u8>> {
@@ -129,20 +131,25 @@ impl Transfer {
     }
 }
 
+fn commit_pending(repo: &database::SettingsRepo) -> Result<()> {
+    if let Some(json) = repo.get_value(STAGED)?.filter(|s| !s.is_empty()) {
+        let mut p: Profile = serde_json::from_str(&json)?;
+        p.settings.dsp.chain_presets = p.chains;
+        let mut rows = p.settings.rows()?;
+        rows.extend([
+            ("active_theme", p.theme),
+            (SKIN, serde_json::to_string(&p.skin)?),
+            (STAGED, String::new()),
+        ]);
+        repo.save_batch(&rows)?;
+    }
+    Ok(())
+}
+
 impl ShadowPlayerApp {
     pub(super) fn activate_profile(&mut self) -> Result<()> {
         let repo = &self.repos.settings;
-        if let Some(json) = repo.get_value(STAGED)?.filter(|s| !s.is_empty()) {
-            let mut p: Profile = serde_json::from_str(&json)?;
-            p.settings.dsp.chain_presets = p.chains;
-            let mut rows = p.settings.rows()?;
-            rows.extend([
-                ("active_theme", p.theme),
-                (SKIN, serde_json::to_string(&p.skin)?),
-                (STAGED, String::new()),
-            ]);
-            repo.save_batch(&rows)?;
-        }
+        commit_pending(repo)?;
         self.transfer.backup = repo.get_value(BACKUP)?.is_some();
         if let Some(json) = repo.get_value(SKIN)? {
             if let Some(t) = serde_json::from_str::<Option<ThemeFile>>(&json)? {
@@ -175,6 +182,9 @@ impl ShadowPlayerApp {
                 Ok(Ok(Event::Done(msg))) => {
                     self.toasts.success(msg);
                 }
+                Ok(Ok(Event::Pending(pending))) => {
+                    self.transfer.pending = pending;
+                }
                 Ok(Ok(Event::Cancel)) => {}
                 Ok(Err(e)) => {
                     self.toasts.error(e);
@@ -190,6 +200,16 @@ impl ShadowPlayerApp {
             self.transfer.rx = None;
         }
         let db = self.repos.db.clone();
+        if self.transfer.pending {
+            ui.label(tr!("Restart ShadowPlayer to apply settings."));
+            if ui.button(tr!("Cancel")).clicked() {
+                self.transfer.start(ctx, move || {
+                    database::SettingsRepo::new(db).set_value(STAGED, "")?;
+                    Ok(Event::Pending(false))
+                });
+            }
+            return;
+        }
         if let Some(p) = &self.transfer.review {
             ui.label(format!(
                 "{} · {} · {} EQ · {} DSP",
@@ -228,7 +248,7 @@ impl ShadowPlayerApp {
                     let previous = serde_json::to_string(&backup)?;
                     p.localize(backup.settings, volume);
                     repo.save_batch(&[(BACKUP, previous), (STAGED, serde_json::to_string(&p)?)])?;
-                    Ok(Event::Done(tr!("Restart ShadowPlayer to apply settings.")))
+                    Ok(Event::Pending(true))
                 });
             }
             return;
@@ -276,7 +296,7 @@ impl ShadowPlayerApp {
                 let repo = database::SettingsRepo::new(db);
                 if let Some(json) = repo.get_value(BACKUP)? {
                     repo.set_value(STAGED, &json)?;
-                    return Ok(Event::Done(tr!("Restart ShadowPlayer to apply settings.")));
+                    return Ok(Event::Pending(true));
                 }
                 Ok(Event::Cancel)
             });
@@ -287,6 +307,51 @@ impl ShadowPlayerApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn staged_profile_survives_autosave_and_runs_once() {
+        let repo = database::SettingsRepo::new(database::Database::in_memory().unwrap());
+        let mut s = Snapshot::default();
+        s.dsp.chain_presets.push(ChainPreset::capture(
+            "Studio",
+            "",
+            &Default::default(),
+            &s.dsp,
+        ));
+        s.app.volume = 0.95;
+        s.eq.preamp_db = -6.;
+        let mut profile = Profile::portable(s, "obsidian".into(), None);
+        let mut local = Snapshot::default();
+        local.app.volume = 0.2;
+        local.dsp.output_device = "Local DAC".into();
+        profile.localize(local, false);
+        repo.set_value(STAGED, &serde_json::to_string(&profile).unwrap())
+            .unwrap();
+        repo.save_batch(&Snapshot::default().rows().unwrap())
+            .unwrap();
+        commit_pending(&repo).unwrap();
+        assert_eq!(repo.load().unwrap().volume, 0.2);
+        assert!(repo
+            .get_value("dsp_settings")
+            .unwrap()
+            .unwrap()
+            .contains("Local DAC"));
+        assert!(repo
+            .get_value("chain_presets")
+            .unwrap()
+            .unwrap()
+            .contains("Studio"));
+        assert_eq!(
+            repo.get_value("active_theme").unwrap().as_deref(),
+            Some("obsidian")
+        );
+        assert_eq!(repo.get_value(STAGED).unwrap().as_deref(), Some(""));
+        repo.set_value("active_theme", "other").unwrap();
+        commit_pending(&repo).unwrap();
+        assert_eq!(
+            repo.get_value("active_theme").unwrap().as_deref(),
+            Some("other")
+        );
+    }
     #[test]
     fn profile_round_trip_preserves_sound_without_local_paths() {
         let mut s = Snapshot::default();
