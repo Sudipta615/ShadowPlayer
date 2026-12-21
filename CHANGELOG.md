@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Show individual files in a virtualized conversion queue, support removal, flag overwrite and require a destination.
+
 ## [0.49.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*
