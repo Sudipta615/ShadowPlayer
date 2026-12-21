@@ -339,7 +339,7 @@ pub const INFO_GRAPHIC_EQ_BANDS: InfoBoxContent = InfoBoxContent {
 pub const INFO_MASTER_PREAMP: InfoBoxContent = InfoBoxContent {
     title: "Master Digital Preamp",
     subtitle: "Input/Output Headroom Gain Stage",
-    description: "Applies digital gain before equalizer filtering to optimize dynamic range and level matching.",
+    description: "Adjusts the level before EQ. With Bass Shelf boosted, the bass changes a little more than the rest of the mix in both directions.",
     technical_note: "The preamp is shared by Graphic and Parametric / AutoEQ modes and is applied before the filters. Internal 32-bit float prevents integer overflow while mixing, but a large positive curve can still exceed the DAC ceiling. The true-peak limiter catches those peaks; static auto-headroom instead lowers the whole signal by the curve's peak boost.",
     recommendation: "Keep at 0.0 dB with the limiter on. Lower it manually by the maximum boost when you want static headroom reserved without the limiter working, or when a custom curve needs exact level matching.",
 };
@@ -355,9 +355,9 @@ pub const INFO_EQ_PRESETS: InfoBoxContent = InfoBoxContent {
 pub const INFO_BASS_SHELF: InfoBoxContent = InfoBoxContent {
     title: "Bass Shelf Filter",
     subtitle: "Independent Low-Frequency Thump & Weight",
-    description: "Independent shelving filter boosting or attenuating the bass band (factory 100 Hz, Q 1.10; tunable 20–250 Hz), decoupled from Graphic/Parametric EQ bypass. Positive boost drives a responsive 85 Hz chest-thump peak plus a sub-weight shelf (48 Hz at the factory corner) while scooping the 330 Hz mud region so even small moves deliver punch without mud or distortion.",
-    technical_note: "A progressive contour gives small 1–3 dB moves immediate physical thump (around +4 dB at 80 Hz for +2 dB) and scales up to ~+20 dB at 80 Hz at +12 dB, while a broad −1.6 to −8.5 dB clarity scoop around 330 Hz keeps vocals and snares clean. A 25 Hz subsonic guard strips wasteful infrasonic rumble, and Dynamic Bass limiting uses a 20 ms peak-hold envelope with fast 90 ms recovery and bass-priority headroom so heavy bass punches cleanly without clipping or vocal pumping.",
-    recommendation: "Dial in +2 to +12 dB (or up to +24 dB with Extended Range) with Dynamic Bass limiting ON for deep, clean chest thump.",
+    description: "Adds deep bass and kick punch independently of Graphic and Parametric EQ. Small boosts have the most effect per step. Bass Frequency sets the corner from 20 to 250 Hz.",
+    technical_note: "At the default 100 Hz corner, a second shelf adds weight around 48 Hz and a peak emphasizes kick drums at 85 Hz. A cut around 330 Hz reduces low-mid buildup. From +2 dB on the shelf, each 5 dB of Master Preamp adds or removes another 1 dB of kick gain, up to ±2 dB.",
+    recommendation: "Start at +1 dB with Dynamic Bass limiting on. Keep the preamp near 0 dB and lower the shelf if vocals start to recede.",
 };
 
 pub const INFO_TREBLE_SHELF: InfoBoxContent = InfoBoxContent {

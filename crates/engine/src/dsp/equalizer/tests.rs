@@ -510,7 +510,7 @@ fn slight_positive_bass_changes_add_punch_and_reduce_mud() {
     let mud_change =
         slightly_boosted.frequency_response_db(300.0) - flat.frequency_response_db(300.0);
 
-    assert!(punch_change > 0.08, "punch_change={punch_change}");
+    assert!(punch_change > 0.35, "punch_change={punch_change}");
     assert!(mud_change < 0.0, "mud_change={mud_change}");
     assert!(
         mud_change.abs() < 0.05,
@@ -543,7 +543,7 @@ fn tone_contour_makes_small_moves_audible_without_mud() {
     let air = at(&one_db, 12_000.0) - at(&flat, 12_000.0);
 
     assert!(
-        weight > 1.2,
+        weight > 2.0,
         "a 1 dB Bass Shelf move must add real sub weight, got {weight:.3} dB at 45 Hz"
     );
     assert!(
@@ -669,4 +669,32 @@ fn auto_headroom_tracks_positive_preamp_changes() {
     eq.set_preamp_db(6.0);
     assert!((eq.headroom_db() + 6.0).abs() < 0.02);
     assert!((eq.preamp_db() - 6.0).abs() < 0.001);
+}
+
+#[test]
+fn bass_preamp_tracks_both_directions_only_with_a_boost() {
+    for sr in [44_100.0, 48_000.0, 96_000.0] {
+        let mut eq = ParametricEq::new(1, sr);
+        eq.set_enabled(true);
+        eq.set_auto_headroom(true);
+        eq.set_bass_shelf(2.0);
+        let bass = eq.frequency_response_db(85.0);
+        let mid = eq.frequency_response_db(1000.0);
+        for db in [5.0, -5.0, 0.0, 24.0, -24.0] {
+            eq.set_preamp_db(db);
+            let extra = eq.frequency_response_db(85.0) - bass - db;
+            let expected = (db * 0.2).clamp(-2.0, 2.0);
+            assert!((extra - expected).abs() < 0.2, "extra={extra} at {db} dB");
+            assert!((eq.frequency_response_db(1000.0) - mid - db).abs() < 0.05);
+            assert!(eq.frequency_response_db(85.0) + eq.headroom_db() < 0.05);
+        }
+        eq.set_bass_shelf(0.0);
+        assert!((eq.frequency_response_db(85.0) + 24.0).abs() < 0.01);
+        eq.set_bass_shelf(2.0);
+        eq.set_tone_enabled(false);
+        eq.set_preamp_db(5.0);
+        assert!((eq.frequency_response_db(85.0) - 5.0).abs() < 0.01);
+        eq.set_tone_enabled(true);
+        assert!((eq.frequency_response_db(85.0) - bass - 6.0).abs() < 0.2);
+    }
 }
