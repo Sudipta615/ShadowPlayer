@@ -75,22 +75,22 @@ pub const DEFAULT_BASS_TONE_Q: f32 = 1.1;
 /// adjustments audible as deep *weight*, while keeping sub-50 Hz energy
 /// balanced below the kick-thump band so sub-rumble does not steal limiter
 /// headroom from the 65–110 Hz punch.
-const BASS_WEIGHT_RATIO: f32 = 0.28;
-const BASS_WEIGHT_EARLY_DB: f32 = 1.0;
+const BASS_WEIGHT_RATIO: f32 = 0.20;
+const BASS_WEIGHT_EARLY_DB: f32 = 2.4;
 const BASS_WEIGHT_MAX_DB: f32 = 6.5;
 const BASS_WEIGHT_HZ: f32 = 48.0;
 
 /// How much of a positive Bass Shelf move the kick/chest-thump companion adds.
 ///
 /// Centred in the 65–110 Hz kick-drum body and chest-thump zone (85 Hz at the
-/// factory 100 Hz shelf, Q = 0.85), with a responsive early curve so even a
+/// factory 100 Hz shelf, Q = 1.10), with a responsive early curve so even a
 /// small 1–3 dB slider move delivers unmistakable physical thump while rolling
 /// off smoothly before the 200+ Hz low-mid region.
-const BASS_PUNCH_RATIO: f32 = 0.55;
-const BASS_PUNCH_EARLY_DB: f32 = 3.2;
+const BASS_PUNCH_RATIO: f32 = 0.40;
+const BASS_PUNCH_EARLY_DB: f32 = 5.6;
 const BASS_PUNCH_MAX_DB: f32 = 11.0;
 const BASS_PUNCH_HZ: f32 = 85.0;
-const BASS_PUNCH_Q: f32 = 0.85;
+const BASS_PUNCH_Q: f32 = 1.10;
 
 /// How much low-mid the Bass Shelf takes away as it adds low end.
 ///
@@ -102,8 +102,9 @@ const BASS_CLARITY_EARLY_DB: f32 = 1.5;
 const BASS_CLARITY_MAX_DB: f32 = 8.5;
 const BASS_CLARITY_Q: f32 = 1.05;
 
-/// Scale factor for the progressive early-response contour curve (dB).
-const CONTOUR_EARLY_SCALE_DB: f32 = 3.5;
+// Reach the bass companions sooner, without deepening the low-mid cut.
+const BASS_EARLY_SCALE_DB: f32 = 1.8;
+const CLARITY_EARLY_SCALE_DB: f32 = 3.5;
 
 /// How much of the Treble Shelf's gain the presence companion carries.
 ///
@@ -763,7 +764,11 @@ impl ParametricEq {
             return;
         }
         let clamped = gain_db.clamp(-30.0, 30.0);
+        let changed = self.preamp_db != clamped;
         self.preamp_db = clamped;
+        if changed && self.tone_bass_priority_db() > 0.0 {
+            self.refresh_tone_contour();
+        }
         // Target only. The applied gain ramps toward it, so a preamp change
         // is a fade rather than a click.
         self.preamp.set_gain_unclamped(db_to_linear(clamped));
@@ -1723,7 +1728,7 @@ impl ParametricEq {
             positive_bass_db,
             BASS_CLARITY_RATIO,
             BASS_CLARITY_EARLY_DB * early_ramp,
-            CONTOUR_EARLY_SCALE_DB,
+            CLARITY_EARLY_SCALE_DB,
             BASS_CLARITY_MAX_DB,
         );
         let enabled = positive_bass_db > 0.001 && cut_db.abs() > 0.001;
@@ -1752,14 +1757,17 @@ impl ParametricEq {
         self.bass_band.params.enabled = tone_on && bass_db.abs() > 0.001;
         self.treble_band.params.enabled = tone_on && treble_db.abs() > 0.001;
 
+        // Only colour an intentional boost. Fade in over the first 2 dB so
+        // crossing zero stays continuous and flat calibration stays flat.
+        let follow = (self.preamp_db * 0.20).clamp(-2.0, 2.0) * (bass_db / 2.0).clamp(0.0, 1.0);
         let weight_db = if bass_db >= 0.0 {
             responsive_contour_db(
                 bass_db,
                 BASS_WEIGHT_RATIO,
                 BASS_WEIGHT_EARLY_DB,
-                CONTOUR_EARLY_SCALE_DB,
+                BASS_EARLY_SCALE_DB,
                 BASS_WEIGHT_MAX_DB,
-            )
+            ) + follow * 0.5
         } else {
             contour_gain_db(bass_db, 0.40, 8.0)
         };
@@ -1768,9 +1776,9 @@ impl ParametricEq {
                 bass_db,
                 BASS_PUNCH_RATIO,
                 BASS_PUNCH_EARLY_DB,
-                CONTOUR_EARLY_SCALE_DB,
+                BASS_EARLY_SCALE_DB,
                 BASS_PUNCH_MAX_DB,
-            )
+            ) + follow
         } else {
             contour_gain_db(bass_db, 0.45, 6.0)
         };
@@ -2577,8 +2585,8 @@ mod tests {
         let small_80 = gain_at(2.0, 80.0);
         let small_330 = gain_at(2.0, 330.0);
         assert!(
-            small_80 > 3.2,
-            "a small +2 dB slider move must already add clear thump (> +3.2 dB at 80 Hz), got {small_80:.2} dB"
+            (6.0..7.5).contains(&small_80),
+            "a small +2 dB slider move must already add clear thump (6–7.5 dB at 80 Hz), got {small_80:.2} dB"
         );
         assert!(
             small_330 < -1.0,
