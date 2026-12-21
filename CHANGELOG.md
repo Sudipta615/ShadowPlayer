@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.5] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Handle a missing settings review without panicking when applying a profile.
+
 ## [0.51.4] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

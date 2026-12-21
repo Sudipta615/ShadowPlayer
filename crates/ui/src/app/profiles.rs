@@ -228,7 +228,9 @@ impl ShadowPlayerApp {
                 return;
             }
             if ui.button(tr!("Apply on restart")).clicked() {
-                let mut p = self.transfer.review.take().unwrap();
+                let Some(mut p) = self.transfer.review.take() else {
+                    return;
+                };
                 let local = self.settings_snapshot();
                 let volume = self.transfer.volume;
                 let theme = self.theme_manager.active_id.clone();
