@@ -196,7 +196,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // This used to force `Fidelity` on every launch — silently overriding the
     // choice saved in Settings, and quietly changing a working setup for anyone
     // whose machine cannot afford the strict preset.
-    let saved_settings = SettingsRepo::new(db.clone()).load().unwrap_or_default();
+    let repo = SettingsRepo::new(db.clone());
+    if let Err(e) = ui::app::apply_pending_profile(&repo) {
+        log::warn!("Could not apply settings profile: {e}");
+    }
+    let saved_settings = repo.load().unwrap_or_default();
 
     // Keep the pre-database marker in step with the persisted preference. A
     // change takes effect on the next launch, which is the only time it can be

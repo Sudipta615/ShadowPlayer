@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.9] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Fixed
+- Apply imported profiles before initializing window dimensions and the startup audio profile.
+
 ## [0.51.8] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

@@ -48,6 +48,7 @@ mod imports;
 mod library_actions;
 mod modals;
 mod profiles;
+pub use profiles::commit_pending as apply_pending_profile;
 mod recommendation_actions;
 mod render;
 mod repaint_policy;

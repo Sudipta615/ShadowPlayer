@@ -131,7 +131,10 @@ impl Transfer {
     }
 }
 
-fn commit_pending(repo: &database::SettingsRepo) -> Result<()> {
+/// Apply the queued import before startup reads window and playback preferences.
+pub fn commit_pending(
+    repo: &database::SettingsRepo,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
     if let Some(json) = repo.get_value(STAGED)?.filter(|s| !s.is_empty()) {
         let mut p: Profile = serde_json::from_str(&json)?;
         p.settings.dsp.chain_presets = p.chains;
@@ -149,7 +152,6 @@ fn commit_pending(repo: &database::SettingsRepo) -> Result<()> {
 impl ShadowPlayerApp {
     pub(super) fn activate_profile(&mut self) -> Result<()> {
         let repo = &self.repos.settings;
-        commit_pending(repo)?;
         self.transfer.backup = repo.get_value(BACKUP)?.is_some();
         if let Some(json) = repo.get_value(SKIN)? {
             if let Some(t) = serde_json::from_str::<Option<ThemeFile>>(&json)? {
