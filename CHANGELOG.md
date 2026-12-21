@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-21
+
+*Released with audio-engine 1.18.5.*
+
+### Added
+- Split EQ Filters into focused crossfeed, correction and speaker sections with quick mix levels and compact file controls.
+
 ## [0.48.0] - 2026-12-21
 
 *Released with audio-engine 1.18.5.*

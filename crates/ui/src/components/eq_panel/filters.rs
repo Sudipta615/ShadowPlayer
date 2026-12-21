@@ -20,9 +20,34 @@ pub(super) fn render_filters_tab(
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(0.0, theme.space_lg);
 
-        render_crossfeed_card(ui, state, actions, theme);
-        render_correction_card(ui, state, actions, theme);
-        render_speaker_setup_card(ui, actions, theme);
+        let id = ui.make_persistent_id("filters_section");
+        let mut section = ui.data(|d| d.get_temp::<u8>(id)).unwrap_or_default();
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(theme.space_sm);
+            let cross = if state.crossfeed_enabled {
+                tr!("Crossfeed Active")
+            } else {
+                tr!("Crossfeed")
+            };
+            let correction = if state.correction_enabled && !state.correction_ir_path.is_empty() {
+                format!(
+                    "{} · {:.0}%",
+                    tr!("Correction"),
+                    state.correction_depth * 100.
+                )
+            } else {
+                tr!("Correction")
+            };
+            ui.selectable_value(&mut section, 0, cross);
+            ui.selectable_value(&mut section, 1, correction);
+            ui.selectable_value(&mut section, 2, tr!("Speaker Setup & Alignment"));
+        });
+        ui.data_mut(|d| d.insert_temp(id, section));
+        match section {
+            1 => render_correction_card(ui, state, actions, theme),
+            2 => render_speaker_setup_card(ui, actions, theme),
+            _ => render_crossfeed_card(ui, state, actions, theme),
+        }
 
         render_footer_controls(ui, state, actions, theme, EqTab::Filters);
     });
@@ -107,19 +132,24 @@ fn render_correction_card(
             |v| actions.correction_depth_changed = Some(v),
         );
 
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(theme.space_sm, 0.0);
-            ui.allocate_ui_with_layout(
-                Vec2::new(LABEL_W, 18.0),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| {
-                    ui.label(
-                        egui::RichText::new(tr!("Impulse response file"))
-                            .font(crate::theme::font(11.0))
-                            .color(theme.text_secondary),
-                    );
-                },
-            );
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(theme.space_sm);
+            for amount in [0., 0.25, 0.5, 0.75, 1.] {
+                if ui
+                    .selectable_label(
+                        (state.correction_depth - amount).abs() < 0.001,
+                        format!("{:.0}%", amount * 100.),
+                    )
+                    .clicked()
+                {
+                    state.correction_depth = amount;
+                    actions.correction_depth_changed = Some(amount);
+                }
+            }
+        });
+        ui.label(tr!("Impulse response file"));
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(theme.space_sm);
             ui.add(
                 egui::TextEdit::singleline(
                     state
@@ -129,13 +159,22 @@ fn render_correction_card(
                 .desired_width((ui.available_width() - 90.0).max(120.0))
                 .hint_text(tr!("Path to .wav IR")),
             );
-            if ui.button(tr!("Load IR…")).clicked() {
+            if ui
+                .add_enabled(
+                    state
+                        .correction_draft
+                        .as_ref()
+                        .is_some_and(|s| !s.trim().is_empty()),
+                    egui::Button::new(tr!("Load IR…")),
+                )
+                .clicked()
+            {
                 if let Some(path) = state
                     .correction_draft
                     .take()
                     .filter(|s| !s.trim().is_empty())
                 {
-                    state.correction_ir_path = path;
+                    state.correction_ir_path = path.trim().to_owned();
                     actions.load_correction_ir = true;
                 }
             }
@@ -148,7 +187,8 @@ fn render_correction_card(
                     state.correction_draft = None;
                     actions.load_correction_ir = true;
                 }
-                ui.label(&state.correction_ir_path);
+                ui.add(egui::Label::new(&state.correction_ir_path).truncate())
+                    .on_hover_text(&state.correction_ir_path);
             });
         }
     });
