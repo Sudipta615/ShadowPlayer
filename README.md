@@ -206,6 +206,10 @@ Download the artefact for your platform from the
 Nothing is installed outside your user account except by the `.deb` and the
 Windows Inno Setup installer, which install the binary and the icon.
 
+The Linux AppImage uses your system's ALSA runtime (libasound.so.2) and
+its audio plugins. On PipeWire desktops, install the ALSA compatibility
+plugin supplied by your distribution.
+
 **From source**
 
 ```bash
