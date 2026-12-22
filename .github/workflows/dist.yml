@@ -166,7 +166,7 @@ jobs:
             fi
           done
 
-      - name: Check packaged AppImage audio dependencies
+      - name: Check packaged AppImage audio and keyboard dependencies
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -175,7 +175,7 @@ jobs:
           test "${#images[@]}" = 1
           cd "$(mktemp -d)"
           "${images[0]}" --appimage-extract >/dev/null
-          test -z "$(find squashfs-root -name 'libasound*.so*' -print -quit)"
+          test -z "$(find squashfs-root \( -name 'libasound*.so*' -o -name 'libxkbcommon*.so*' \) -print -quit)"
           ./squashfs-root/AppRun --help >/dev/null
 
       # One zip per Linux artefact, so a user downloads only the format
