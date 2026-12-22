@@ -166,6 +166,18 @@ jobs:
             fi
           done
 
+      - name: Check packaged AppImage audio dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          images=("$PWD"/target/distrib/*.AppImage)
+          test "${#images[@]}" = 1
+          cd "$(mktemp -d)"
+          "${images[0]}" --appimage-extract >/dev/null
+          test -z "$(find squashfs-root -name 'libasound*.so*' -print -quit)"
+          ./squashfs-root/AppRun --help >/dev/null
+
       # One zip per Linux artefact, so a user downloads only the format
       # they want (.deb, AppImage, or tarball) instead of one archive
       # containing all three. The originals are replaced by their zips;

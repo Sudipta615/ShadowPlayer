@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.2] - 2026-12-23
+
+*Released with audio-engine 1.18.6.*
+
+### Fixed
+- Use the host ALSA library in the Linux AppImage so newer PipeWire plugins can open the playback device.
+
 ## [0.52.1] - 2026-12-21
 
 *Released with audio-engine 1.18.6.*

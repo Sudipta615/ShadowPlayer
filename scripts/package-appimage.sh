@@ -58,7 +58,7 @@ cp "$here/crates/app/assets/icon-256.png" "$appdir/.DirIcon"
 cp "$here/crates/app/assets/icon.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/shadowplayer.svg"
 
 # 3b. Bundle the runtime libraries the binary needs but does not link
-# directly. ALSA is linked (`ldd` shows it), but winit/glutin dlopen the
+# directly. winit/glutin dlopen the
 # X11/Wayland/xkbcommon/EGL stacks and the portals dlopen libdbus, so on
 # a minimal system an AppImage with no bundled libraries simply fails
 # to start. Copy those libraries (and their dependencies) into usr/lib,
@@ -67,11 +67,14 @@ cp "$here/crates/app/assets/icon.svg" "$appdir/usr/share/icons/hicolor/scalable/
 # Deliberately NOT bundled: libc/libm/ld-linux (must be the host's) and
 # libGL/libEGL/libGLX/libdrm (the host's Mesa/driver stack must serve
 # its own GPU; a build machine's copies break rendering elsewhere).
+# ALSA loads the host's PCM plugins. Bundling an older libasound hides
+# symbols required by newer PipeWire plugins and makes snd_pcm_open fail.
 mkdir -p "$appdir/usr/lib"
 
 bundle_excluded() {
     case "$(basename "$1")" in
         libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*.so*|\
+        libasound.so.*|libasound_module_*.so*|\
         libGL.so.*|libEGL.so.*|libGLX.so.*|libGLdispatch.so.*|libdrm.so.*|libgbm.so.*)
             return 0 ;;
         *) return 1 ;;
@@ -87,7 +90,7 @@ copy_lib() {
 }
 
 # Breadth-first over `ldd` output, seeded with the player binary itself
-# (pulls libasound) plus every dlopen'ed soname.
+# plus every dlopen'ed soname.
 queue=("$binary")
 for soname in libxkbcommon.so.0 libxkbcommon-x11.so.0 libwayland-client.so.0 \
               libwayland-cursor.so.0 libwayland-egl.so.1 libX11.so.6 \
@@ -123,12 +126,18 @@ while [[ $qi -lt ${#queue[@]} ]]; do
 done
 echo "Bundled $bundled_count runtime libraries into the AppImage."
 
+# Check the staged files, including transitive dependencies, before packing.
+if find "$appdir/usr" \( -name 'libasound.so*' -o -name 'libasound_module_*.so*' \) -print -quit | grep -q .; then
+    echo "error: AppImage must use the host ALSA library and plugins" >&2
+    exit 1
+fi
+
 # 4. AppRun
 cat > "$appdir/AppRun" << 'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "${0}")")"
 export PATH="${HERE}/usr/bin:${PATH}"
-export LD_LIBRARY_PATH="${HERE}/usr/lib:${HERE}/usr/lib64:${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="${HERE}/usr/lib:${HERE}/usr/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export XDG_DATA_DIRS="${HERE}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 exec "${HERE}/usr/bin/shadowplayer" "$@"
 EOF

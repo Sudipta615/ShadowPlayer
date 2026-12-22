@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.52.1-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.52.2-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -205,6 +205,10 @@ Download the artefact for your platform from the
 [releases page](https://github.com/Sudipta615/ShadowPlayer/releases) and run it.
 Nothing is installed outside your user account except by the `.deb` and the
 Windows Inno Setup installer, which install the binary and the icon.
+
+The Linux AppImage uses your system's ALSA runtime (libasound.so.2) and
+its audio plugins. On PipeWire desktops, install the ALSA compatibility
+plugin supplied by your distribution.
 
 **From source**
 
