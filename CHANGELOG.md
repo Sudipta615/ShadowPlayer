@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.3] - 2026-12-23
+
+*Released with audio-engine 1.18.6.*
+
+### Fixed
+- Prevent crashes when typing on Linux X11 by using matching system keyboard libraries in the AppImage.
+- Keep song title searches on UTF-8 character boundaries for multilingual queries.
+- Include the PipeWire playback fix from the 0.52.2 draft and exclude the checksum manifest from its own file list.
+
 ## [0.52.2] - 2026-12-23
 
 *Released with audio-engine 1.18.6.*

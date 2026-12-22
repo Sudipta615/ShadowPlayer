@@ -99,7 +99,9 @@ jobs:
           # Top-level files only: a stray directory in the merged
           # artefacts (e.g. a loose .app bundle) must never be handed
           # to sha256sum or to the release upload as an asset.
-          find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          set -euo pipefail
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          sha256sum --strict -c SHA256SUMS.txt
 
       # One invocation: create the draft and upload every asset in a
       # single `gh release create` call. (Splitting creation from
@@ -149,28 +151,30 @@ jobs:
 
       # One-time publication of the approved Linux playback hotfix.
       # All other tags retain the draft-only release process.
-      - name: Verify uploaded assets and publish v0.52.2
-        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.52.2'
+      - name: Verify uploaded assets and publish v0.52.3
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.52.3'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          test "$TAG" = v0.52.2
+          test "$TAG" = v0.52.3
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
           gh release download "$TAG" --dir verified
           cmp target/distrib/SHA256SUMS.txt verified/SHA256SUMS.txt
           (cd verified && sha256sum --strict -c SHA256SUMS.txt)
           for arch in x86_64 aarch64; do
-            image="shadowplayer-0.52.2-$arch.AppImage"
+            image="shadowplayer-0.52.3-$arch.AppImage"
             unzip -t "verified/$image.zip" "$image"
           done
           cat > notes.md <<'NOTES'
-          ## Linux AppImage playback fix
+          ## Linux AppImage audio and keyboard fixes
 
           This release fixes silent playback on Linux when the bundled ALSA library was too old for the system PipeWire plugin. ShadowPlayer now uses the system ALSA library.
 
-          If playback was silent in v0.52.1, download the new AppImage ZIP for your architecture, extract it and replace the old AppImage. Your library and EQ settings are preserved.
+          The AppImage also uses matching system keyboard libraries to prevent crashes when typing on X11. Search now handles multibyte characters in song titles safely on all platforms.
+
+          To update, download the new AppImage ZIP for your architecture, extract it and replace the old AppImage. Your library and EQ settings are preserved.
           NOTES
           gh release edit "$TAG" --notes-file notes.md --draft=false --latest
