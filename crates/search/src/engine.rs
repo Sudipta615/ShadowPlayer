@@ -321,16 +321,15 @@ impl SearchIndex {
             for term in terms.iter().filter(|t| title_term(t)) {
                 for token in &term.tokens {
                     let mut found = false;
-                    let mut from = 0;
-                    while let Some(rel) = entry.title[from..].find(token.as_str()) {
+                    // Match offsets stay on UTF-8 boundaries, including
+                    // when a title contains repeated multibyte characters.
+                    for (pos, _) in entry.title.match_indices(token.as_str()) {
                         found = true;
-                        let pos = from + rel;
                         if term.field.is_none()
                             && (pos == 0 || entry.title.as_bytes()[pos - 1] == b' ')
                         {
                             word_start = true;
                         }
-                        from = pos + 1;
                     }
                     if !found {
                         title_all = false;

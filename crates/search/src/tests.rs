@@ -56,6 +56,16 @@ mod unit {
     }
 
     #[test]
+    fn unicode_title_matches_keep_character_boundaries() {
+        let tracks = [track("/music/song.flac", "আমার গান 東京", "Artist", "Album")];
+        let engine = SearchEngine::new();
+        for query in ["আ", "গান", "東", "title:東京"] {
+            let result = engine.search(query, &tracks, &[], 10);
+            assert_eq!(result.tracks.len(), 1, "query {query}");
+        }
+    }
+
+    #[test]
     fn an_artist_past_the_track_limit_still_appears() {
         let tracks: Vec<Track> = (0..5)
             .map(|i| {
