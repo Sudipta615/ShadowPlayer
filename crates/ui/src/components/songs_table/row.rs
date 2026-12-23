@@ -30,7 +30,8 @@ use std::collections::HashSet;
 pub(super) struct RowEnv<'a> {
     pub tracks: &'a [Track],
     pub active_track_id: Option<TrackId>,
-    pub is_playing: bool,
+    /// Keep the unfiltered list and grid offsets intact while filtering.
+    pub searching: bool,
     pub favorite_track_ids: &'a HashSet<TrackId>,
     pub playlists: &'a [Playlist],
     pub selected_track_ids: &'a mut HashSet<TrackId>,
@@ -45,6 +46,14 @@ pub(super) struct RowEnv<'a> {
     pub focused_row_id: &'a mut Option<egui::Id>,
     pub cursor_anchor: &'a mut Option<usize>,
     pub cursor_needs_scroll: &'a mut bool,
+}
+
+// A short result list clamps its offset to zero. Keep that state separate
+// from the library without retaining an offset for every keystroke.
+fn song_scroll(view: &'static str, searching: bool) -> egui::ScrollArea {
+    egui::ScrollArea::vertical()
+        .id_salt((view, searching))
+        .auto_shrink([false, false])
 }
 
 /// Draw the virtualized cover grid.
@@ -77,10 +86,11 @@ pub(super) fn render_grid(ui: &mut Ui, rows: &mut RowEnv<'_>, action: &mut Songs
     // spacing, so leaving the default in place makes the virtualizer scroll
     // faster than the table and cuts the visible row count.
     ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
-    egui::ScrollArea::vertical()
-        .id_salt("songs_grid_scroll")
-        .auto_shrink([false, false])
-        .show_rows(ui, band_h, total_rows, |ui, row_range| {
+    song_scroll("songs_grid_scroll", rows.searching).show_rows(
+        ui,
+        band_h,
+        total_rows,
+        |ui, row_range| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
             // Keyboard cursor: scroll its card into view (rect computed
             // from band origin + row/col offsets; works off-band too).
@@ -131,7 +141,8 @@ pub(super) fn render_grid(ui: &mut Ui, rows: &mut RowEnv<'_>, action: &mut Songs
                     }
                 });
             }
-        });
+        },
+    );
 }
 
 /// Which star (1–5) a pointer at `pointer_x` is over, for a rating cell of
@@ -455,5 +466,39 @@ mod tests {
         assert_eq!(rating_star_at(80.0, 50.0, 99.9, 20.0), None);
         assert_eq!(rating_star_at(80.0, 50.0, 100.0, 20.0), Some(1));
         assert_eq!(rating_star_at(80.0, 0.0, 100.0, 20.0), None);
+    }
+}
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+
+    #[test]
+    fn clearing_a_single_search_result_restores_the_library_offset() {
+        let ctx = egui::Context::default();
+        for view in ["songs_table_scroll", "songs_grid_scroll"] {
+            let frame = |searching, offset: Option<f32>| {
+                let mut y = 0.0;
+                let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    let mut scroll = song_scroll(view, searching).max_height(300.0);
+                    if let Some(offset) = offset {
+                        scroll = scroll.vertical_scroll_offset(offset);
+                    }
+                    y = scroll
+                        .show(ui, |ui| {
+                            ui.set_min_height(if searching { 44.0 } else { 209.0 * 44.0 });
+                        })
+                        .state
+                        .clamped_offset()
+                        .y;
+                });
+                output.textures_delta.clear();
+                y
+            };
+            let near_fifty = 49.0 * 44.0;
+            assert_eq!(frame(false, Some(near_fifty)), near_fifty);
+            assert_eq!(frame(true, None), 0.0);
+            assert_eq!(frame(false, None), near_fifty);
+        }
     }
 }

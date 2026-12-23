@@ -149,32 +149,37 @@ jobs:
           echo "| :--- | :--- |" >> "$GITHUB_STEP_SUMMARY"
           awk '{print "| `" $1 "` | `" $2 "` |"}' target/distrib/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
 
-      # One-time publication of the approved Linux playback hotfix.
+      # One-time publication of the approved desktop integration release.
       # All other tags retain the draft-only release process.
-      - name: Verify uploaded assets and publish v0.52.3
-        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.52.3'
+      - name: Verify uploaded assets and publish v0.53.0
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.53.0'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          test "$TAG" = v0.52.3
+          test "$TAG" = v0.53.0
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
           gh release download "$TAG" --dir verified
           cmp target/distrib/SHA256SUMS.txt verified/SHA256SUMS.txt
           (cd verified && sha256sum --strict -c SHA256SUMS.txt)
           for arch in x86_64 aarch64; do
-            image="shadowplayer-0.52.3-$arch.AppImage"
+            image="shadowplayer-0.53.0-$arch.AppImage"
             unzip -t "verified/$image.zip" "$image"
           done
           cat > notes.md <<'NOTES'
-          ## Linux AppImage audio and keyboard fixes
+          ## ShadowPlayer 0.53.0
 
-          This release fixes silent playback on Linux when the bundled ALSA library was too old for the system PipeWire plugin. ShadowPlayer now uses the system ALSA library.
+          - Open one or more songs from your file manager. ShadowPlayer plays the first song, queues the rest, and reuses the running window.
+          - Use the themed Linux title bar on Wayland and X11.
+          - Clear the queue while keeping the current song, artwork and progress visible until playback finishes.
+          - Return to your previous scroll position after searching. Sort field and direction changes now trigger a settings save.
+          - Enjoy a simpler empty queue and more space between track numbers, covers and artist names.
+          - The AppImage now uses system Wayland libraries to avoid startup failures with newer graphics drivers.
 
-          The AppImage also uses matching system keyboard libraries to prevent crashes when typing on X11. Search now handles multibyte characters in song titles safely on all platforms.
+          ### Linux installation
 
-          To update, download the new AppImage ZIP for your architecture, extract it and replace the old AppImage. Your library and EQ settings are preserved.
+          Download the AppImage ZIP for your architecture, extract it, and put the AppImage where you want to keep it. Make it executable and launch it once to register ShadowPlayer in **Open With**. Close any older running version first. To change the default in Cinnamon, right-click a music file and choose **Properties → Open With → ShadowPlayer → Set as default**.
           NOTES
           gh release edit "$TAG" --notes-file notes.md --draft=false --latest

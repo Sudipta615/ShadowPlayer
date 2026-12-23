@@ -264,7 +264,6 @@ pub struct SongsTableAction {
 pub struct SongsTable<'a> {
     pub tracks: &'a [Track],
     pub active_track_id: Option<TrackId>,
-    pub is_playing: bool,
     pub favorite_track_ids: &'a HashSet<TrackId>,
     pub playlists: &'a [Playlist],
     pub current_sort: SortField,
@@ -367,7 +366,6 @@ impl<'a> SongsTable<'a> {
         let SongsTable {
             tracks,
             active_track_id,
-            is_playing,
             favorite_track_ids,
             playlists,
             current_sort,
@@ -439,7 +437,7 @@ impl<'a> SongsTable<'a> {
             let mut rows = row::RowEnv {
                 tracks,
                 active_track_id,
-                is_playing,
+                searching: !search_query.trim().is_empty(),
                 favorite_track_ids,
                 playlists,
                 selected_track_ids,
@@ -458,7 +456,13 @@ impl<'a> SongsTable<'a> {
             // List View (virtualized, renders only visible rows).
             let row_h = density.row_height();
             let full_width = ui.available_width();
-            let cols = columns::TableColumns::new(full_width, column_preset, density, rating_width);
+            let cols = columns::TableColumns::new(
+                full_width,
+                column_preset,
+                density,
+                rating_width,
+                tracks.len(),
+            );
 
             // Static column headers, painted on the same column model the rows
             // use, so the two can never drift apart.
@@ -480,7 +484,7 @@ impl<'a> SongsTable<'a> {
             let mut rows = row::RowEnv {
                 tracks,
                 active_track_id,
-                is_playing,
+                searching: !search_query.trim().is_empty(),
                 favorite_track_ids,
                 playlists,
                 selected_track_ids,

@@ -35,8 +35,11 @@ impl ShadowPlayerApp {
                 self.window_size.1.max(640.0),
             );
             self.mini_applied = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(Vec2::new(320.0, 110.0)));
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(320.0, 110.0)));
+            let mini_size = Vec2::new(320.0, 110.0);
+            #[cfg(target_os = "linux")]
+            let mini_size = mini_size + Vec2::new(0.0, super::title_bar::HEIGHT);
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(mini_size));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(mini_size));
             ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
                 egui::WindowLevel::AlwaysOnTop,
             ));

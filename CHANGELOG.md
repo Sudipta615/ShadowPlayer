@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-23
+
+*Released with audio-engine 1.18.7.*
+
+### Added
+- Open a selection of local music files in the desktop player, including an existing window. The first track plays and the rest enter the queue.
+- Register the Linux AppImage in Open With on launch and provide themed title bars on Wayland and X11.
+
+### Fixed
+- Keep Now Playing and listening progress intact after Clear Queue. Cancel prepared transitions and stop at the end of the current track.
+- Restore library scroll after searching and schedule a save whenever the sort field or direction changes.
+- Separate track numbers from artwork, remove the overlapping playback bars, and simplify the empty queue.
+- Use host Wayland libraries in the AppImage to stay compatible with the installed graphics stack.
+
 ## [0.52.3] - 2026-12-23
 
 *Released with audio-engine 1.18.6.*

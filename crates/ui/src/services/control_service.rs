@@ -46,6 +46,8 @@ pub struct ControlRequest {
     pub cmd: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<PathBuf>,
 }
 
 /// One JSON-lines response.
@@ -112,6 +114,15 @@ pub fn send_control_command(
     cmd: &str,
     value: Option<f64>,
 ) -> std::io::Result<ControlResponse> {
+    send_request(endpoint, cmd, value, &[])
+}
+
+fn send_request(
+    endpoint: &ControlEndpoint,
+    cmd: &str,
+    value: Option<f64>,
+    files: &[PathBuf],
+) -> std::io::Result<ControlResponse> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, endpoint.port));
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(500))?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
@@ -119,6 +130,7 @@ pub fn send_control_command(
     let request = ControlRequest {
         token: endpoint.token.clone(),
         cmd: cmd.to_string(),
+        files: files.to_vec(),
         value,
     };
     let mut line = serde_json::to_vec(&request)?;
@@ -137,16 +149,26 @@ pub fn send_control_command(
 
 /// Ask the running instance to come to the front.
 pub fn activate_existing_instance(data_dir: &Path) -> std::io::Result<()> {
+    open_in_existing_instance(data_dir, &[])
+}
+
+/// Forward a single ordered selection to the process holding the library lock.
+pub fn open_in_existing_instance(data_dir: &Path, files: &[PathBuf]) -> std::io::Result<()> {
+    let cmd = if files.is_empty() {
+        "raise"
+    } else {
+        "open_files"
+    };
     // The owner may still be wiring its endpoint while a very fast second
     // launch arrives. Retry briefly rather than surfacing a spurious failure.
     let mut last = None;
     for _ in 0..20 {
         match read_endpoint(data_dir) {
-            Ok(endpoint) => match send_control_command(&endpoint, "raise", None) {
+            Ok(endpoint) => match send_request(&endpoint, cmd, None, files) {
                 Ok(response) if response.ok => return Ok(()),
                 Ok(response) => {
-                    last = Some(std::io::Error::other(
-                        response.error.unwrap_or_else(|| "raise rejected".into()),
+                    return Err(std::io::Error::other(
+                        response.error.unwrap_or_else(|| format!("{cmd} rejected")),
                     ))
                 }
                 Err(e) => last = Some(e),
@@ -298,8 +320,12 @@ fn serve_connection(
     let mut line = String::new();
     // Cap the request line before parsing so a hostile local client cannot
     // exhaust memory with a single enormous line.
-    reader.by_ref().take(4097).read_line(&mut line)?;
-    if line.len() > 4096 {
+    const MAX_REQUEST: usize = 2 * 1024 * 1024;
+    reader
+        .by_ref()
+        .take((MAX_REQUEST + 1) as u64)
+        .read_line(&mut line)?;
+    if line.len() > MAX_REQUEST {
         write_response(stream, &ControlResponse::error("request too large"))?;
         return Ok(());
     }
@@ -342,6 +368,13 @@ fn serve_connection(
         "volume_set" => {
             let target = request.value.unwrap_or(0.0).clamp(0.0, 1.0) as f32;
             enqueue(commands, MprisCommand::SetVolume(target), state())
+        }
+        "open_files" => {
+            if request.files.is_empty() || request.files.iter().any(|p| !p.is_absolute()) {
+                ControlResponse::error("Expected absolute file paths")
+            } else {
+                enqueue(commands, MprisCommand::OpenFiles(request.files), state())
+            }
         }
         "raise" => enqueue(commands, MprisCommand::Raise, state()),
         "quit" => enqueue(commands, MprisCommand::Quit, state()),
@@ -457,6 +490,11 @@ mod tests {
         assert!(response.ok);
         assert_eq!(service.try_recv(), Some(MprisCommand::Next));
 
+        let paths: Vec<_> = (0..200)
+            .map(|i| dir.join(format!("song {i} #é.flac")))
+            .collect();
+        open_in_existing_instance(&dir, &paths).unwrap();
+        assert_eq!(service.try_recv(), Some(MprisCommand::OpenFiles(paths)));
         let volume = send_control_command(&endpoint, "volume", Some(5.0)).unwrap();
         assert!(volume.ok);
         assert_eq!(service.try_recv(), Some(MprisCommand::SetVolume(0.05)));

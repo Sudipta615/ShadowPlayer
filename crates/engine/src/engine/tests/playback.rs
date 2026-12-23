@@ -662,3 +662,42 @@ fn test_noop_sink_max_speed_stress() {
 
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn clear_playlist_finishes_only_the_current_source() {
+    let a = write_test_wav_at(44_100, "clear-current");
+    let b = write_test_wav_at(44_100, "clear-prepared");
+    for fading in [false, true] {
+        let mut engine = AudioEngine::new_default().unwrap();
+        engine.load_track(&a).unwrap();
+        engine.prepare_next_track(&b).unwrap();
+        engine.process_commands(Some(EngineCommand::Play));
+        if fading {
+            engine.begin_crossfade_transition();
+            assert!(matches!(
+                engine.stream,
+                Some(PlaybackStream::Transitioning { .. })
+            ));
+        }
+        engine.process_commands(Some(EngineCommand::ClearPlaylist));
+        assert_eq!(engine.current_state(), PlaybackState::Playing);
+        assert!(matches!(engine.stream, Some(PlaybackStream::Single { .. })));
+        assert!(engine.scratch.cached_incoming_decoder.is_none());
+        assert!(engine.loudness_scan.next_track_path.is_none());
+        let mut drained = [0.0f32; 4096];
+        let mut frames = 0;
+        for _ in 0..500 {
+            engine.decode_and_process();
+            frames += engine.output_buffer.pop_block_interleaved(&mut drained);
+            if engine.stream_ended {
+                break;
+            }
+        }
+        assert!(frames > 0);
+        assert!(engine.stream_ended);
+        assert_eq!(engine.current_state(), PlaybackState::Stopped);
+        assert_eq!(engine.loudness_scan.current_track_path.as_ref(), Some(&a));
+    }
+    let _ = std::fs::remove_file(a);
+    let _ = std::fs::remove_file(b);
+}

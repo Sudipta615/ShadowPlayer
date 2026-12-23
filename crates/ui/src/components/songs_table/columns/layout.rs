@@ -4,8 +4,9 @@ use super::super::prefs::{RowDensity, COL_RATING_W, COL_RATING_W_MAX, COL_RATING
 use super::preset::ColumnPreset;
 use super::SongColumn;
 
-/// Width of the row-number column (checkbox + track number).
-pub(crate) const COL_NUM_W: f32 = 54.0;
+/// Selection hit target, followed by enough space for the largest index.
+const CHECKBOX_W: f32 = 30.0;
+const DIGIT_W: f32 = 9.0;
 /// Width of the duration column.
 pub(crate) const COL_TIME_W: f32 = 52.0;
 /// Width of the favorite-heart column.
@@ -33,6 +34,7 @@ pub(crate) struct ColumnSpan {
 pub(crate) struct TableColumns {
     /// Left edge of the row-number column.
     pub(crate) num_x: f32,
+    pub(crate) num_w: f32,
     /// Left edge of the title column — where the artwork sits.
     pub(crate) title_x: f32,
     /// Left edge of the title *text*, past the artwork.
@@ -59,12 +61,17 @@ pub(crate) struct TableColumns {
 }
 
 impl TableColumns {
+    pub(crate) fn number_right(&self) -> f32 {
+        self.num_x + self.num_w - COL_GAP
+    }
+
     /// Lay the table out for a content area `full_width` wide.
     pub(crate) fn new(
         full_width: f32,
         preset: &ColumnPreset,
         density: RowDensity,
         rating_w: f32,
+        track_count: usize,
     ) -> Self {
         let fallback;
         let preset = if preset.columns.is_empty() {
@@ -78,9 +85,11 @@ impl TableColumns {
         } else {
             COL_RATING_W
         };
+        let digits = track_count.max(100).ilog10() + 1;
+        let num_w = CHECKBOX_W + DIGIT_W * digits as f32 + COL_GAP;
         let right_block = COL_TIME_W + rating_w + COL_FAV_W + COL_MENU_W;
         let column_count = preset.columns.len().max(1);
-        let fixed = COL_NUM_W + right_block + COL_GAP * column_count as f32;
+        let fixed = num_w + right_block + COL_GAP * column_count as f32;
         let flexible = (full_width - fixed).max(180.0);
 
         // The artwork shrinks in compact mode, and the title text follows it
@@ -88,7 +97,7 @@ impl TableColumns {
         let art_inset = density.thumb_size() + ART_GAP;
 
         let mut spans = Vec::with_capacity(preset.columns.len());
-        let mut x = COL_NUM_W;
+        let mut x = num_w;
         for (idx, column) in preset.columns.iter().enumerate() {
             let weight = preset.weights.get(idx).copied().unwrap_or(0.0);
             let w = flexible * weight;
@@ -106,12 +115,13 @@ impl TableColumns {
             .copied()
             .unwrap_or(ColumnSpan {
                 column: SongColumn::Title,
-                x: COL_NUM_W,
+                x: num_w,
                 w: flexible,
             });
 
         Self {
             num_x: 0.0,
+            num_w,
             title_x: title.x,
             title_text_x: title.x + art_inset,
             title_text_w: (title.w - art_inset).max(40.0),

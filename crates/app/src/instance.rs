@@ -4,7 +4,7 @@
 //! life of the process. The kernel releases it on exit (including a crash), so
 //! there is no stale-PID file to clean up. A second launch that cannot take the
 //! lock becomes a controller: it reads the owner's loopback endpoint from
-//! `<data_dir>/instance.json` and sends `raise`, then exits.
+//! `<data_dir>/instance.json` and forwards the selected files or sends `raise`.
 //!
 //! The multi-instance opt-in is read from a marker file before the database is
 //! opened, because the decision has to be made before the second process

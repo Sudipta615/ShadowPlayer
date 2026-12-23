@@ -2,7 +2,7 @@
 
 use database::{FavoritesRepo, PlaylistRepo, TrackRepo};
 use domain::ids::TrackId;
-use domain::models::Track;
+use domain::models::{SortField, SortOrder, Track};
 use eframe::egui::{self, CornerRadius, Stroke, Vec2};
 use playback::PlaybackCoordinator;
 
@@ -55,7 +55,6 @@ pub fn render_main_playback_view(
     coordinator: &mut PlaybackCoordinator,
     artwork_service: &mut ArtworkService,
     current_track: Option<&Track>,
-    is_playing: bool,
     theme: &Theme,
     track_repo: &TrackRepo,
     playlist_repo: &PlaylistRepo,
@@ -281,7 +280,6 @@ pub fn render_main_playback_view(
     let table_action = SongsTable {
         tracks: &library_state.displayed_tracks,
         active_track_id: cur_id,
-        is_playing,
         favorite_track_ids: &library_state.favorite_ids,
         playlists: &library_state.playlists,
         current_sort: app_state.library.current_sort,
@@ -468,12 +466,12 @@ pub fn render_main_playback_view(
         view_action.settings_dirty = true;
     }
 
-    if let Some(order) = table_action.sort_order_changed {
-        app_state.library.current_sort_order = order;
-        view_action.needs_reload = true;
-    }
-    if table_action.sort_field_changed.is_some()
-        || table_action.remove_track.is_some()
+    view_action.apply_sort(
+        app_state,
+        table_action.sort_field_changed,
+        table_action.sort_order_changed,
+    );
+    if table_action.remove_track.is_some()
         || table_action.toggle_favorite.is_some()
         || table_action.set_rating.is_some()
         || table_action.rate_selected.is_some()
@@ -522,6 +520,25 @@ pub fn render_main_playback_view(
     view_action
 }
 
+impl MainViewAction {
+    fn apply_sort(
+        &mut self,
+        state: &mut AppState,
+        field: Option<SortField>,
+        order: Option<SortOrder>,
+    ) {
+        let library = &mut state.library;
+        let field = field.unwrap_or(library.current_sort);
+        let order = order.unwrap_or(library.current_sort_order);
+        if field != library.current_sort || order != library.current_sort_order {
+            library.current_sort = field;
+            library.current_sort_order = order;
+            self.needs_reload = true;
+            self.settings_dirty = true;
+        }
+    }
+}
+
 fn handle_songs_table_action(
     action: SongsTableAction,
     app_state: &mut AppState,
@@ -563,9 +580,6 @@ fn handle_songs_table_action(
     }
     if let Some((track_id, playlist_id)) = action.add_to_playlist {
         let _ = playlist_repo.add_track(&playlist_id, &track_id);
-    }
-    if let Some(sort) = action.sort_field_changed {
-        app_state.library.current_sort = sort;
     }
     if action.toggle_view_mode {
         app_state.library.is_grid_view = !app_state.library.is_grid_view;
@@ -705,5 +719,31 @@ fn handle_songs_table_action(
                 action: crate::state::app_state::ConfirmAction::DeleteTracks(ids),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod sort_tests {
+    use super::*;
+
+    #[test]
+    fn each_sort_change_schedules_a_save_and_refresh() {
+        let mut state = AppState::default();
+        state.library.current_sort = SortField::Artist;
+        let mut field = MainViewAction::default();
+        field.apply_sort(&mut state, Some(SortField::Title), None);
+        assert!(field.settings_dirty && field.needs_reload);
+        assert_eq!(state.library.current_sort, SortField::Title);
+        assert_eq!(state.library.current_sort_order, SortOrder::Ascending);
+
+        let mut order = MainViewAction::default();
+        order.apply_sort(&mut state, None, Some(SortOrder::Descending));
+        assert!(order.settings_dirty && order.needs_reload);
+        assert_eq!(state.library.current_sort, SortField::Title);
+        assert_eq!(state.library.current_sort_order, SortOrder::Descending);
+
+        let mut unchanged = MainViewAction::default();
+        unchanged.apply_sort(&mut state, Some(SortField::Title), None);
+        assert!(!unchanged.settings_dirty && !unchanged.needs_reload);
     }
 }

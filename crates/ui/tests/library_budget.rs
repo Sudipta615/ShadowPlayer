@@ -449,7 +449,6 @@ fn the_table_renders_a_hundred_thousand_tracks_inside_a_frame() {
                 let table = SongsTable {
                     tracks: &library,
                     active_track_id: None,
-                    is_playing: false,
                     favorite_track_ids: &favorites,
                     playlists: &playlists,
                     current_sort: SortField::Title,

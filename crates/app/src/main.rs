@@ -8,6 +8,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod cli;
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 mod headless;
 mod instance;
 mod logging;
@@ -112,6 +114,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
+    #[cfg(target_os = "linux")]
+    if cli.register_desktop {
+        desktop_entry::register()?;
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    if !cli.headless
+        && std::env::var_os("APPIMAGE").is_some()
+        && std::env::var_os("SHADOWPLAYER_DATA_DIR").is_none()
+    {
+        if let Err(e) = desktop_entry::register() {
+            eprintln!("Could not register ShadowPlayer in Open With: {e}");
+        }
+    }
+    let files = cli
+        .play
+        .iter()
+        .map(std::path::absolute)
+        .collect::<std::io::Result<Vec<_>>>()?;
+
     // Resolve persistent app data directory. Evaluation mode wins over every
     // other source so a screenshot run cannot write fixtures into a real
     // library. The environment override then keeps tests and portable runs
@@ -165,7 +187,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             info!("Single-instance lock held at {}", lock.path().display());
             Some(lock)
         }
-        LockOutcome::AlreadyRunning if allow_multiple => {
+        LockOutcome::AlreadyRunning if allow_multiple && files.is_empty() => {
             info!(
                 "Multiple instances enabled; running alongside the owner without a control socket"
             );
@@ -173,7 +195,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         LockOutcome::AlreadyRunning => {
             info!("Another instance owns ShadowPlayer; activating it and exiting");
-            ui::services::activate_existing_instance(&data_dir).map_err(|e| {
+            ui::services::open_in_existing_instance(&data_dir, &files).map_err(|e| {
                 std::io::Error::other(format!(
                     "another instance is running but did not accept activation: {e}"
                 ))
@@ -260,7 +282,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     session.apply_profile(saved_settings.audio_profile);
 
     if cli.headless {
-        return run_headless(session, db, control_service, cli.play);
+        return run_headless(session, db, control_service, files);
     }
 
     // Native window options. Development screenshot runs can choose a size
@@ -290,9 +312,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let native_options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("ShadowPlayer")
+            .with_app_id("shadowplayer")
             .with_inner_size(Vec2::new(start_w, start_h))
             .with_min_inner_size(Vec2::new(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT))
-            .with_decorations(true)
+            .with_decorations(!cfg!(target_os = "linux"))
             .with_transparent(false)
             // The app's own mark, on the taskbar, in the title bar and in the
             // window manager's switcher.
@@ -308,13 +331,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "ShadowPlayer",
         native_options,
         Box::new(move |cc| {
-            Ok(Box::new(ShadowPlayerApp::new(
-                cc,
-                session_clone,
-                db_clone,
-                control_service,
-                app_data_dir,
-            )))
+            let mut app =
+                ShadowPlayerApp::new(cc, session_clone, db_clone, control_service, app_data_dir);
+            app.open_files(&cc.egui_ctx, files);
+            Ok(Box::new(app))
         }),
     )?;
 

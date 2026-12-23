@@ -7,7 +7,7 @@ use log::{info, warn};
 
 use crate::{events::EngineEvent, playlist::RepeatMode, source::AudioSource};
 
-use super::super::AudioEngine;
+use super::super::{AudioEngine, PlaybackStream};
 
 impl AudioEngine {
     /// Push a source to the end of the queue.  Idempotent — queueing the
@@ -151,6 +151,33 @@ impl AudioEngine {
         self.playlist.clear();
         self.emit_playlist_changed();
         self.preload.cancel();
+        // PrepareNext keeps a separate decoder outside the playlist preloader.
+        // Neither gapless EOS nor a fade should hand off to a removed track.
+        self.loudness_scan.next_track_path = None;
+        self.loudness_scan.incoming_track_path = None;
+        self.loudness_scan.pending_incoming_loudness_metadata = None;
+        self.scratch.cached_incoming_decoder = None;
+        self.scratch.pending_incoming_chunk = None;
+        self.scratch.crossfade_triggered = false;
+        if self
+            .stream
+            .as_ref()
+            .is_some_and(PlaybackStream::is_crossfading)
+        {
+            if let Some(PlaybackStream::Transitioning {
+                outgoing_decoder,
+                outgoing_resampler,
+                ..
+            }) = self.stream.take()
+            {
+                self.stream = Some(PlaybackStream::Single {
+                    decoder: outgoing_decoder,
+                    resampler: outgoing_resampler,
+                });
+                self.scratch.rs_in_buf.clear();
+                self.graph.begin_playing();
+            }
+        }
         info!("Playlist cleared");
     }
 

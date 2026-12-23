@@ -32,7 +32,7 @@ impl MiniPlayer<'_> {
             seek_secs: None,
         };
 
-        let rect = ui.max_rect();
+        let rect = ui.available_rect_before_wrap();
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, self.theme.bg_app);
 

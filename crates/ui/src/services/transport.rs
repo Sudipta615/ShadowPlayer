@@ -30,6 +30,7 @@ pub struct TransportOutcome {
     pub volume: Option<f32>,
     /// The front end should bring its window to the front.
     pub raise: bool,
+    pub files: Vec<std::path::PathBuf>,
     /// The front end should quit.
     pub quit: bool,
 }
@@ -151,6 +152,22 @@ pub fn apply_mpris_command(cmd: MprisCommand, host: &mut TransportHost<'_>) -> T
         MprisCommand::SetRate(rate) => {
             let rate = clamp_mpris_rate(rate);
             host.session.set_speed(rate as f32);
+        }
+        MprisCommand::OpenFiles(files) => {
+            if host.coordinator.is_none() {
+                if let Some((first, rest)) = files.split_first() {
+                    host.session.open_file(first);
+                    for path in rest {
+                        host.session.enqueue_file(path);
+                    }
+                }
+            } else {
+                return TransportOutcome {
+                    files,
+                    raise: true,
+                    ..Default::default()
+                };
+            }
         }
         MprisCommand::Raise => {
             return TransportOutcome {

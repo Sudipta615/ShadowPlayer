@@ -347,16 +347,22 @@ impl PlaybackCoordinator {
         }
     }
 
+    /// Detach the source from the queue without interrupting playback.
     pub fn clear_queue(&mut self) {
+        self.clear_queue_for_state(self.session.state());
+    }
+
+    fn clear_queue_for_state(&mut self, state: PlaybackState) {
         self.remaining_seconds.take();
         self.queue.clear();
         self.current_index = None;
-        // The current track used to survive: the queue was emptied but the
-        // coordinator still reported a current track and kept crediting
-        // listening time for it.
-        self.current_track = None;
         self.unshuffled_queue = None;
-        self.begin_tracking();
+        // The player card, lyrics and listening accounting follow the
+        // loaded source independently of its former queue position.
+        if state == PlaybackState::Stopped {
+            self.current_track = None;
+            self.begin_tracking();
+        }
         if let Err(e) = self.queue_repo.clear() {
             warn!("Could not clear the saved queue: {e}");
         }
@@ -371,5 +377,54 @@ impl PlaybackCoordinator {
             self.unshuffled_queue = None;
         }
         self.persist_queue();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::unit::sample_track;
+    use engine::{sink::NoopSink, EngineConfig};
+
+    #[test]
+    fn clear_keeps_the_loaded_song_until_a_new_selection_rebuilds_the_queue() {
+        let session =
+            Arc::new(AudioSession::with_sink(EngineConfig::default(), Box::new(NoopSink)).unwrap());
+        let db = Database::in_memory().unwrap();
+        let mut player = PlaybackCoordinator::new(session, db);
+        let first = sample_track(TrackId::new(), "First");
+        let second = sample_track(TrackId::new(), "Second");
+        let third = sample_track(TrackId::new(), "Third");
+        for track in [&first, &second, &third] {
+            player.track_repo.upsert(track).unwrap();
+        }
+        for state in [
+            PlaybackState::Playing,
+            PlaybackState::Paused,
+            PlaybackState::Buffering,
+        ] {
+            player.queue = vec![first.clone(), second.clone(), third.clone()];
+            player.current_index = Some(1);
+            player.current_track = Some(second.clone());
+            player.unshuffled_queue = Some(player.queue.clone());
+            player.persist_queue();
+            player.listen_secs = 17.0;
+            player.last_position = 54.0;
+            assert!(player.upcoming_duration_secs() > 0.0);
+            player.clear_queue_for_state(state);
+            assert_eq!(player.current_track().unwrap().id, second.id);
+            assert_eq!(player.current_index(), None);
+            assert_eq!(player.listen_secs, 17.0);
+            assert_eq!(player.last_position, 54.0);
+            assert_eq!(player.upcoming_duration_secs(), 0.0);
+            assert!(player.queue().is_empty());
+            assert!(player.unshuffled_queue.is_none());
+            assert!(player.queue_repo.load_queue().unwrap().is_empty());
+        }
+        player.play_track(first.clone(), Some(vec![first.clone(), second, third]));
+        assert_eq!(player.current_track().unwrap().id, first.id);
+        assert_eq!(player.current_index(), Some(0));
+        assert_eq!(player.queue().len(), 3);
+        assert_eq!(player.upcoming_duration_secs(), 360.0);
     }
 }

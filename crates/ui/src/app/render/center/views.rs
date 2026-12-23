@@ -422,7 +422,6 @@ impl ShadowPlayerApp {
                     &mut self.coordinator,
                     &mut self.services.artwork,
                     playback.current_track,
-                    playback.is_playing,
                     &self.theme,
                     &self.repos.track,
                     &self.repos.playlist,

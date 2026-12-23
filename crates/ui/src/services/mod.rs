@@ -24,8 +24,9 @@ pub use autotag_service::{
     AutotagMatch, AutotagOutcome, AutotagProgress, AutotagResult, AutotagService,
 };
 pub use control_service::{
-    activate_existing_instance, multi_instance_enabled, read_endpoint, send_control_command,
-    set_multi_instance_enabled, ControlEndpoint, ControlRequest, ControlResponse, ControlService,
+    activate_existing_instance, multi_instance_enabled, open_in_existing_instance, read_endpoint,
+    send_control_command, set_multi_instance_enabled, ControlEndpoint, ControlRequest,
+    ControlResponse, ControlService,
 };
 pub use crossfade_preview::CrossfadePreview;
 pub use error::ServiceError;
