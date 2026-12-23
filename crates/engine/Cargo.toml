@@ -339,7 +339,7 @@ thread-priority = { version = "3.1", optional = true }
 ape-decoder = { version = "0.3.2", optional = true }
 # Pure-Rust WavPack v5 decoder (`codec-wavpack`). No FFI; the crate is
 # `#![forbid(unsafe_code)]`. See `src/decode/wavpack.rs`.
-wavicle = { version = "0.1", optional = true }
+wavicle = { version = "0.2", optional = true }
 # Pure-Rust Ogg demuxer and RFC 8251 Opus decoder, enabled by the
 # `codec-opus` feature.
 ogg = { version = "0.9", optional = true }
@@ -470,7 +470,7 @@ plugin-abi = { path = "crates/plugin-abi", version = "1.18.7", default-features 
 # dispatch test encodes a `.wv` in memory (`wavicle`'s `encode` feature). Both
 # were used by tests but never declared, so the test build did not compile.
 toml = "0.8"
-wavicle = { version = "0.1", features = ["encode"] }
+wavicle = { version = "0.2", features = ["encode"] }
 # The Opus round-trip test encodes a stream to feed the decoder.
 rusty-opus = "0.9"
 
