@@ -204,6 +204,21 @@ mod tests {
     }
 
     #[test]
+    fn row_numbers_leave_a_gap_before_the_cover() {
+        for count in [209_usize, 1_000, 100_000] {
+            let cols = TableColumns::new(
+                760.0,
+                &ColumnPreset::default(),
+                RowDensity::Comfortable,
+                COL_RATING_W,
+                count,
+            );
+            assert!(cols.number_right() - count.to_string().len() as f32 * 9.0 >= 30.0);
+            assert!(cols.title_x - cols.number_right() >= 8.0);
+        }
+    }
+
+    #[test]
     fn table_columns_use_the_preset_order_and_shares() {
         let preset = ColumnPreset {
             name: "Wide title".to_string(),
@@ -211,7 +226,7 @@ mod tests {
             weights: vec![0.70, 0.15, 0.15],
         }
         .normalized();
-        let cols = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, COL_RATING_W);
+        let cols = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, COL_RATING_W, 209);
         let artist = find_span(&cols, SongColumn::Artist);
         let album = find_span(&cols, SongColumn::Album);
         assert!(cols.title_text_w > artist.w);
@@ -222,8 +237,9 @@ mod tests {
     #[test]
     fn compact_rows_give_the_title_the_space_the_smaller_artwork_frees() {
         let preset = ColumnPreset::default();
-        let comfortable = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, COL_RATING_W);
-        let compact = TableColumns::new(1200.0, &preset, RowDensity::Compact, COL_RATING_W);
+        let comfortable =
+            TableColumns::new(1200.0, &preset, RowDensity::Comfortable, COL_RATING_W, 209);
+        let compact = TableColumns::new(1200.0, &preset, RowDensity::Compact, COL_RATING_W, 209);
         assert!(compact.title_text_w > comfortable.title_text_w);
         assert!(compact.title_text_x < comfortable.title_text_x);
     }
@@ -231,15 +247,15 @@ mod tests {
     #[test]
     fn the_rating_column_is_fixed_width_and_sits_before_the_heart() {
         let preset = ColumnPreset::default();
-        let cols = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, 82.0);
+        let cols = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, 82.0, 209);
         assert_eq!(cols.rating_w, 82.0);
         assert!((cols.rating_x + cols.rating_w - cols.favorite_x).abs() < 0.01);
         assert!((cols.duration_x + COL_TIME_W - cols.rating_x).abs() < 0.01);
         // A corrupt saved width falls back to the default instead of
         // collapsing the column or pushing it off the row.
-        let nan = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, f32::NAN);
+        let nan = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, f32::NAN, 209);
         assert_eq!(nan.rating_w, COL_RATING_W);
-        let huge = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, 10_000.0);
+        let huge = TableColumns::new(1200.0, &preset, RowDensity::Comfortable, 10_000.0, 209);
         assert_eq!(huge.rating_w, COL_RATING_W_MAX);
     }
 

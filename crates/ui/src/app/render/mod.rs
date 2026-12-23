@@ -3,6 +3,8 @@ mod drawer;
 mod frame;
 mod player_card;
 mod sidebar;
+#[cfg(target_os = "linux")]
+pub(super) mod title_bar;
 
 use super::*;
 use crate::services::LyricsSource;

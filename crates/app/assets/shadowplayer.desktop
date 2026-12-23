@@ -2,12 +2,12 @@
 Name=ShadowPlayer
 GenericName=Audiophile Music Player
 Comment=Bit-perfect playback, studio-grade DSP chain, and local library management
-Exec=shadowplayer %U
+Exec=shadowplayer -- %F
 Icon=shadowplayer
 Terminal=false
 Type=Application
 Categories=AudioVideo;Audio;Player;
-MimeType=audio/flac;audio/x-flac;audio/x-wav;audio/wav;audio/x-alac;audio/aac;audio/mp4;audio/mpeg;audio/ogg;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/x-wavpack;audio/x-dsd;audio/dsf;audio/dff;application/x-cue;application/x-stm;application/x-shadowtheme;
+MimeType=audio/flac;audio/x-flac;audio/x-wav;audio/wav;audio/x-alac;audio/aac;audio/mp4;audio/mpeg;audio/ogg;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/x-wavpack;audio/x-dsd;audio/dsf;audio/dff;application/x-cue;audio/vnd.wave;audio/x-aiff;audio/x-ape;audio/x-tta;audio/x-dsf;audio/x-dff;audio/x-flac+ogg;
 Keywords=Audio;Player;Audiophile;Music;FLAC;DSD;DSP;Equalizer;Bit-Perfect;Hi-Res;
 StartupWMClass=shadowplayer
 

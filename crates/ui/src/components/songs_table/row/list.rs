@@ -20,7 +20,6 @@ pub(crate) fn render_list(
 ) {
     let tracks = rows.tracks;
     let active_track_id = rows.active_track_id;
-    let is_playing = rows.is_playing;
     let favorite_track_ids = rows.favorite_track_ids;
     let playlists = rows.playlists;
     let theme = rows.theme;
@@ -35,9 +34,7 @@ pub(crate) fn render_list(
     let cursor_needs_scroll = &mut *rows.cursor_needs_scroll;
 
     ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
-    egui::ScrollArea::vertical()
-        .id_salt("songs_table_scroll")
-        .auto_shrink([false, false])
+    super::song_scroll("songs_table_scroll", rows.searching)
         .show_rows(ui, row_h, tracks.len(), |ui, row_range| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
 
@@ -240,7 +237,7 @@ pub(crate) fn render_list(
                 } else if is_hovered {
                     paint_checkbox(&painter, check_rect.shrink(3.0), false, false, theme);
                     let play_icon_rect = Rect::from_center_size(
-                        Pos2::new(vis_rect.min.x + 40.0, cy),
+                        Pos2::new(vis_rect.min.x + cols.number_right() - 7.0, cy),
                         Vec2::new(14.0, 14.0),
                     );
                     let t1 = Pos2::new(play_icon_rect.min.x + 11.0, play_icon_rect.center().y);
@@ -259,15 +256,15 @@ pub(crate) fn render_list(
                         theme.text_muted
                     };
                     painter.text(
-                        Pos2::new(vis_rect.min.x + 34.0, cy),
-                        egui::Align2::LEFT_CENTER,
+                        Pos2::new(vis_rect.min.x + cols.number_right(), cy),
+                        egui::Align2::RIGHT_CENTER,
                         &num_text,
                         crate::theme::font(12.8),
                         num_col,
                     );
                 }
 
-                // Column 2: Thumbnail + Title + Equalizer Indicator
+                // Column 2: Thumbnail + Title
                 let thumb = density.thumb_size();
                 let thumb_rect = Rect::from_center_size(
                     Pos2::new(vis_rect.min.x + cols.title_x + thumb * 0.5, cy),
@@ -334,30 +331,11 @@ pub(crate) fn render_list(
                     active_text,
                     cols.title_text_w,
                 );
-                let title_w_actual = title_galley.size().x;
                 painter.galley(
                     Pos2::new(title_x, cy - title_galley.size().y * 0.5),
                     title_galley,
                     active_text,
                 );
-
-                // Equalizer Indicator if currently playing
-                if is_active && is_playing && title_x + title_w_actual + 40.0 < vis_rect.max.x {
-                    let eq_x = title_x + title_w_actual + 10.0;
-                    let bar_heights = [6.0, 14.0, 11.0, 7.0];
-                    for (b, &bh) in bar_heights.iter().enumerate() {
-                        let bx = eq_x + b as f32 * 3.5;
-                        let bar_r = Rect::from_min_max(
-                            Pos2::new(bx, cy + 6.0 - bh),
-                            Pos2::new(bx + 2.2, cy + 6.0),
-                        );
-                        painter.rect_filled(
-                            bar_r,
-                            CornerRadius::same(theme.radius_xs),
-                            theme.accent_highlight,
-                        );
-                    }
-                }
 
                 // Remaining preset columns, in the user's order.
                 for span in &cols.spans {

@@ -8,7 +8,7 @@ A local-first desktop music player built in Rust: bit-perfect output, a
 studio-grade DSP chain, a 100,000-track library that stays fast, and no
 accounts, cloud, or telemetry.
 
-[![Version](https://img.shields.io/badge/version-0.52.3-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.53.0-blue?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey?style=flat-square)](#platform-support)
 [![CI](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/Sudipta615/ShadowPlayer/actions/workflows/ci.yml)
@@ -206,8 +206,21 @@ Download the artefact for your platform from the
 Nothing is installed outside your user account except by the `.deb` and the
 Windows Inno Setup installer, which install the binary and the icon.
 
+On Linux, launch the AppImage once from the location where you plan to
+keep it. ShadowPlayer registers itself in **Open With** for your account.
+If you move the AppImage, launch it again to update the shortcut. For a
+portable binary, run `./shadowplayer --register-desktop` from its installed
+directory. Your existing default player stays selected. To change it in
+Cinnamon, right-click a music file and choose **Properties → Open With →
+ShadowPlayer → Set as default**. Repeat for each file type you want.
+
+Opening music files starts the first song and replaces the queue with the
+selection in the order supplied by the file manager. New tracks are added
+to the library. If the player is running, it receives the files in its
+existing window. From a terminal, use `shadowplayer -- "First song.flac" "Second song.mp3"`.
+
 The Linux AppImage uses your system's ALSA runtime (libasound.so.2) and
-its audio plugins. On PipeWire desktops, install the ALSA compatibility
+its audio plugins. Wayland sessions use your system Wayland libraries. On PipeWire desktops, install the ALSA compatibility
 plugin supplied by your distribution. Keyboard input uses the system
 libxkbcommon library and its matching X11 companion on X11 desktops.
 

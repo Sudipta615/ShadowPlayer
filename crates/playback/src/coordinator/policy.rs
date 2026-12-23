@@ -189,7 +189,14 @@ impl PlaybackCoordinator {
                         }
                     }
 
-                    if self.repeat_mode == RepeatModeChoice::One {
+                    // Clearing the engine playlist also removes its repeat
+                    // cursor. A detached source ends once, even in repeat-one.
+                    if self.current_index.is_none() && self.queue.is_empty() {
+                        self.current_track = None;
+                        self.begin_tracking();
+                        continue;
+                    }
+                    if self.current_index.is_some() && self.repeat_mode == RepeatModeChoice::One {
                         // The engine already restarts the source at 0:00 for
                         // Repeat-One, so do not reopen the file: reopening is a
                         // second restart, and for a CUE virtual track it played

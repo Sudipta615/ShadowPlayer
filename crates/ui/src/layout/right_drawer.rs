@@ -55,13 +55,6 @@ pub fn render_right_drawer(
             }
             .show(ui);
 
-            if right_action.search {
-                app_state.shell.right_overlay_open = false;
-                app_state.library.focus_search = true;
-            }
-            if right_action.history {
-                app_state.modals.listening_modal.open();
-            }
             if right_action.save_lyrics {
                 if let Some(track) = current_track {
                     match lyrics_service.save_sidecar(track, &app_state.lyrics_editor.draft) {
@@ -98,12 +91,12 @@ pub fn render_right_drawer(
             }
             if right_action.clear_queue {
                 app_state.modals.pending_confirm = Some(crate::state::app_state::ConfirmRequest {
-                    title: "Clear queue".to_string(),
-                    message: "Clear the whole queue?\n\n\
-                              The playing and queued tracks leave the queue. \
-                              Your playlists and library are not affected."
-                        .to_string(),
-                    confirm_label: "Clear queue".to_string(),
+                    title: tr!("Clear queue").to_string(),
+                    message: tr!(
+                        "Clear the queue? The current song will finish, then playback will stop."
+                    )
+                    .to_string(),
+                    confirm_label: tr!("Clear queue").to_string(),
                     action: crate::state::app_state::ConfirmAction::ClearQueue,
                 });
             }

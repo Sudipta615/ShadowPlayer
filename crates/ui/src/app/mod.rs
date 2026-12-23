@@ -47,6 +47,7 @@ mod history;
 mod imports;
 mod library_actions;
 mod modals;
+mod open_files;
 mod profiles;
 pub use profiles::commit_pending as apply_pending_profile;
 mod recommendation_actions;
@@ -115,6 +116,7 @@ pub struct ShadowPlayerApp {
     settings_dirty: bool,
     transfer: profiles::Transfer,
     settings_writer: settings_writer::SettingsWriter,
+    opening: Option<open_files::Pending>,
     /// Last time settings were flushed to disk; used to throttle writes.
     settings_last_save: std::time::Instant,
     /// Whether the persisted interface scale has been installed in egui.
@@ -249,6 +251,7 @@ impl ShadowPlayerApp {
             applied_fonts: None,
             settings_dirty: false,
             transfer: profiles::Transfer::default(),
+            opening: None,
             settings_writer: settings_writer::SettingsWriter::new(db.clone()),
             settings_last_save: std::time::Instant::now(),
             ui_scale_applied: false,
@@ -314,6 +317,7 @@ impl eframe::App for ShadowPlayerApp {
         self.prepare_frame(&ctx, frame);
         let is_playing = self.poll_services(&ctx);
         self.eval_hook(&ctx);
+        self.poll_open_files();
         self.handle_dropped_files(&ctx);
         // 6. Global Keyboard Shortcuts
         self.handle_global_shortcuts(&ctx);
@@ -392,6 +396,9 @@ impl eframe::App for ShadowPlayerApp {
             lyrics_source,
             active_lyric_idx,
         };
+
+        #[cfg(target_os = "linux")]
+        render::title_bar::show(ui, &self.theme);
 
         if self.render_now_playing_full(ui, &ctx, &playback) {
             self.render_bypass_warning(&ctx);

@@ -122,44 +122,10 @@ impl ShadowPlayerApp {
             return None;
         }
 
-        match metadata::extract_metadata(path) {
-            Ok(mut meta) => {
-                // Imported files bypass the scanner, so resolve their identity
-                // here too.
-                let already_indexed = self.repos.track.get_by_path(path).ok().flatten().is_some();
-                let path_derived_id = meta.track.id;
-                if let Some(stable_id) = library::resolve_identity(
-                    &self.repos.track,
-                    path,
-                    path_derived_id,
-                    already_indexed,
-                    library::identity::NewFileFacts {
-                        title: &meta.track.title,
-                        artist: &meta.track.artist,
-                        duration_secs: meta.track.duration_secs,
-                    },
-                    &mut meta.track.content_hash,
-                ) {
-                    meta.track.id = stable_id;
-                }
-                if let Some((bytes, _mime)) = meta.embedded_artwork.as_ref() {
-                    let _ = self
-                        .services
-                        .artwork
-                        .manager()
-                        .save_thumbnail(&meta.track.id, bytes);
-                }
-                let id = meta.track.id;
-                match self.repos.track.upsert(&meta.track) {
-                    Ok(()) => Some(id),
-                    Err(e) => {
-                        log::warn!("Could not index {:?}: {e}", path);
-                        None
-                    }
-                }
-            }
+        match index_file(path, &self.repos.track, &self.services.artwork.manager()) {
+            Ok(track) => Some(track.id),
             Err(e) => {
-                log::warn!("Could not read metadata for {:?}: {}", path, e);
+                log::warn!("Could not import {:?}: {e}", path);
                 None
             }
         }
@@ -459,4 +425,36 @@ impl ShadowPlayerApp {
             });
         }
     }
+}
+
+pub(super) fn index_file(
+    path: &std::path::Path,
+    repo: &database::TrackRepo,
+    artwork: &library::ArtworkManager,
+) -> Result<Track, Box<dyn std::error::Error>> {
+    let mut meta = metadata::extract_metadata(path)?;
+    // Imported files bypass the scanner, so resolve their identity
+    // here too.
+    let already_indexed = repo.get_by_path(path).ok().flatten().is_some();
+    let path_derived_id = meta.track.id;
+    if let Some(stable_id) = library::resolve_identity(
+        repo,
+        path,
+        path_derived_id,
+        already_indexed,
+        library::identity::NewFileFacts {
+            title: &meta.track.title,
+            artist: &meta.track.artist,
+            duration_secs: meta.track.duration_secs,
+        },
+        &mut meta.track.content_hash,
+    ) {
+        meta.track.id = stable_id;
+    }
+
+    if let Some((bytes, _)) = meta.embedded_artwork.as_ref() {
+        let _ = artwork.save_thumbnail(&meta.track.id, bytes);
+    }
+    repo.upsert(&meta.track)?;
+    Ok(meta.track)
 }

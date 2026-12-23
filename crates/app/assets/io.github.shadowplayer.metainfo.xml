@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.53.0" date="2026-12-23">
+      <description><p>Open music directly from the file manager, use themed Linux window controls, and keep the current track playing when clearing the queue. Restore library scroll and sort preferences.</p></description>
+    </release>
     <release version="0.52.3" date="2026-12-23">
       <description><p>Fix silent PipeWire playback and keyboard crashes in the Linux AppImage, and prevent crashes when searching multilingual song titles.</p></description>
     </release>

@@ -50,19 +50,13 @@ impl<'a> RightPanel<'a> {
             ui.add_space(18.0);
             ui.vertical_centered(|ui| {
                 ui.label(
-                    egui::RichText::new(if qlen == 0 {
-                        tr!("Nothing queued")
-                    } else {
-                        tr!("End of the queue")
-                    })
-                    .font(crate::theme::font(13.5))
-                    .strong()
-                    .color(self.theme.text_secondary),
+                    egui::RichText::new(tr!("No queue"))
+                        .font(crate::theme::font(13.5))
+                        .strong()
+                        .color(self.theme.text_secondary),
                 );
-                ui.add_space(3.0);
-                action.search = ui.button(tr!("Search library")).clicked();
-                action.history = ui.link(tr!("Listening History")).clicked();
             });
+            return;
         }
 
         // List of Queue items — virtualized, only visible rows are
@@ -73,11 +67,7 @@ impl<'a> RightPanel<'a> {
         let artwork = &mut *self.artwork;
         // Keep Clear Queue outside the scrolling list and reserve its
         // space so it remains reachable at every panel height.
-        let clear_queue_reserved_h = if self.queue_tracks.is_empty() {
-            0.0
-        } else {
-            42.0 + self.theme.space_lg * 2.0
-        };
+        let clear_queue_reserved_h = 42.0 + self.theme.space_lg * 2.0;
         let queue_max_h = (ui.available_height() - clear_queue_reserved_h).max(0.0);
         let queue_drag_key = egui::Id::NULL.with("shadowplayer_queue_drag_source");
         let queue_drop_key = egui::Id::NULL.with("shadowplayer_queue_drop_target");
@@ -238,48 +228,45 @@ impl<'a> RightPanel<'a> {
             });
 
         // Clear Queue button INSIDE card at bottom (matching mockup).
-        // It is pointless while there is nothing to clear.
-        if !self.queue_tracks.is_empty() {
-            if queue_max_h > 0.0 {
-                ui.add_space(8.0);
-            }
-            ui.vertical_centered(|ui| {
-                let clear_w = ui.available_width().max(0.0);
-                let (clear_rect, clear_resp) =
-                    ui.allocate_exact_size(Vec2::new(clear_w, 32.0), Sense::click());
-                clear_resp.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Clear queue"))
-                });
-                let p = ui.painter_at(clear_rect);
-                let bg = if clear_resp.hovered() {
-                    self.theme.bg_card_hover
-                } else {
-                    self.theme.bg_pill
-                };
-                p.rect_filled(clear_rect, CornerRadius::same(self.theme.radius_md), bg);
-                p.rect_stroke(
-                    clear_rect,
-                    CornerRadius::same(self.theme.radius_md),
-                    Stroke::new(1.0_f32, self.theme.border_subtle),
-                    egui::StrokeKind::Inside,
-                );
-                let trash_rect = Rect::from_center_size(
-                    Pos2::new(clear_rect.center().x - 42.0, clear_rect.center().y),
-                    Vec2::new(16.0, 16.0),
-                );
-                crate::components::icons::draw_trash(ui, trash_rect, self.theme.text_secondary);
-                p.text(
-                    Pos2::new(clear_rect.center().x - 24.0, clear_rect.center().y),
-                    egui::Align2::LEFT_CENTER,
-                    "Clear Queue",
-                    crate::theme::font(12.5),
-                    self.theme.text_secondary,
-                );
-
-                if clear_resp.clicked() {
-                    action.clear_queue = true;
-                }
-            });
+        if queue_max_h > 0.0 {
+            ui.add_space(8.0);
         }
+        ui.vertical_centered(|ui| {
+            let clear_w = ui.available_width().max(0.0);
+            let (clear_rect, clear_resp) =
+                ui.allocate_exact_size(Vec2::new(clear_w, 32.0), Sense::click());
+            clear_resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Clear queue"))
+            });
+            let p = ui.painter_at(clear_rect);
+            let bg = if clear_resp.hovered() {
+                self.theme.bg_card_hover
+            } else {
+                self.theme.bg_pill
+            };
+            p.rect_filled(clear_rect, CornerRadius::same(self.theme.radius_md), bg);
+            p.rect_stroke(
+                clear_rect,
+                CornerRadius::same(self.theme.radius_md),
+                Stroke::new(1.0_f32, self.theme.border_subtle),
+                egui::StrokeKind::Inside,
+            );
+            let trash_rect = Rect::from_center_size(
+                Pos2::new(clear_rect.center().x - 42.0, clear_rect.center().y),
+                Vec2::new(16.0, 16.0),
+            );
+            crate::components::icons::draw_trash(ui, trash_rect, self.theme.text_secondary);
+            p.text(
+                Pos2::new(clear_rect.center().x - 24.0, clear_rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                tr!("Clear queue"),
+                crate::theme::font(12.5),
+                self.theme.text_secondary,
+            );
+
+            if clear_resp.clicked() {
+                action.clear_queue = true;
+            }
+        });
     }
 }

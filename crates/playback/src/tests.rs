@@ -1,5 +1,5 @@
 #[cfg(test)]
-mod unit {
+pub(crate) mod unit {
     use crate::coordinator::PlaybackCoordinator;
     use audio_session::AudioSession;
     use database::{Database, QueueRepo, TrackRepo};
@@ -10,7 +10,7 @@ mod unit {
     use std::path::PathBuf;
     use std::sync::Arc;
 
-    fn sample_track(id: TrackId, title: &str) -> Track {
+    pub(crate) fn sample_track(id: TrackId, title: &str) -> Track {
         Track {
             id,
             path: PathBuf::from(format!("/music/{}.flac", title)),
@@ -184,9 +184,9 @@ mod unit {
         );
     }
 
-    /// Clearing the queue must not leave a "current track" behind.
+    /// Clearing a stopped queue must not leave a playable selection behind.
     #[test]
-    fn clearing_the_queue_forgets_the_current_track() {
+    fn clearing_a_stopped_queue_forgets_the_current_track() {
         let config = EngineConfig::default();
         let session = Arc::new(AudioSession::with_sink(config, Box::new(NoopSink)).unwrap());
         let db = Database::in_memory().unwrap();

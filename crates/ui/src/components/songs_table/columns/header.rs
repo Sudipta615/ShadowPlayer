@@ -3,7 +3,7 @@
 use super::super::prefs::{COL_RATING_W_MAX, COL_RATING_W_MIN};
 use super::super::row::paint_checkbox;
 use super::super::SongsTableAction;
-use super::layout::{TableColumns, COL_FAV_W, COL_GAP, COL_NUM_W, COL_TIME_W};
+use super::layout::{TableColumns, COL_FAV_W, COL_GAP, COL_TIME_W};
 use super::{preset::ColumnPreset, SongColumn};
 use crate::theme::Theme;
 use domain::ids::TrackId;
@@ -100,7 +100,7 @@ pub(crate) fn render_header(
         };
 
     // Column 1: select-all checkbox + the row-number sort target.
-    let num_h_resp = header_cell(ui, "hdr_num", "track number", cols.num_x, COL_NUM_W);
+    let num_h_resp = header_cell(ui, "hdr_num", "track number", cols.num_x, cols.num_w);
     let all_selected =
         !tracks.is_empty() && tracks.iter().all(|t| selected_track_ids.contains(&t.id));
     let any_selected = tracks.iter().any(|t| selected_track_ids.contains(&t.id));
@@ -110,8 +110,8 @@ pub(crate) fn render_header(
     );
     paint_checkbox(&hp, cb, all_selected, any_selected && !all_selected, theme);
     hp.text(
-        Pos2::new(header_rect.min.x + cols.num_x + 42.0, header_y),
-        egui::Align2::LEFT_CENTER,
+        Pos2::new(header_rect.min.x + cols.number_right(), header_y),
+        egui::Align2::RIGHT_CENTER,
         "#",
         crate::theme::font(12.0),
         theme.text_secondary,

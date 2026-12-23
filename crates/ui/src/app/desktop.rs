@@ -16,6 +16,7 @@ impl ShadowPlayerApp {
             self.app_state.playback.is_muted = false;
             self.settings_dirty = true;
         }
+        self.open_files(ctx, outcome.files);
         if outcome.raise {
             // A minimized window must be restored before focus means
             // anything; both commands are harmless on a visible window.

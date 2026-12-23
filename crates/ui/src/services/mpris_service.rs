@@ -38,6 +38,7 @@ pub enum MprisCommand {
     SetShuffle(bool),
     /// Set MPRIS `Rate` in the advertised 0.5..=2.0 range.
     SetRate(f64),
+    OpenFiles(Vec<std::path::PathBuf>),
     /// Bring the application window to the front.
     Raise,
     /// Request the application to quit.

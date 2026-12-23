@@ -59,7 +59,7 @@ cp "$here/crates/app/assets/icon.svg" "$appdir/usr/share/icons/hicolor/scalable/
 
 # 3b. Bundle the runtime libraries the binary needs but does not link
 # directly. winit/glutin dlopen the
-# X11/Wayland/EGL stacks and the portals dlopen libdbus, so on
+# X11 stack and the portals dlopen libdbus, so on
 # a minimal system an AppImage with no bundled libraries simply fails
 # to start. Copy those libraries (and their dependencies) into usr/lib,
 # which AppRun already puts first on LD_LIBRARY_PATH.
@@ -67,6 +67,7 @@ cp "$here/crates/app/assets/icon.svg" "$appdir/usr/share/icons/hicolor/scalable/
 # Deliberately NOT bundled: libc/libm/ld-linux (must be the host's) and
 # libGL/libEGL/libGLX/libdrm (the host's Mesa/driver stack must serve
 # its own GPU; a build machine's copies break rendering elsewhere).
+# Mesa and the compositor need the host's matching Wayland libraries.
 # ALSA loads the host's PCM plugins. Bundling an older libasound hides
 # symbols required by newer PipeWire plugins and makes snd_pcm_open fail.
 # libxkbcommon-x11 creates keymaps that libxkbcommon reads. Loading
@@ -77,7 +78,7 @@ bundle_excluded() {
     case "$(basename "$1")" in
         libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*.so*|\
         libxkbcommon.so.*|libxkbcommon-x11.so.*|libasound.so.*|libasound_module_*.so*|\
-        libGL.so.*|libEGL.so.*|libGLX.so.*|libGLdispatch.so.*|libdrm.so.*|libgbm.so.*)
+        libwayland-*.so.*|libGL.so.*|libEGL.so.*|libGLX.so.*|libGLdispatch.so.*|libdrm.so.*|libgbm.so.*)
             return 0 ;;
         *) return 1 ;;
     esac
@@ -94,8 +95,7 @@ copy_lib() {
 # Breadth-first over `ldd` output, seeded with the player binary itself
 # plus every dlopen'ed soname.
 queue=("$binary")
-for soname in libwayland-client.so.0 \
-              libwayland-cursor.so.0 libwayland-egl.so.1 libX11.so.6 \
+for soname in libX11.so.6 \
               libX11-xcb.so.1 libXcursor.so.1 libXi.so.6 libXrandr.so.2 \
               libXrender.so.1 libXext.so.6 libXfixes.so.3 libdbus-1.so.3 \
               libfontconfig.so.1 libfreetype.so.6 libexpat.so.1; do
@@ -129,8 +129,8 @@ done
 echo "Bundled $bundled_count runtime libraries into the AppImage."
 
 # Check the staged files, including transitive dependencies, before packing.
-if find "$appdir/usr" \( -name 'libasound.so*' -o -name 'libasound_module_*.so*' -o -name 'libxkbcommon*.so*' \) -print -quit | grep -q .; then
-    echo "error: AppImage must use the host ALSA and xkbcommon libraries" >&2
+if find "$appdir/usr" \( -name 'libasound.so*' -o -name 'libasound_module_*.so*' -o -name 'libxkbcommon*.so*' -o -name 'libwayland-*.so*' \) -print -quit | grep -q .; then
+    echo "error: AppImage must use the host ALSA, Wayland and xkbcommon libraries" >&2
     exit 1
 fi
 
