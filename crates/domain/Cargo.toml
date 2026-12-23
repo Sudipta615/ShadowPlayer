@@ -22,4 +22,4 @@ uuid.workspace = true
 # directly. The engine already depends on the same crate at the same version,
 # so this adds no new code to the build.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
