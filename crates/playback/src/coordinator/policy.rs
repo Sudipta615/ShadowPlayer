@@ -46,27 +46,71 @@ impl PlaybackCoordinator {
 
     pub fn remove_from_queue(&mut self, index: usize) {
         if index < self.queue.len() {
-            self.queue.remove(index);
-            if self.shuffle {
-                self.unshuffled_queue = None;
+            self.unshuffled_queue = None;
+            self.remove_matching(|i, _| i == index);
+        }
+    }
+
+    /// Library deletions apply to every copy, including the pre-shuffle order.
+    pub fn remove_tracks(&mut self, ids: &[TrackId]) {
+        if ids.is_empty() {
+            return;
+        }
+        let removed: std::collections::HashSet<_> = ids.iter().copied().collect();
+        if let Some(original) = &mut self.unshuffled_queue {
+            original.retain(|t| !removed.contains(&t.id));
+        }
+        self.remove_matching(|_, track| removed.contains(&track.id));
+    }
+
+    fn remove_matching(&mut self, remove: impl Fn(usize, &Track) -> bool) {
+        let current = self.current_index;
+        let removed_current = current.is_some_and(|i| remove(i, &self.queue[i]));
+        let removed_next = current
+            .and_then(|i| self.queue.get(i + 1).map(|t| remove(i + 1, t)))
+            .unwrap_or(false);
+        // Cancel before saving or opening the replacement, even if the next
+        // decoder cannot be prepared or the transition has already started.
+        if removed_next {
+            self.session.cancel_prepared_next();
+        }
+        let mut index = 0;
+        let mut before = 0;
+        self.queue.retain(|track| {
+            let drop_row = remove(index, track);
+            if drop_row && current.is_some_and(|i| index < i) {
+                before += 1;
             }
-            if let Some(curr) = self.current_index {
-                if index < curr {
-                    self.current_index = Some(curr.saturating_sub(1));
-                } else if index == curr {
-                    if self.queue.is_empty() {
-                        self.current_index = None;
-                        self.current_track = None;
-                        self.session.stop();
-                    } else {
-                        let new_idx = curr.min(self.queue.len() - 1);
-                        self.play_index(new_idx);
-                    }
+            index += 1;
+            !drop_row
+        });
+        if index == self.queue.len() {
+            return;
+        }
+        self.current_index = current.map(|i| i - before);
+        if removed_current {
+            let next = self.current_index.filter(|&i| i < self.queue.len());
+            self.current_index = next;
+            self.current_track = next.map(|i| self.queue[i].clone());
+            self.begin_tracking();
+            if let Some(track) = &self.current_track {
+                if matches!(
+                    self.session.state(),
+                    audio_session::PlaybackState::Playing | audio_session::PlaybackState::Buffering
+                ) {
+                    self.open_and_play_track(track);
+                    self.preload_next();
+                } else {
+                    self.session.stop();
                 }
+            } else {
+                self.session.stop();
+                self.session.clear_playlist();
             }
-            self.persist_queue();
+        } else if removed_next {
             self.preload_next();
         }
+        self.persist_queue();
     }
 
     /// Shuffle everything after the current track, in place, as a

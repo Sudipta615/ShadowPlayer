@@ -4,6 +4,17 @@ use super::sort::apply_quick_filter;
 use super::*;
 
 impl LibraryState {
+    /// Search and recommendation results override the selected sidebar playlist.
+    pub(crate) fn displayed_playlist(&self) -> Option<PlaylistId> {
+        let (nav, query, _, _, filter) = self.displayed_key.as_ref()?;
+        match nav {
+            NavItem::Playlist(id) if query.trim().is_empty() && *filter != QuickFilter::ForYou => {
+                Some(*id)
+            }
+            _ => None,
+        }
+    }
+
     /// Force the next [`Self::update_displayed_tracks`] call to rebuild from
     /// repositories even when the nav/search/sort key is unchanged.
     pub fn invalidate_displayed(&mut self) {

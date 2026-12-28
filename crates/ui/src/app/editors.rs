@@ -152,7 +152,10 @@ impl ShadowPlayerApp {
         }
         if let Some((pl, tr)) = pl_actions.remove_track {
             match self.repos.playlist.remove_track(&pl, &tr) {
-                Ok(()) => pl_changed = true,
+                Ok(()) => {
+                    self.coordinator.playlist_track_removed(pl, tr);
+                    pl_changed = true;
+                }
                 Err(e) => {
                     log::warn!("Could not remove the track from the playlist: {e}");
                     self.toasts

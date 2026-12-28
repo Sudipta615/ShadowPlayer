@@ -84,7 +84,7 @@ impl Selection {
                 return Err("Empty CUE sheet".into());
             }
             for meta in tracks {
-                repo.upsert(&meta.track)?;
+                repo.import_track(&meta.track)?;
                 self.imported = true;
                 self.tracks.push(meta.track);
             }

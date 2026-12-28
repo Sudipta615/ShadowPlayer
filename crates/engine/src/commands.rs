@@ -53,6 +53,8 @@ pub enum EngineCommand {
     Open(AudioSource),
     /// Prepare the next audio source for gapless / crossfade transition.
     PrepareNext(AudioSource),
+    /// Withdraw a host-prepared successor without changing the current playlist cursor.
+    CancelPreparedNext,
 
     // ── Multi-track lanes ───────────────────────────────────
     /// Add a track as an independent lane on the first free mix-bus slot

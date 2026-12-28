@@ -24,7 +24,7 @@ impl ShadowPlayerApp {
                     if is_cue {
                         if let Ok(cue_tracks) = metadata::extract_cue_metadata(&path) {
                             for meta in &cue_tracks {
-                                if self.repos.track.upsert(&meta.track).is_ok() {
+                                if self.repos.track.import_track(&meta.track).is_ok() {
                                     imported += 1;
                                 }
                             }
@@ -301,7 +301,7 @@ impl ShadowPlayerApp {
             added_at: now,
         };
         let title = track.title.clone();
-        match self.repos.track.upsert(&track) {
+        match self.repos.track.import_track(&track) {
             Ok(()) => {
                 self.toasts
                     .success(tr_args!("Added stream “{title}”", "title" => &title));
@@ -362,7 +362,7 @@ impl ShadowPlayerApp {
                         match metadata::extract_cue_metadata(path) {
                             Ok(cue_tracks) => {
                                 for meta in &cue_tracks {
-                                    if let Err(e) = self.repos.track.upsert(&meta.track) {
+                                    if let Err(e) = self.repos.track.import_track(&meta.track) {
                                         log::warn!(
                                             "Could not import {}: {e}",
                                             meta.track.path.display()
@@ -389,7 +389,7 @@ impl ShadowPlayerApp {
                     } else {
                         match metadata::extract_metadata(path) {
                             Ok(meta) => {
-                                if let Err(e) = self.repos.track.upsert(&meta.track) {
+                                if let Err(e) = self.repos.track.import_track(&meta.track) {
                                     log::warn!(
                                         "Could not import {}: {e}",
                                         meta.track.path.display()
@@ -455,6 +455,6 @@ pub(super) fn index_file(
     if let Some((bytes, _)) = meta.embedded_artwork.as_ref() {
         let _ = artwork.save_thumbnail(&meta.track.id, bytes);
     }
-    repo.upsert(&meta.track)?;
+    repo.import_track(&meta.track)?;
     Ok(meta.track)
 }

@@ -41,9 +41,7 @@ impl ShadowPlayerApp {
             .map(|r| r.path.clone())
             .collect();
         for root in roots {
-            if !self.watcher_hub.scan_queue.contains(&root) {
-                self.watcher_hub.scan_queue.push_back(root);
-            }
+            self.watcher_hub.enqueue(root, library::ScanMode::Automatic);
         }
         self.pump_scan_queue();
     }
@@ -53,8 +51,8 @@ impl ShadowPlayerApp {
         if self.services.scanner.is_scanning() {
             return;
         }
-        if let Some(next) = self.watcher_hub.scan_queue.pop_front() {
-            self.services.scanner.start_scan(next);
+        if let Some((next, mode)) = self.watcher_hub.scan_queue.pop_front() {
+            self.services.scanner.start_scan(next, mode);
         }
     }
 
@@ -88,9 +86,7 @@ impl ShadowPlayerApp {
                 return;
             }
             self.watcher_hub.pending = None;
-            if !self.watcher_hub.scan_queue.contains(&root) {
-                self.watcher_hub.scan_queue.push_back(root);
-            }
+            self.watcher_hub.enqueue(root, library::ScanMode::Automatic);
             self.watcher_hub.toast_wanted = true;
             self.pump_scan_queue();
         }

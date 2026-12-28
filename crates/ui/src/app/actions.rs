@@ -108,10 +108,18 @@ impl ShadowPlayerApp {
             return;
         };
         if let Some(track) = self.library_state.displayed_tracks.get(idx).cloned() {
-            // Enter on a search result uses the same queue as a double-click.
-            let results = (!self.app_state.library.search_query.trim().is_empty())
-                .then(|| self.library_state.displayed_tracks.clone());
-            self.play_track(track, results);
+            // Enter follows the same playlist or search results as a double-click.
+            let playlist = self.library_state.displayed_playlist();
+            if playlist.is_some() || !self.app_state.library.search_query.trim().is_empty() {
+                self.apply_track_zone(&track);
+                self.coordinator.play_list_selection(
+                    track,
+                    self.library_state.displayed_tracks.clone(),
+                    playlist,
+                );
+            } else {
+                self.play_track(track, None);
+            }
         }
     }
 
@@ -527,18 +535,7 @@ impl ShadowPlayerApp {
         if self.zone_switch_track == Some(track.id) {
             return;
         }
-        self.zone_switch_track = Some(track.id);
-
-        if let Some(target_zone_id) = self.zone_coordinator.evaluate_zone_switch(&track) {
-            if target_zone_id != self.zone_coordinator.active_zone_id() {
-                self.zone_coordinator.set_active_zone(target_zone_id);
-                if let Some(zone) = self.zone_coordinator.active_zone() {
-                    self.session
-                        .set_output_device(zone.config.output_device.clone());
-                    self.session.set_volume(zone.effective_volume());
-                }
-            }
-        }
+        self.apply_track_zone(&track);
     }
 
     /// Play a track, evaluating ZoneSwitch rules before dispatching to the playback coordinator.
@@ -547,7 +544,12 @@ impl ShadowPlayerApp {
         track: domain::models::Track,
         new_queue: Option<Vec<domain::models::Track>>,
     ) {
-        if let Some(target_zone_id) = self.zone_coordinator.evaluate_zone_switch(&track) {
+        self.apply_track_zone(&track);
+        self.coordinator.play_track(track, new_queue);
+    }
+
+    fn apply_track_zone(&mut self, track: &domain::models::Track) {
+        if let Some(target_zone_id) = self.zone_coordinator.evaluate_zone_switch(track) {
             if target_zone_id != self.zone_coordinator.active_zone_id() {
                 self.zone_coordinator.set_active_zone(target_zone_id);
                 if let Some(zone) = self.zone_coordinator.active_zone() {
@@ -558,6 +560,5 @@ impl ShadowPlayerApp {
             }
         }
         self.zone_switch_track = Some(track.id);
-        self.coordinator.play_track(track, new_queue);
     }
 }

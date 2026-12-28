@@ -42,6 +42,10 @@ impl AudioSession {
         self.handle.open(source);
     }
 
+    pub fn cancel_prepared_next(&self) {
+        self.send(super::EngineCommand::CancelPreparedNext);
+    }
+
     pub fn prepare_next_file(&self, path: impl AsRef<Path>) {
         self.handle.prepare_next_file(path.as_ref().to_path_buf());
     }

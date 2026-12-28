@@ -309,3 +309,68 @@ overlay /var/lib/docker overlay rw 0 0
     // Non-device mounts (overlay) resolve to no disk.
     assert_eq!(disk_for_path(mounts, Path::new("/var/lib/docker/x")), None);
 }
+
+#[test]
+fn removals_survive_reopen_and_automatic_scans_until_explicit_import_or_rescan() {
+    let root = temp_root("removed");
+    let music = root.join("music");
+    let album = music.join("album");
+    let sibling = music.join("album-2");
+    std::fs::create_dir_all(&album).unwrap();
+    std::fs::create_dir_all(&sibling).unwrap();
+    let a = album.join("one.wav");
+    let b = sibling.join("two.wav");
+    let new = album.join("new.wav");
+    write_wav(&a, 440.0, 1.0);
+    write_wav(&b, 220.0, 1.0);
+    let open = || {
+        let db = Database::open(root.join("library.sqlite")).unwrap();
+        let scanner =
+            LibraryScanner::new(db.clone(), Arc::new(ArtworkManager::new(root.join("art"))));
+        (TrackRepo::new(db), scanner)
+    };
+    let original = {
+        let (repo, scanner) = open();
+        scan(&scanner, &music);
+        let first = repo.get_by_path(&a).unwrap().unwrap();
+        let second = repo.get_by_path(&b).unwrap().unwrap();
+        repo.remove_from_library(&first.id).unwrap();
+        repo.remove_from_library(&second.id).unwrap();
+        first
+    };
+    assert!(a.exists() && b.exists());
+    write_wav(&new, 880.0, 1.0);
+    {
+        let (repo, scanner) = open();
+        scan(&scanner, &music);
+        assert!(repo.get_by_path(&a).unwrap().is_none());
+        assert!(repo.get_by_path(&b).unwrap().is_none());
+        assert!(repo.get_by_path(&new).unwrap().is_some());
+        repo.import_track(&original).unwrap();
+        assert!(repo.get_by_path(&a).unwrap().is_some());
+        assert!(repo.get_by_path(&b).unwrap().is_none());
+        let before = repo.removal_generation().unwrap();
+        repo.remove_from_library(&original.id).unwrap();
+        repo.upsert_scanned_batch(&[original], before).unwrap();
+        assert!(
+            repo.get_by_path(&a).unwrap().is_none(),
+            "stale batch resurrected a track"
+        );
+        scanner.scan_with_mode(
+            &album,
+            Arc::new(AtomicBool::new(false)),
+            None,
+            ScanMode::Manual,
+        );
+        assert!(repo.get_by_path(&a).unwrap().is_some());
+        assert!(repo.get_by_path(&b).unwrap().is_none());
+    }
+    {
+        let (repo, scanner) = open();
+        scan(&scanner, &music);
+        assert!(repo.get_by_path(&a).unwrap().is_some());
+        assert!(repo.get_by_path(&b).unwrap().is_none());
+        assert_eq!(repo.removed_paths().unwrap(), HashSet::from([b]));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}

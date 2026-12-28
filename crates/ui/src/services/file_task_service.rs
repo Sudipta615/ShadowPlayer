@@ -84,7 +84,7 @@ pub enum FileTaskEvent {
         success_message: String,
     },
     TracksDeleted {
-        removed: usize,
+        removed: Vec<TrackId>,
         delete_from_disk: bool,
         failures: Vec<String>,
     },
@@ -290,7 +290,7 @@ fn execute(
             ids,
             delete_from_disk,
         } => {
-            let mut removed = 0usize;
+            let mut removed = Vec::new();
             let mut failures = Vec::new();
             for id in ids {
                 // Deleting the file first means a failed unlink leaves the
@@ -310,8 +310,13 @@ fn execute(
                         }
                     }
                 }
-                match track_repo.delete(&id) {
-                    Ok(()) => removed += 1,
+                let result = if delete_from_disk {
+                    track_repo.delete(&id)
+                } else {
+                    track_repo.remove_from_library(&id)
+                };
+                match result {
+                    Ok(()) => removed.push(id),
                     Err(e) => failures.push(format!("could not delete the row: {e}")),
                 }
             }
@@ -489,7 +494,7 @@ mod tests {
                 failures,
                 delete_from_disk,
             } => {
-                assert_eq!(removed, 1);
+                assert_eq!(removed, vec![track.id]);
                 assert!(failures.is_empty(), "failures: {failures:?}");
                 assert!(delete_from_disk);
             }
@@ -527,7 +532,7 @@ mod tests {
             FileTaskEvent::TracksDeleted {
                 removed, failures, ..
             } => {
-                assert_eq!(removed, 0);
+                assert!(removed.is_empty());
                 assert_eq!(failures.len(), 1);
             }
             _ => panic!("wrong event"),

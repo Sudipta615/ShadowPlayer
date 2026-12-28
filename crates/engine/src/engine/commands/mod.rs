@@ -951,6 +951,7 @@ impl AudioEngine {
             // ── Lifecycle ──
             EngineCommand::Open(source) => self.handle_open(source),
             EngineCommand::PrepareNext(source) => self.handle_prepare_next(source),
+            EngineCommand::CancelPreparedNext => self.discard_prepared_transition(),
             EngineCommand::RecoverStream => self.handle_recover_stream(),
             EngineCommand::AutoRecoverStream => self.handle_auto_recover_stream(),
             EngineCommand::LoudnessScanComplete { path, result } => {

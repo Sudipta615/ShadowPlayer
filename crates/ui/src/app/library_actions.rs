@@ -261,9 +261,7 @@ impl ShadowPlayerApp {
         };
         // Watch the new root from now on, and scan it once the scanner is free.
         self.rebuild_watchers();
-        if !self.watcher_hub.scan_queue.contains(&path) {
-            self.watcher_hub.scan_queue.push_back(path);
-        }
+        self.watcher_hub.enqueue(path, library::ScanMode::Manual);
         self.watcher_hub.toast_wanted = true;
         self.pump_scan_queue();
     }

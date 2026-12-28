@@ -125,6 +125,10 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
         apply_v17(conn)?;
     }
 
+    if current_version < 18 {
+        apply_v18(conn)?;
+    }
+
     Ok(())
 }
 

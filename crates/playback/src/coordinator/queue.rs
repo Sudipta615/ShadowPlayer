@@ -28,6 +28,7 @@ impl PlaybackCoordinator {
             scrobble_repo,
             queue_repo,
             queue: Vec::new(),
+            queue_playlist: None,
             remaining_seconds: Default::default(),
             unshuffled_queue: None,
             current_index: None,
@@ -66,6 +67,7 @@ impl PlaybackCoordinator {
                 };
                 self.remaining_seconds.take();
                 self.queue = loaded;
+                self.queue_playlist = None;
                 self.current_index = Some(idx);
                 self.current_track = self.queue.get(idx).cloned();
             }
@@ -130,10 +132,27 @@ impl PlaybackCoordinator {
         self.repeat_mode
     }
 
+    pub fn play_list_selection(
+        &mut self,
+        track: Track,
+        tracks: Vec<Track>,
+        playlist: Option<domain::ids::PlaylistId>,
+    ) {
+        self.play_track(track, Some(tracks));
+        self.queue_playlist = playlist;
+    }
+
+    pub fn playlist_track_removed(&mut self, playlist: domain::ids::PlaylistId, track: TrackId) {
+        if self.queue_playlist == Some(playlist) {
+            self.remove_tracks(&[track]);
+        }
+    }
+
     pub fn play_track(&mut self, track: Track, new_queue: Option<Vec<Track>>) {
         let queue_replaced = new_queue.is_some();
         if let Some(q) = new_queue {
             self.queue = q;
+            self.queue_playlist = None;
             self.persist_queue();
         }
 
@@ -185,7 +204,7 @@ impl PlaybackCoordinator {
         }
     }
 
-    fn open_and_play_track(&self, track: &Track) {
+    pub(super) fn open_and_play_track(&self, track: &Track) {
         // Internet streams are stored as tracks whose path is the URL.
         // They open through the engine's remote-stream source, not the
         // filesystem decoder (which would fail on the "path").
@@ -355,6 +374,7 @@ impl PlaybackCoordinator {
     fn clear_queue_for_state(&mut self, state: PlaybackState) {
         self.remaining_seconds.take();
         self.queue.clear();
+        self.queue_playlist = None;
         self.current_index = None;
         self.unshuffled_queue = None;
         // The player card, lyrics and listening accounting follow the
@@ -385,6 +405,72 @@ mod tests {
     use super::*;
     use crate::tests::unit::sample_track;
     use engine::{sink::NoopSink, EngineConfig};
+
+    #[test]
+    fn playlist_edits_only_affect_the_queue_started_from_that_playlist() {
+        let session =
+            Arc::new(AudioSession::with_sink(EngineConfig::default(), Box::new(NoopSink)).unwrap());
+        let mut player = PlaybackCoordinator::new(session, Database::in_memory().unwrap());
+        let first = sample_track(TrackId::new(), "First");
+        let second = sample_track(TrackId::new(), "Second");
+        let playlist = domain::ids::PlaylistId::new();
+        let tracks = vec![first.clone(), second.clone()];
+        player.play_list_selection(first.clone(), tracks.clone(), Some(playlist));
+        player.playlist_track_removed(domain::ids::PlaylistId::new(), second.id);
+        assert_eq!(player.queue().len(), 2);
+        player.playlist_track_removed(playlist, second.id);
+        assert_eq!(player.queue().len(), 1);
+        player.play_track(first, Some(tracks));
+        player.playlist_track_removed(playlist, second.id);
+        assert_eq!(player.queue().len(), 2);
+    }
+
+    #[test]
+    fn library_removal_prunes_all_copies_and_restored_order() {
+        let session =
+            Arc::new(AudioSession::with_sink(EngineConfig::default(), Box::new(NoopSink)).unwrap());
+        let mut player = PlaybackCoordinator::new(session, Database::in_memory().unwrap());
+        let old = sample_track(TrackId::new(), "Old");
+        let current = sample_track(TrackId::new(), "Current");
+        let removed = sample_track(TrackId::new(), "Removed");
+        let kept = sample_track(TrackId::new(), "Kept");
+        for track in [&old, &current, &removed, &kept] {
+            player.track_repo.upsert(track).unwrap();
+        }
+        player.queue = vec![
+            old.clone(),
+            current.clone(),
+            removed.clone(),
+            kept.clone(),
+            removed.clone(),
+        ];
+        player.current_index = Some(1);
+        player.current_track = Some(current.clone());
+        player.shuffle = true;
+        player.unshuffled_queue = Some(player.queue.clone());
+        player.persist_queue();
+        assert_eq!(player.upcoming_duration_secs(), 540.0);
+        player.track_repo.delete(&removed.id).unwrap();
+        player.track_repo.delete(&old.id).unwrap();
+        player.remove_tracks(&[removed.id, old.id]);
+        assert_eq!(player.current_index(), Some(0));
+        assert_eq!(player.current_track().unwrap().id, current.id);
+        assert_eq!(player.upcoming_duration_secs(), 180.0);
+        assert_eq!(player.queue()[1].id, kept.id);
+        assert_eq!(
+            player.queue_repo.load_queue_cursor().unwrap(),
+            (Some(0), Some(current.id))
+        );
+        player.set_shuffle(false);
+        assert_eq!(player.queue().len(), 2);
+        assert_eq!(player.queue_repo.load_queue().unwrap()[1].id, kept.id);
+        player.remove_from_queue(1);
+        assert_eq!(player.upcoming_duration_secs(), 0.0);
+        assert_eq!(player.current_track().unwrap().id, current.id);
+        player.remove_tracks(&[current.id]);
+        assert!(player.current_track().is_none());
+        assert!(player.queue_repo.load_queue().unwrap().is_empty());
+    }
 
     #[test]
     fn clear_keeps_the_loaded_song_until_a_new_selection_rebuilds_the_queue() {

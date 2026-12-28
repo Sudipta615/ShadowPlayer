@@ -37,7 +37,7 @@ impl ScannerService {
     }
 
     /// Launch background directory scan
-    pub fn start_scan(&mut self, path: PathBuf) {
+    pub fn start_scan(&mut self, path: PathBuf, mode: library::ScanMode) {
         if self.is_scanning {
             return;
         }
@@ -54,7 +54,7 @@ impl ScannerService {
         let scan_path = path;
 
         super::spawn_worker("shadowplayer-scanner", move || {
-            scanner.scan_directory(&scan_path, cancel, Some(tx));
+            scanner.scan_with_mode(&scan_path, cancel, Some(tx), mode);
         });
     }
 

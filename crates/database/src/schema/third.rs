@@ -671,3 +671,17 @@ pub(crate) fn apply_v16(conn: &mut Connection) -> Result<()> {
     tx.commit()?;
     Ok(())
 }
+
+/// Removal records outlive their library rows. Never recycle a generation:
+/// a scan started before a removal must not undo it when its batch lands.
+pub(crate) fn apply_v18(conn: &mut Connection) -> Result<()> {
+    let tx = conn.transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS library_removals (
+            generation INTEGER PRIMARY KEY AUTOINCREMENT,
+            path TEXT NOT NULL UNIQUE
+        );
+        INSERT INTO schema_migrations (version, applied_at) VALUES (18, strftime('%s', 'now'));",
+    )?;
+    tx.commit()
+}

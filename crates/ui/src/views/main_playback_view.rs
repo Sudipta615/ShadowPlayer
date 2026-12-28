@@ -555,7 +555,11 @@ fn handle_songs_table_action(
             .find(|t| t.id == play_id)
             .cloned()
         {
-            coordinator.play_track(track, Some(library_state.displayed_tracks.clone()));
+            coordinator.play_list_selection(
+                track,
+                library_state.displayed_tracks.clone(),
+                library_state.displayed_playlist(),
+            );
         }
     }
     if let Some(next_id) = action.queue_next_track {
@@ -648,7 +652,7 @@ fn handle_songs_table_action(
     if action.play_selected {
         let selected = library_state.selected_tracks_in_order();
         if let Some(first) = selected.first().cloned() {
-            coordinator.play_track(first, Some(selected));
+            coordinator.play_list_selection(first, selected, library_state.displayed_playlist());
         }
     }
     if action.queue_next_selected {

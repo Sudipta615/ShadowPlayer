@@ -26,7 +26,7 @@ pub(super) struct LibraryWatcherHub {
     /// otherwise look like external changes and start a needless rescan.
     pub(super) suppress_until: Option<Instant>,
     /// Roots still to scan (startup catch-up and watcher-triggered rescans).
-    pub(super) scan_queue: std::collections::VecDeque<PathBuf>,
+    pub(super) scan_queue: std::collections::VecDeque<(PathBuf, library::ScanMode)>,
     /// Whether the next completed scan deserves a notification (user- or
     /// watcher-initiated) or should stay silent (startup catch-up).
     pub(super) toast_wanted: bool,
@@ -35,6 +35,17 @@ pub(super) struct LibraryWatcherHub {
 }
 
 impl LibraryWatcherHub {
+    /// Coalesce pending requests without letting a watcher downgrade a manual rescan.
+    pub(super) fn enqueue(&mut self, path: PathBuf, mode: library::ScanMode) {
+        if let Some((_, pending)) = self.scan_queue.iter_mut().find(|(root, _)| root == &path) {
+            if mode == library::ScanMode::Manual {
+                *pending = mode;
+            }
+        } else {
+            self.scan_queue.push_back((path, mode));
+        }
+    }
+
     /// Open the event channel. Watchers are attached later, once the saved
     /// roots are known.
     pub(super) fn new(wake_ctx: Option<egui::Context>) -> Self {
@@ -49,5 +60,22 @@ impl LibraryWatcherHub {
             toast_wanted: false,
             wake_ctx,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use library::ScanMode::{Automatic, Manual};
+
+    #[test]
+    fn manual_rescan_takes_priority_over_automatic_requests() {
+        let mut hub = LibraryWatcherHub::new(None);
+        let root = PathBuf::from("album");
+        hub.enqueue(root.clone(), Automatic);
+        hub.enqueue(root.clone(), Manual);
+        hub.enqueue(root.clone(), Automatic);
+        assert_eq!(hub.scan_queue.pop_front(), Some((root, Manual)));
+        assert!(hub.scan_queue.is_empty());
     }
 }

@@ -94,11 +94,11 @@ impl ShadowPlayerApp {
         match action {
             ConfirmAction::DeleteTracks(ids) => {
                 let total = ids.len();
-                let mut removed = 0usize;
+                let mut removed_ids = Vec::new();
                 let mut first_err: Option<String> = None;
                 for id in &ids {
-                    match self.repos.track.delete(id) {
-                        Ok(()) => removed += 1,
+                    match self.repos.track.remove_from_library(id) {
+                        Ok(()) => removed_ids.push(*id),
                         Err(e) => {
                             log::warn!("Could not remove track {id} from the library: {e}");
                             if first_err.is_none() {
@@ -107,6 +107,8 @@ impl ShadowPlayerApp {
                         }
                     }
                 }
+                self.coordinator.remove_tracks(&removed_ids);
+                let removed = removed_ids.len();
                 self.library_state.clear_selection();
                 match first_err {
                     Some(e) => self.toasts.error(tr_args!(

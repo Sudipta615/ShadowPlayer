@@ -665,11 +665,22 @@ fn test_noop_sink_max_speed_stress() {
 
 #[test]
 fn clear_playlist_finishes_only_the_current_source() {
+    check_withdrawal(false);
+}
+
+#[test]
+fn removing_prepared_song_preserves_current_cursor_and_stops_at_end() {
+    check_withdrawal(true);
+}
+
+fn check_withdrawal(keep_cursor: bool) {
     let a = write_test_wav_at(44_100, "clear-current");
     let b = write_test_wav_at(44_100, "clear-prepared");
     for fading in [false, true] {
         let mut engine = AudioEngine::new_default().unwrap();
-        engine.load_track(&a).unwrap();
+        engine.process_commands(Some(EngineCommand::Open(crate::AudioSource::File(
+            a.clone(),
+        ))));
         engine.prepare_next_track(&b).unwrap();
         engine.process_commands(Some(EngineCommand::Play));
         if fading {
@@ -679,7 +690,13 @@ fn clear_playlist_finishes_only_the_current_source() {
                 Some(PlaybackStream::Transitioning { .. })
             ));
         }
-        engine.process_commands(Some(EngineCommand::ClearPlaylist));
+        if keep_cursor {
+            engine.process_commands(Some(EngineCommand::CancelPreparedNext));
+            assert_eq!(engine.playlist.current_index(), Some(0));
+        } else {
+            engine.process_commands(Some(EngineCommand::ClearPlaylist));
+            assert_eq!(engine.playlist.current_index(), None);
+        }
         assert_eq!(engine.current_state(), PlaybackState::Playing);
         assert!(matches!(engine.stream, Some(PlaybackStream::Single { .. })));
         assert!(engine.scratch.cached_incoming_decoder.is_none());

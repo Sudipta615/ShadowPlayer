@@ -87,6 +87,8 @@ pub struct PlaybackCoordinator {
     scrobble_repo: ScrobbleRepo,
     queue_repo: QueueRepo,
     queue: Vec<Track>,
+    /// Only a queue built from this playlist follows edits to its membership.
+    queue_playlist: Option<domain::ids::PlaylistId>,
     remaining_seconds: std::sync::OnceLock<Vec<f64>>,
     /// Original insertion order, kept while shuffle is active so we can restore
     /// it when shuffle is turned off.

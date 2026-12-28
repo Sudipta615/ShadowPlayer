@@ -91,7 +91,7 @@ pub fn render_folders_view(
         library_state.scan_roots = scan_roots_repo.list().unwrap_or_default();
     }
     if let Some(folder) = fld_action.rescan_folder {
-        scanner_service.start_scan(folder);
+        scanner_service.start_scan(folder, library::ScanMode::Manual);
     }
     if let Some(folder) = fld_action.play_folder {
         let tracks = track_repo.get_tracks_by_folder(&folder).unwrap_or_default();

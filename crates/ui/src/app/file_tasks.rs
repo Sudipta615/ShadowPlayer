@@ -51,6 +51,8 @@ impl ShadowPlayerApp {
                     for failure in failures.iter().take(3) {
                         log::warn!("Duplicate deletion failed: {failure}");
                     }
+                    self.coordinator.remove_tracks(&removed);
+                    let removed = removed.len();
                     log::info!("Removed {removed} duplicate track(s)");
                     if removed > 0 {
                         self.toasts.success(if delete_from_disk {

@@ -19,6 +19,37 @@ impl TrackRepo {
         })
     }
 
+    /// Keep a file left on disk out of automatic scans, atomically with removal.
+    pub fn remove_from_library(&self, id: &TrackId) -> Result<()> {
+        self.db.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "INSERT OR REPLACE INTO library_removals(path) SELECT path FROM tracks WHERE id = ?1",
+                params![id.to_string()],
+            )?;
+            tx.execute("DELETE FROM tracks WHERE id = ?1", params![id.to_string()])?;
+            tx.commit()
+        })
+    }
+
+    pub fn removal_generation(&self) -> Result<i64> {
+        self.db.with_read_conn(|conn| {
+            conn.query_row(
+                "SELECT COALESCE(MAX(generation), 0) FROM library_removals",
+                [],
+                |row| row.get(0),
+            )
+        })
+    }
+
+    pub fn removed_paths(&self) -> Result<std::collections::HashSet<PathBuf>> {
+        self.db.with_read_conn(|conn| {
+            let mut stmt = conn.prepare("SELECT path FROM library_removals")?;
+            let rows = stmt.query_map([], |row| Ok(decode_path_key(&row.get::<_, String>(0)?)))?;
+            rows.collect()
+        })
+    }
+
     pub fn delete(&self, id: &TrackId) -> Result<()> {
         self.db.with_conn(|conn| {
             conn.execute("DELETE FROM tracks WHERE id = ?1;", params![id.to_string()])?;

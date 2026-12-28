@@ -606,7 +606,7 @@ mod unit {
         // Re-run from a database that claims to be at V16: V17 is idempotent
         // and must create its tables even though the earlier migrations ran.
         db.with_conn(|conn| {
-            conn.execute("DELETE FROM schema_migrations WHERE version = 17;", [])?;
+            conn.execute("DELETE FROM schema_migrations WHERE version >= 17;", [])?;
             crate::schema::run_migrations(conn)
         })
         .unwrap();
@@ -618,7 +618,7 @@ mod unit {
                 })
             })
             .unwrap();
-        assert_eq!(version, 17);
+        assert_eq!(version, 18);
 
         let tables: i64 = db
             .with_conn(|conn| {

@@ -31,6 +31,12 @@ pub fn is_supported_audio_path(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScanMode {
+    Automatic,
+    Manual,
+}
+
 pub struct LibraryScanner {
     db: Database,
     artwork_mgr: Arc<ArtworkManager>,
@@ -48,6 +54,16 @@ impl LibraryScanner {
         cancel_flag: Arc<AtomicBool>,
         event_sender: Option<Sender<LibraryScanEvent>>,
     ) {
+        self.scan_with_mode(root, cancel_flag, event_sender, ScanMode::Automatic);
+    }
+
+    pub fn scan_with_mode(
+        &self,
+        root: &Path,
+        cancel_flag: Arc<AtomicBool>,
+        event_sender: Option<Sender<LibraryScanEvent>>,
+        mode: ScanMode,
+    ) {
         let start_time = Instant::now();
         if let Some(ref tx) = event_sender {
             let _ = tx.send(LibraryScanEvent::Started {
@@ -56,6 +72,20 @@ impl LibraryScanner {
         }
 
         let repo = TrackRepo::new(self.db.clone());
+        let restore_through = match mode {
+            ScanMode::Automatic => 0,
+            ScanMode::Manual => repo.removal_generation().unwrap_or_else(|e| {
+                warn!("Could not read removal generation: {e}");
+                0
+            }),
+        };
+        // Avoid extracting ignored files on every launch. The database also
+        // checks at commit time in case a removal races a scan.
+        let removed = if mode == ScanMode::Automatic {
+            repo.removed_paths().unwrap_or_default()
+        } else {
+            HashSet::new()
+        };
         let mut added_count = 0;
         let mut updated_count = 0;
 
@@ -146,6 +176,7 @@ impl LibraryScanner {
             let producer_existing = Arc::clone(&existing_map);
             let producer_scanned = Arc::clone(&scanned_atomic);
             let producer_cancel = Arc::clone(&cancel_flag);
+            let excluded = &removed;
             let producer = scope.spawn(move || {
                 let repo = TrackRepo::new(self.db.clone());
                 let supported_ext_set: HashSet<&str> =
@@ -231,7 +262,7 @@ impl LibraryScanner {
 
                         seen.insert(path.to_path_buf());
 
-                        if cue_covered.contains(path) {
+                        if excluded.contains(path) || cue_covered.contains(path) {
                             continue;
                         }
 
@@ -343,7 +374,7 @@ impl LibraryScanner {
             let mut processed = 0usize;
             while let Ok((path, is_cue, result)) = result_rx.recv() {
                 let flush_batch = |batch: &mut Vec<domain::models::Track>| {
-                    if let Err(e) = repo.upsert_batch(batch) {
+                    if let Err(e) = repo.upsert_scanned_batch(batch, restore_through) {
                         warn!("Failed to save track batch: {e}");
                     }
                     batch.clear();
@@ -351,6 +382,9 @@ impl LibraryScanner {
                 match result {
                     Ok(extracteds) => {
                         for mut extracted in extracteds {
+                            if removed.contains(&extracted.track.path) {
+                                continue;
+                            }
                             if is_cue {
                                 let is_new = !existing_map.contains_key(&extracted.track.path);
                                 if is_new {
@@ -487,7 +521,7 @@ impl LibraryScanner {
 
         // Flush any remaining tracks in the batch
         if !track_batch.is_empty() {
-            if let Err(e) = repo.upsert_batch(&track_batch) {
+            if let Err(e) = repo.upsert_scanned_batch(&track_batch, restore_through) {
                 warn!("Failed to flush final track batch: {e}");
             }
             track_batch.clear();
