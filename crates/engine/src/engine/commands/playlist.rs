@@ -151,6 +151,11 @@ impl AudioEngine {
         self.playlist.clear();
         self.emit_playlist_changed();
         self.preload.cancel();
+        self.discard_prepared_transition();
+        info!("Playlist cleared");
+    }
+
+    pub(super) fn discard_prepared_transition(&mut self) {
         // PrepareNext keeps a separate decoder outside the playlist preloader.
         // Neither gapless EOS nor a fade should hand off to a removed track.
         self.loudness_scan.next_track_path = None;
@@ -178,7 +183,6 @@ impl AudioEngine {
                 self.graph.begin_playing();
             }
         }
-        info!("Playlist cleared");
     }
 
     /// Replace the queue with the contents of a playlist file.

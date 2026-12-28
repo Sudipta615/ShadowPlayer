@@ -701,3 +701,48 @@ fn clear_playlist_finishes_only_the_current_source() {
     let _ = std::fs::remove_file(a);
     let _ = std::fs::remove_file(b);
 }
+
+#[test]
+fn opening_single_result_discards_previous_queues_successor() {
+    let old = write_test_wav_at(44_100, "search-old");
+    let next = write_test_wav_at(44_100, "search-next");
+    let result = write_test_wav_at(44_100, "search-result");
+    for fading in [false, true] {
+        let mut engine = AudioEngine::new_default().unwrap();
+        engine.process_commands(Some(EngineCommand::Open(crate::AudioSource::File(
+            old.clone(),
+        ))));
+        engine.prepare_next_track(&next).unwrap();
+        if fading {
+            engine.begin_crossfade_transition();
+            assert!(matches!(
+                engine.stream,
+                Some(PlaybackStream::Transitioning { .. })
+            ));
+        }
+        engine.process_commands(Some(EngineCommand::Open(crate::AudioSource::File(
+            result.clone(),
+        ))));
+        assert_eq!(engine.current_state(), PlaybackState::Playing);
+        let mut drained = [0.0f32; 4096];
+        let mut frames = 0;
+        for _ in 0..500 {
+            engine.decode_and_process();
+            frames += engine.output_buffer.pop_block_interleaved(&mut drained);
+            assert_eq!(
+                engine.loudness_scan.current_track_path.as_ref(),
+                Some(&result)
+            );
+            if engine.stream_ended {
+                break;
+            }
+        }
+        assert!(frames > 0);
+        assert!(engine.stream_ended);
+        assert_eq!(engine.current_state(), PlaybackState::Stopped);
+        assert!(engine.loudness_scan.next_track_path.is_none());
+    }
+    for path in [old, next, result] {
+        let _ = std::fs::remove_file(path);
+    }
+}

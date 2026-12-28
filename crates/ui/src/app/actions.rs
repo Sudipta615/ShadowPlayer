@@ -108,7 +108,10 @@ impl ShadowPlayerApp {
             return;
         };
         if let Some(track) = self.library_state.displayed_tracks.get(idx).cloned() {
-            self.play_track(track, None);
+            // Enter on a search result uses the same queue as a double-click.
+            let results = (!self.app_state.library.search_query.trim().is_empty())
+                .then(|| self.library_state.displayed_tracks.clone());
+            self.play_track(track, results);
         }
     }
 

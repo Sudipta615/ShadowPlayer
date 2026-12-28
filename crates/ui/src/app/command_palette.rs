@@ -415,7 +415,8 @@ impl ShadowPlayerApp {
                     .find(|t| t.id == id)
                     .cloned()
                 {
-                    self.play_track(track, None);
+                    // A palette selection requests a single song.
+                    self.play_track(track.clone(), Some(vec![track]));
                 }
             }
         }

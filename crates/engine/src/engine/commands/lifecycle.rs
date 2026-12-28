@@ -120,8 +120,13 @@ impl AudioEngine {
         // Replace the entire queue with this single source so the host can
         // `enqueue` more afterwards (file picker → queue workflow).
         self.playlist.set_single(source.clone());
+        self.preload.cancel();
         self.emit_playlist_changed();
-        match self.load_source(&source) {
+        // Let load_track reuse a matching decoder first. The old queue's
+        // PrepareNext must never survive as the new source's successor.
+        let loaded = self.load_source(&source);
+        self.discard_prepared_transition();
+        match loaded {
             Ok(info) => {
                 info!(
                     "Loaded source '{}': {} Hz, {} ch, {:.1}s",
