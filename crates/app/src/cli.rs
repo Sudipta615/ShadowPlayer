@@ -8,7 +8,7 @@ pub(super) struct Cli {
     /// Run the transport and control socket with no window.
     pub(super) headless: bool,
     #[cfg(target_os = "linux")]
-    pub(super) register_desktop: bool,
+    pub(super) registration: Option<crate::desktop_entry::Registration>,
     /// Files to open, in order. The first starts playing; the rest are queued.
     pub(super) play: Vec<PathBuf>,
 }
@@ -43,7 +43,13 @@ impl Cli {
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 #[cfg(target_os = "linux")]
-                "--register-desktop" => cli.register_desktop = true,
+                "--install-desktop" => {
+                    cli.registration = Some(crate::desktop_entry::Registration::Install)
+                }
+                #[cfg(target_os = "linux")]
+                "--register-desktop" => {
+                    cli.registration = Some(crate::desktop_entry::Registration::Select)
+                }
                 "--" => {
                     for path in args {
                         cli.play.push(local_file(&path)?);

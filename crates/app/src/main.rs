@@ -115,16 +115,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     #[cfg(target_os = "linux")]
-    if cli.register_desktop {
-        desktop_entry::register()?;
+    if let Some(registration) = cli.registration {
+        desktop_entry::register(registration)?;
         return Ok(());
     }
     #[cfg(target_os = "linux")]
     if !cli.headless
-        && std::env::var_os("APPIMAGE").is_some()
+        && std::env::var_os("SHADOWPLAYER_EVAL").is_none()
         && std::env::var_os("SHADOWPLAYER_DATA_DIR").is_none()
     {
-        if let Err(e) = desktop_entry::register() {
+        if let Err(e) = desktop_entry::register(desktop_entry::Registration::Launch) {
             eprintln!("Could not register ShadowPlayer in Open With: {e}");
         }
     }

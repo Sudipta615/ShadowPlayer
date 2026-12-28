@@ -49,7 +49,8 @@ if [[ -x "$remote_binary" ]]; then
 fi
 
 # 2. Desktop file and metainfo
-cp "$here/crates/app/assets/shadowplayer.desktop" "$pkg_dir/usr/share/applications/"
+sed 's|^Exec=shadowplayer |Exec=/usr/bin/shadowplayer |' "$here/crates/app/assets/shadowplayer.desktop" \
+    > "$pkg_dir/usr/share/applications/shadowplayer.desktop"
 cp "$here/crates/app/assets/io.github.shadowplayer.metainfo.xml" "$pkg_dir/usr/share/metainfo/"
 
 # 3. Icons

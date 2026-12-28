@@ -206,13 +206,18 @@ Download the artefact for your platform from the
 Nothing is installed outside your user account except by the `.deb` and the
 Windows Inno Setup installer, which install the binary and the icon.
 
-On Linux, launch the AppImage once from the location where you plan to
-keep it. ShadowPlayer registers itself in **Open With** for your account.
-If you move the AppImage, launch it again to update the shortcut. For a
-portable binary, run `./shadowplayer --register-desktop` from its installed
-directory. Your existing default player stays selected. To change it in
-Cinnamon, right-click a music file and choose **Properties → Open With →
-ShadowPlayer → Set as default**. Repeat for each file type you want.
+On Linux, the AppImage, Debian package and tarball share one **Open With**
+entry. Launch the copy you want to use. The next time you open music,
+ShadowPlayer tries that copy first, then earlier available copies and the
+standard installation directories. Installing the tarball with `./install.sh`
+also makes it available as a fallback. Close a running window before switching
+if you want the new binary to take over playback immediately.
+
+After moving an AppImage, launch it once from its new location. If you delete
+the last copy, the launcher removes its entry on the next attempt to open it.
+Your existing default player stays selected. To change it in Cinnamon,
+right-click a music file and choose **Properties → Open With → ShadowPlayer →
+Set as default**. Repeat for each file type you want.
 
 Opening music files starts the first song and replaces the queue with the
 selection in the order supplied by the file manager. New tracks are added

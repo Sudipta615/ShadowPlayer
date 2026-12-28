@@ -87,7 +87,21 @@ if [[ -f "$here/bin/shadowplayer-remote" ]]; then
     chmod 755 "$prefix/bin/shadowplayer-remote"
 fi
 
-cp "$here/share/applications/shadowplayer.desktop" "$prefix/share/applications/"
+if [[ $EUID -ne 0 ]]; then
+    # Add the installed binary as a fallback. Launching it promotes it.
+    if ! "$prefix/bin/shadowplayer" --install-desktop; then
+        echo "warning: Installed ShadowPlayer, but could not update Open With." >&2
+    fi
+else
+    # A system installation must not write to any user's profile.
+    desktop="$prefix/share/applications/shadowplayer.desktop"
+    if [[ "$prefix" == /usr/local ]]; then
+        sed 's|^Exec=shadowplayer |Exec=/usr/local/bin/shadowplayer |' \
+            "$here/share/applications/shadowplayer.desktop" > "$desktop"
+    else
+        cp "$here/share/applications/shadowplayer.desktop" "$desktop"
+    fi
+fi
 cp "$here/share/metainfo/io.github.shadowplayer.metainfo.xml" "$prefix/share/metainfo/"
 cp -r "$here/share/icons/hicolor" "$prefix/share/icons/"
 
@@ -133,7 +147,15 @@ fi
 echo "Uninstalling ShadowPlayer from $prefix..."
 rm -f "$prefix/bin/shadowplayer"
 rm -f "$prefix/bin/shadowplayer-remote"
-rm -f "$prefix/share/applications/shadowplayer.desktop"
+desktop="$prefix/share/applications/shadowplayer.desktop"
+if [[ $EUID -ne 0 ]]; then
+    dispatcher="${XDG_DATA_HOME:-$HOME/.local/share}/shadowplayer/desktop/open"
+    if [[ -x "$dispatcher" ]]; then
+        "$dispatcher" --prune
+    fi
+elif [[ -f "$desktop" ]] && ! grep -Fxq 'X-ShadowPlayer-Managed=true' "$desktop"; then
+    rm -f "$desktop"
+fi
 rm -f "$prefix/share/metainfo/io.github.shadowplayer.metainfo.xml"
 rm -f "$prefix/share/icons/hicolor/"*"/apps/shadowplayer."*
 
