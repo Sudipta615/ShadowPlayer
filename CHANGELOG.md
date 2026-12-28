@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-28
+
+*Released with audio-engine 1.18.8.*
+
+### Fixed
+- On Linux, Open With now tries the most recently launched copy of ShadowPlayer first and falls back to another installed copy if needed. The AppImage, Debian package and tarball share one entry.
+- Playing a search result with Enter or a double-click now uses the displayed results. Playback no longer returns to a preloaded song from the previous queue while showing the wrong artwork.
+- Removing an upcoming song cancels its prepared transition, even during a crossfade. Library removals also update the saved queue and shuffle order. Playlist edits update the queue started from that playlist.
+- Tracks removed from the library stay out after restart and automatic folder scans. Add a file again or manually rescan its folder to restore it.
+
 ## [0.53.0] - 2026-12-23
 
 *Released with audio-engine 1.18.7.*

@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.53.1" date="2026-12-28">
+      <description><p>Keep removed tracks out of the queue and automatic library scans, prevent stale playback after searches, and fix Open With when multiple Linux copies are installed.</p></description>
+    </release>
     <release version="0.53.0" date="2026-12-23">
       <description><p>Open music directly from the file manager, use themed Linux window controls, and keep the current track playing when clearing the queue. Restore library scroll and sort preferences.</p></description>
     </release>
