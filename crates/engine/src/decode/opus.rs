@@ -309,9 +309,10 @@ impl OpusSource {
         let mut last_granule: Option<u64> = None;
         while let Some(packet) = reader.read_packet().map_err(map_ogg_error)? {
             if packet.stream_serial() == serial
-                && packet.data.len() >= 8
-                && &packet.data[..8] != OPUS_HEAD_MAGIC
-                && &packet.data[..8] != OPUS_TAGS_MAGIC
+                // Silence can be encoded in just three bytes. Its page
+                // granule is still authoritative for end trimming.
+                && !packet.data.starts_with(OPUS_HEAD_MAGIC)
+                && !packet.data.starts_with(OPUS_TAGS_MAGIC)
             {
                 last_granule = Some(packet.absgp_page());
             }
@@ -452,6 +453,14 @@ impl OpusSource {
                 }
             }
 
+            // Finish the previous page before decoding the next packet.
+            // Stashing after decode would advance Opus prediction twice.
+            if self.skip_to.is_some() && self.pending_granule != 0 && g != self.pending_granule {
+                self.finalize_pending_page();
+                self.stash_packet = Some((self.serial, data, g));
+                continue;
+            }
+
             // ── 3. Decode ─────────────────────────────────
             // Contain a panicking packet rather than taking the process down with it.
             // But containment alone is not enough: a panic leaves the decoder's state
@@ -500,9 +509,26 @@ impl OpusSource {
                     kept = kept.min(remaining);
                 }
                 if kept > 0 {
-                    let end = kept as usize * channels;
+                    // A packet can straddle the caller's frame budget, e.g.
+                    // after pre-skip. Retain its tail in the same pending
+                    // storage as a trimmed page, without decoding twice.
+                    let room = max_frames - self.interleaved.len() / channels;
+                    let take = room.min(kept as usize);
+                    let end = take * channels;
                     self.interleaved.extend_from_slice(&self.scratch[..end]);
-                    self.produced += kept;
+                    self.produced += take as u64;
+                    if take < kept as usize {
+                        let tail = kept as usize - take;
+                        self.pending_buf.clear();
+                        self.pending_buf
+                            .extend_from_slice(&self.scratch[end..kept as usize * channels]);
+                        self.pending_rows.clear();
+                        self.pending_rows.push((0, tail));
+                        self.pending_total = tail;
+                        self.pending_emitted = 0;
+                        self.pending_granule = 0;
+                        self.pending_finalized = true;
+                    }
                 }
                 if kept == 0 && self.produced >= self.total_logical.unwrap_or(u64::MAX) {
                     // Trailing packet beyond the logical length — done.
@@ -521,14 +547,6 @@ impl OpusSource {
                 self.pending_buf[base..].copy_from_slice(&self.scratch[..frames * channels]);
                 self.pending_rows.push((start, frames));
             } else {
-                if self.pending_granule != 0 {
-                    // Page complete: compute drops; its samples are emitted
-                    // by step 1 of the next iterations. Stash this packet so
-                    // the new page starts cleanly once the old one drains.
-                    self.finalize_pending_page();
-                    self.stash_packet = Some((self.serial, data, g));
-                    continue;
-                }
                 self.pending_granule = g;
                 let start = self.pending_buf.len() / channels;
                 self.pending_buf
@@ -703,14 +721,18 @@ impl OpusSource {
                 take = take.min(remaining as usize);
             }
             take = take.min(budget);
-            if take > 0 {
-                let src_start = (s + skip_in_row) * channels;
-                self.interleaved
-                    .extend_from_slice(&self.pending_buf[src_start..src_start + take * channels]);
-                self.produced += take as u64;
-                self.pending_emitted += take;
-                budget -= take;
+            // A padded last page can have more samples than its granule
+            // permits. Discard the rest instead of spinning with take == 0.
+            if take == 0 {
+                self.pending_emitted = self.pending_total;
+                break;
             }
+            let src_start = (s + skip_in_row) * channels;
+            self.interleaved
+                .extend_from_slice(&self.pending_buf[src_start..src_start + take * channels]);
+            self.produced += take as u64;
+            self.pending_emitted += take;
+            budget -= take;
             if self.pending_emitted >= cum + f {
                 i += 1;
                 cum += f;
@@ -767,13 +789,10 @@ pub fn extract_opus_info(path: &Path) -> Option<(HashMap<String, String>, f64)> 
     let mut last_granule: Option<u64> = None;
     let mut serial = 0u32;
     while let Some(packet) = reader.read_packet().ok()? {
-        if packet.data.len() < 8 {
-            continue;
-        }
-        if &packet.data[..8] == OPUS_HEAD_MAGIC {
+        if packet.data.starts_with(OPUS_HEAD_MAGIC) {
             seen_head = true;
             serial = packet.stream_serial();
-        } else if &packet.data[..8] == OPUS_TAGS_MAGIC {
+        } else if packet.data.starts_with(OPUS_TAGS_MAGIC) {
             tags = parse_opus_tags(&packet.data);
         } else if seen_head && packet.stream_serial() == serial {
             last_granule = Some(packet.absgp_page());
@@ -1020,6 +1039,40 @@ mod tests {
     use super::*;
     use crate::decode::DecodeError;
     use test_support::write_test_opus;
+
+    #[test]
+    fn short_silence_packets_count_toward_duration_and_trim() {
+        use ogg::writing::{PacketWriteEndInfo, PacketWriter};
+        let path = write_test_opus(2, 48000, 312, &[]);
+        let mut r = PacketReader::new(File::open(&path).unwrap());
+        let mut buf = Vec::new();
+        {
+            let mut w = PacketWriter::new(&mut buf);
+            for _ in 0..2 {
+                let packet = r.read_packet().unwrap().unwrap();
+                w.write_packet(packet.data, 1, PacketWriteEndInfo::EndPage, 0)
+                    .unwrap();
+            }
+            for (end, g) in [
+                (PacketWriteEndInfo::EndPage, 960),
+                (PacketWriteEndInfo::EndStream, 1800),
+            ] {
+                w.write_packet(vec![0xf8, 0xff, 0xfe], 1, end, g).unwrap();
+            }
+        }
+        drop(r);
+        std::fs::write(&path, buf).unwrap();
+        let mut source = OpusSource::open(&path).unwrap();
+        assert!((source.duration_secs() * 48000.0 - 1488.0).abs() < 0.01);
+        assert!((extract_opus_info(&path).unwrap().1 * 48000.0 - 1488.0).abs() < 0.01);
+        assert_eq!(source.decode_next(4096).unwrap().frame_count, 1488);
+        assert!(matches!(
+            source.decode_next(4096),
+            Err(DecodeError::EndOfStream)
+        ));
+        drop(source);
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn test_head_and_tags_parsing() {

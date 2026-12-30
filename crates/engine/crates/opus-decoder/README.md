@@ -138,11 +138,9 @@ pub enum OpusError {
 
 ## Conformance
 
-**11 of 12 RFC 8251 test vectors pass** the `opus_compare` quality metric.
-This is a measured result, not an aspiration: it was produced by the harness
-below against the official `opus_testvectors-rfc8251.tar.gz`, decoding every
-vector at 48 kHz stereo with both the `.dec` and the `m.dec` reference decode
-(RFC 8251 §11 permits either).
+**12 of 12 RFC 8251 test vectors pass** the `opus_compare` quality metric.
+CI decodes the official corpus at 48 kHz stereo. The comparison accepts
+either reference decode (`.dec` or `m.dec`) as permitted by RFC 8251 §11.
 
 | Vector | Result |
 |--------|--------|
@@ -153,17 +151,11 @@ vector at 48 kHz stereo with both the `.dec` and the `m.dec` reference decode
 | tv05 | ✅ PASS |
 | tv06 | ✅ PASS |
 | tv07 | ✅ PASS |
-| tv08 | ❌ FAIL — PCM mismatch against both references (quality −63.1 %) |
+| tv08 | ✅ PASS |
 | tv09 | ✅ PASS |
 | tv10 | ✅ PASS |
 | tv11 | ✅ PASS |
 | tv12 | ✅ PASS |
-
-`testvector08` (SILK stereo with a CELT narrowband stereo section) is a known
-gap, not a rounding error: the decode takes the wrong path for the CELT
-narrowband frames. The other eleven vectors are gated in CI, so a regression
-cannot hide behind the `#[ignore]` attributes. Do not describe this decoder as
-fully RFC 8251 conformant until tv08 passes.
 
 Run the harness locally:
 
@@ -177,7 +169,7 @@ crates/engine/scripts/fetch-opus-vectors.sh
 cd crates/engine
 OPUS_TESTVECTORS_DIR="$PWD/testdata/opus_testvectors" \
   cargo test --release -p opus-decoder --test conformance_rfc \
-  -- --ignored --nocapture
+  rfc_conformance_vectors -- --ignored --exact
 
 # Run one vector while debugging.
 OPUS_TESTVECTORS_DIR="$PWD/testdata/opus_testvectors" OPUS_VECTOR=testvector08 \

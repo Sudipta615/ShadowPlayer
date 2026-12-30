@@ -75,17 +75,14 @@ measures **1.47 ms** (6.2×), and a 48 kHz stereo Opus stream decodes at
 with the output ring holding its full 1.36 s cushion and no underrun after
 startup.
 
-The remaining cost is the transform's O(n²) arithmetic (the table removed the
-transcendentals, not the summation): ~230 400 complex MACs per transform.
-A split-radix FFT would remove that too, but it changes the summation order
-and therefore the samples the decoder emits, so it needs its own conformance
-work against the RFC vectors. That is a separate change, not this bug fix.
-
-This is a performance patch, not a numerical one: the arithmetic is the same
-f64 accumulation in the same order, and
-`table_driven_forward_dft_matches_the_naive_definition` in `kiss_fft.rs` pins
-the new transform to the old definition (≤ 1e-5) at every CELT size
-(30·2^k, i.e. n = 60/120/240/480).
+The second optimization replaces the remaining quadratic summation with
+the engine's existing RustFFT dependency. The decoder plans the four CELT
+sizes at setup and runs unscaled forward transforms with stack scratch.
+Accumulation stays in f64. The order of operations changes, so the output
+can differ by floating-point rounding. The test
+`forward_fft_matches_the_naive_definition` checks every size against the
+definition at the original 1e-5 tolerance. Re-run the RFC 8251 conformance
+suite when changing the plan or the precision.
 
 ### Debug scaffolding from upstream's development tree — **removed in 0.9.1**
 
@@ -130,8 +127,16 @@ otherwise, it does not.
 2. Re-apply the `celt/vq.rs` `mask: u32` fix first — it is the one with
    security/robustness impact, and it is the reason for the fork existing.
 3. Re-check the remaining fixes above; they are hygiene and performance, and
-   can be dropped if upstream has fixed them. The forward-DFT patch is only
-   needed while upstream still computes the transform from a `sin_cos()` per
-   `(k, j)` pair.
+   can be dropped if upstream has fixed them. Keep the planned FFT while upstream uses a quadratic transform.
 4. Update the version and this file.
 5. Leave `publish = false` in place until the crate is renamed.
+
+## CELT energy refinement and transient synthesis
+
+In `src/celt/mod.rs`, consume the optional anti-collapse flag, use the remaining
+whole bits for final fine energy refinement, then apply anti-collapse only if
+signalled. Skipping refinement changed both the spectrum and the next frame's
+energy predictor. These raw bits do not affect the entropy coder's final range.
+Vector 08 previously scored −63.1% and now scores 99.0% against the primary
+48 kHz stereo reference. CI includes vector 08, and the ordinary test suite
+checks synthetic CELT packets against libopus sample values without a download.

@@ -953,42 +953,37 @@ impl CeltDecoder {
             .count();
         self.last_split_count = 0;
         // Anti-collapse bit (consumed from range coder for transient frames).
-        let mut anti_collapse_on = 0u32;
-        if anti_collapse_rsv > 0 {
-            anti_collapse_on = ec.dec_bits(1);
-            if let Some(side) = mdct_side.as_mut() {
-                bands::anti_collapse(
-                    self.mode,
-                    &mut mdct_in,
-                    Some(side),
-                    &collapse_masks,
-                    lm,
-                    coded_channels,
-                    start,
-                    end,
-                    &self.prev_energy,
-                    &self.old_log_energy,
-                    &self.old_log_energy2,
-                    &alloc.pulses,
-                    self.rng_seed,
-                );
-            } else {
-                bands::anti_collapse(
-                    self.mode,
-                    &mut mdct_in,
-                    None,
-                    &collapse_masks,
-                    lm,
-                    coded_channels,
-                    start,
-                    end,
-                    &self.prev_energy,
-                    &self.old_log_energy,
-                    &self.old_log_energy2,
-                    &alloc.pulses,
-                    self.rng_seed,
-                );
-            }
+        let anti_collapse_on = anti_collapse_rsv > 0 && ec.dec_bits(1) != 0;
+
+        // Spend the remaining whole bits on energy before synthesising this
+        // frame and saving the predictor for the next one.
+        quant_bands::unquant_energy_finalise(
+            self.mode,
+            start,
+            end,
+            Some(&mut self.prev_energy),
+            &alloc.fine_quant,
+            &alloc.fine_priority,
+            total_bits - ec.tell(),
+            &mut ec,
+            coded_channels,
+        );
+        if anti_collapse_on {
+            bands::anti_collapse(
+                self.mode,
+                &mut mdct_in,
+                mdct_side.as_deref_mut(),
+                &collapse_masks,
+                lm,
+                coded_channels,
+                start,
+                end,
+                &self.prev_energy,
+                &self.old_log_energy,
+                &self.old_log_energy2,
+                &alloc.pulses,
+                self.rng_seed,
+            );
         }
         if silence_flag {
             let state_channels = coded_channels.min(2);

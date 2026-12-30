@@ -698,30 +698,59 @@ fn read_opus_demo_stream(path: &Path) -> io::Result<Vec<OpusDemoPacket>> {
     Ok(out)
 }
 
-/// The README's conformance table is a measured result, so it is pinned here.
-///
-/// The vectors themselves are external and ignored, which is exactly how a
-/// stale "all 12 pass" survived in the README while the decoder did not pass
-/// them. This test reads the claim instead of the disks: re-inflating the
-/// table without the harness passing fails the normal suite.
+// Synthetic wideband stereo packets. Check both channels at three points
+// against libopus, allowing one PCM unit for floating-point rounding.
+fn check_celt_packets(packets: &[&[u8]], expected: [i16; 6]) {
+    let mut decoder = OpusDecoder::new(48_000, 2).unwrap();
+    let mut pcm = [0i16; 1920];
+    for packet in packets {
+        assert_eq!(decoder.decode(packet, &mut pcm, false).unwrap(), 960);
+    }
+    for (index, sample) in [240, 241, 960, 961, 1680, 1681].into_iter().zip(expected) {
+        assert!(
+            pcm[index].abs_diff(sample) <= 1,
+            "sample {index}: expected {sample}, got {}",
+            pcm[index]
+        );
+    }
+}
+
+const CELT_STEADY: &[u8] = &[
+    188, 6, 76, 151, 157, 205, 243, 235, 206, 13, 213, 146, 197, 74, 198, 179, 86, 123, 188, 225,
+];
+
+#[test]
+fn celt_refines_band_energy_after_pulse_decoding() {
+    check_celt_packets(&[CELT_STEADY], [-409, -1182, -645, -401, 680, 1075]);
+}
+
+#[test]
+fn celt_respects_disabled_anti_collapse() {
+    // Prime both energy histories. With a fresh decoder, unwanted noise
+    // added to empty blocks can be too quiet to detect after rounding.
+    let transient: &[u8] = &[
+        188, 113, 10, 4, 123, 190, 202, 14, 182, 20, 22, 253, 186, 223, 138, 161, 0, 72, 207, 169,
+    ];
+    check_celt_packets(
+        &[CELT_STEADY, CELT_STEADY, transient],
+        [100, 1065, 9, 11, -132, -333],
+    );
+}
+
 #[test]
 fn readme_states_the_measured_conformance_status() {
     let readme = include_str!("../README.md");
     assert!(
-        readme.contains("11 of 12"),
+        readme.contains("12 of 12"),
         "the conformance section must state the measured pass count"
     );
-    assert!(
-        readme.contains("tv08"),
-        "the conformance section must name the vector that does not pass"
-    );
+    for number in 1..=12 {
+        let row = format!("| tv{number:02} | ✅ PASS |");
+        assert!(readme.contains(&row), "missing conformance result {row}");
+    }
     assert!(
         readme.contains("fetch-opus-vectors.sh"),
         "the conformance section must point at the script that installs the vectors"
-    );
-    assert!(
-        !readme.contains("All 12 RFC 8251 test vectors pass"),
-        "the decoder does not pass all 12 vectors; do not claim that it does"
     );
     assert!(
         !readme.contains("cargo xtask fetch-vectors"),

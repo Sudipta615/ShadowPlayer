@@ -108,74 +108,42 @@ impl KissFft {
     }
 }
 
-/// Precomputed twiddles for an unscaled forward DFT of length `n`.
-///
-/// The CELT MDCT runs one forward transform per frame per channel, so the
-/// twiddle factors must be computed once when the plan is built. Computing
-/// `sin_cos()` inside the summation instead costs O(n²) transcendental calls
-/// per frame — at 48 kHz that is hundreds of thousands of libm calls per
-/// audio block and pins a core just to decode one Opus stream.
-#[derive(Debug, Clone)]
-pub(crate) struct ForwardDft {
-    n: usize,
-    cos: Vec<f64>,
-    sin: Vec<f64>,
+/// Unscaled forward transform for CELT. Keep the MDCT's f64 intermediate
+/// precision and f32 boundary. The plan is built once at decoder setup.
+#[derive(Clone)]
+pub(crate) struct ForwardDft(std::sync::Arc<dyn rustfft::Fft<f64>>);
+
+impl std::fmt::Debug for ForwardDft {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("ForwardDft").field(&self.len()).finish()
+    }
 }
 
 impl ForwardDft {
-    /// Build the twiddle table for a transform of length `n`.
-    ///
-    /// Params: `n` is the (complex) transform size.
-    /// Returns: a plan whose table holds `e^{-2πim/n}` for every `m`.
     pub fn new(n: usize) -> Self {
-        let mut cos = Vec::with_capacity(n);
-        let mut sin = Vec::with_capacity(n);
-        for m in 0..n {
-            let angle = -2.0 * core::f64::consts::PI * (m as f64) / (n as f64);
-            let (s, c) = angle.sin_cos();
-            cos.push(c);
-            sin.push(s);
-        }
-        Self { n, cos, sin }
+        Self(rustfft::FftPlanner::new().plan_fft_forward(n))
     }
 
-    /// Return the configured transform size.
     pub fn len(&self) -> usize {
-        self.n
+        self.0.len()
     }
 
-    /// Forward DFT of a flat interleaved complex buffer, unscaled.
-    ///
-    /// Params: `input`/`output` are `[re0, im0, re1, im1, …]` with at least
-    /// `n` complex samples each.
-    /// Returns: nothing; the transform is written to `output`.
     pub(crate) fn transform(&self, input: &[f32], output: &mut [f32]) {
-        let n = self.n;
+        use rustfft::num_complex::Complex64;
+        // CELT uses 60, 120, 240 or 480 complex points. Keep temporary
+        // storage local so cloned decoders can share an immutable plan.
+        const MAX_POINTS: usize = 480;
+        let n = self.len();
         assert!(input.len() >= 2 * n && output.len() >= 2 * n);
-        if n == 0 {
-            return;
+        let mut work = [Complex64::default(); MAX_POINTS * 2];
+        let (values, scratch) = work.split_at_mut(n);
+        for (z, pair) in values.iter_mut().zip(input.as_chunks::<2>().0) {
+            *z = Complex64::new(f64::from(pair[0]), f64::from(pair[1]));
         }
-        for k in 0..n {
-            let mut sum_re = 0.0f64;
-            let mut sum_im = 0.0f64;
-            // The twiddle index is `(k * j) % n`. Stepping it by `k` and
-            // folding once keeps that out of the inner loop, where an integer
-            // remainder would cost a division per sample.
-            let mut idx = 0usize;
-            for j in 0..n {
-                let re = input[2 * j] as f64;
-                let im = input[2 * j + 1] as f64;
-                let c = self.cos[idx];
-                let s = self.sin[idx];
-                sum_re += re * c - im * s;
-                sum_im += re * s + im * c;
-                idx += k;
-                if idx >= n {
-                    idx -= n;
-                }
-            }
-            output[2 * k] = sum_re as f32;
-            output[2 * k + 1] = sum_im as f32;
+        self.0.process_with_scratch(values, scratch);
+        for (z, pair) in values.iter().zip(output.as_chunks_mut::<2>().0) {
+            pair[0] = z.re as f32;
+            pair[1] = z.im as f32;
         }
     }
 }
@@ -238,11 +206,11 @@ mod tests {
         }
     }
 
-    /// The plan's table-driven transform must agree with the definitional
+    /// The planned FFT must agree with the definitional
     /// `sin_cos()`-per-bin DFT it replaced. Every CELT MDCT size uses a
     /// transform of 30·2^k, so those are the sizes the decoder can ask for.
     #[test]
-    fn table_driven_forward_dft_matches_the_naive_definition() {
+    fn forward_fft_matches_the_naive_definition() {
         fn naive(input: &[f32], n: usize) -> Vec<f32> {
             let mut out = vec![0.0f32; 2 * n];
             for k in 0..n {
