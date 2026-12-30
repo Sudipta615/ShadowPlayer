@@ -2,12 +2,13 @@
 use eframe::egui::{self, Vec2};
 
 use super::{RightPanel, RightPanelAction};
+use crate::services::{lyrics_service::Request, LyricsSource};
 
 impl<'a> RightPanel<'a> {
     pub(super) fn render_lyrics_tab(&mut self, ui: &mut egui::Ui, action: &mut RightPanelAction) {
         // Lyrics Tab Content. A missing source means the lookup
         // has not finished yet: tag lyrics are read off-thread,
-        // sidecars resolve synchronously.
+        // sidecars and tag reads share the same worker.
         let lyrics_resolved = self.lyrics_source.is_some();
         let track_id = self.current_track.map(|t| t.id);
 
@@ -18,34 +19,65 @@ impl<'a> RightPanel<'a> {
         }
         let editing_here = self.lyrics_editor.editing && self.lyrics_editor.track_id == track_id;
 
-        let caption = match self.lyrics_source {
-            Some(s) if s.has_lyrics() => s.caption(),
-            _ => None,
-        };
-        ui.horizontal(|ui| {
-            if let Some(caption) = caption {
-                ui.label(
-                    egui::RichText::new(caption)
-                        .font(crate::theme::font(11.0))
-                        .color(self.theme.text_dim),
-                );
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if editing_here {
-                    if ui.small_button(tr!("Save")).clicked() {
-                        action.save_lyrics = true;
+        if let Some(id) = track_id {
+            ui.add_enabled_ui(!self.lyrics_busy, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
+                    if editing_here {
+                        if ui.small_button(tr!("Save")).clicked() {
+                            action.lyrics_request =
+                                Some(Request::Save(self.lyrics_editor.draft.clone()));
+                        }
+                        if ui.small_button(tr!("Cancel")).clicked() {
+                            self.lyrics_editor.close();
+                        }
+                    } else {
+                        if ui
+                            .small_button(tr!("Choose file…"))
+                            .on_hover_text(tr!("Choose a .lrc or .txt file for this track."))
+                            .clicked()
+                        {
+                            action.lyrics_request = Some(Request::Choose);
+                        }
+                        let reset = self.lyrics_source == Some(LyricsSource::Manual);
+                        if ui
+                            .small_button(if reset {
+                                tr!("Use auto")
+                            } else {
+                                tr!("Reload")
+                            })
+                            .on_hover_text(tr!("Check nearby files and embedded lyrics again."))
+                            .clicked()
+                        {
+                            action.lyrics_request = Some(Request::Automatic);
+                        }
+                        if ui.small_button(tr!("Edit")).clicked() {
+                            self.lyrics_editor
+                                .begin(id, self.plain_lyrics.unwrap_or("").to_string());
+                        }
                     }
-                    if ui.small_button(tr!("Cancel")).clicked() {
-                        self.lyrics_editor.close();
-                    }
-                } else if let Some(id) = track_id {
-                    if ui.small_button(tr!("Edit")).clicked() {
-                        self.lyrics_editor
-                            .begin(id, self.plain_lyrics.unwrap_or("").to_string());
-                    }
-                }
+                });
             });
-        });
+            if !editing_here {
+                let caption = match self.lyrics_source {
+                    Some(LyricsSource::Manual) if self.lyrics_lines.is_empty() => {
+                        Some(tr!("Selected file · Plain text"))
+                    }
+                    Some(LyricsSource::Manual) => Some(tr!("Selected file · Synced")),
+                    Some(LyricsSource::Tag) => Some(tr!("Synced · embedded tags")),
+                    Some(LyricsSource::Sidecar) => Some(tr!("Synced · LRC sidecar")),
+                    Some(LyricsSource::PlainText) => Some(tr!("Unsynced lyrics — no timestamps")),
+                    _ => None,
+                };
+                if let Some(caption) = caption {
+                    ui.label(
+                        egui::RichText::new(caption)
+                            .font(crate::theme::font(11.0))
+                            .color(self.theme.text_dim),
+                    );
+                }
+            }
+        }
         ui.add_space(6.0);
 
         if editing_here {
@@ -65,6 +97,7 @@ impl<'a> RightPanel<'a> {
                 .show(ui, |ui| {
                     ui.add(
                         egui::TextEdit::multiline(&mut self.lyrics_editor.draft)
+                            .interactive(!self.lyrics_busy)
                             .desired_rows(16)
                             .desired_width(f32::INFINITY)
                             .hint_text(tr!("[00:00.00] First line\n[00:04.20] Second line"))
@@ -81,7 +114,11 @@ impl<'a> RightPanel<'a> {
         } else if self.lyrics_lines.is_empty() {
             if let Some(plain) = self.plain_lyrics {
                 egui::ScrollArea::vertical()
-                    .id_salt("plain_lyrics_scroll")
+                    .id_salt((
+                        "plain_lyrics_scroll",
+                        track_id,
+                        self.lyrics_source.map(|s| s as u8),
+                    ))
                     .max_height((ui.available_height() - self.theme.space_sm).max(120.0))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -149,29 +186,32 @@ impl<'a> RightPanel<'a> {
                 });
             }
         } else {
-            let active_idx = self.active_lyric_idx.unwrap_or(0);
+            let active_idx = self.active_lyric_idx;
 
             // Sync offset: nudge every timestamp when this file's lyrics
             // run ahead of or behind the audio. Applies to the highlight
             // above and to click-to-seek targets below.
             let offset = self.lyrics_editor.offset_secs;
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
                     egui::RichText::new(tr!("Lyrics sync offset"))
                         .font(crate::theme::font(11.0))
                         .color(self.theme.text_dim),
                 );
+                ui.label(
+                    egui::RichText::new(format!("{offset:+.1}s"))
+                        .font(crate::theme::font(11.0))
+                        .color(self.theme.text_muted),
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
                 if ui.small_button("−0.5s").clicked() {
                     self.lyrics_editor.offset_secs = (offset - 0.5).clamp(-10.0, 10.0);
                 }
                 if ui.small_button("+0.5s").clicked() {
                     self.lyrics_editor.offset_secs = (offset + 0.5).clamp(-10.0, 10.0);
                 }
-                ui.label(
-                    egui::RichText::new(format!("{offset:+.1}s"))
-                        .font(crate::theme::font(11.0))
-                        .color(self.theme.text_muted),
-                );
                 if offset != 0.0 && ui.small_button(tr!("Reset")).clicked() {
                     self.lyrics_editor.offset_secs = 0.0;
                 }
@@ -180,7 +220,7 @@ impl<'a> RightPanel<'a> {
 
             let scroll_h = (ui.available_height() - self.theme.space_sm).max(120.0);
             egui::ScrollArea::vertical()
-                .id_salt("lyrics_scroll_area")
+                .id_salt(("lyrics_scroll_area", track_id))
                 .max_height(scroll_h)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
@@ -194,11 +234,12 @@ impl<'a> RightPanel<'a> {
                     let clip = ui.clip_rect();
                     let width = ui.available_width();
                     for (idx, line) in self.lyrics_lines.iter().enumerate() {
-                        let is_current = idx == active_idx;
+                        let is_current = Some(idx) == active_idx;
+                        let follow = follow_line(active_idx, idx);
 
                         let (font_size, color) = if is_current {
                             (16.0, self.theme.accent_highlight)
-                        } else if idx < active_idx {
+                        } else if active_idx.is_some_and(|active| idx < active) {
                             (12.5, self.theme.text_muted)
                         } else {
                             (13.0, self.theme.text_secondary)
@@ -208,7 +249,7 @@ impl<'a> RightPanel<'a> {
                             &line.text, font_size, width,
                         );
                         let top = ui.cursor().min.y;
-                        if !is_current
+                        if !follow
                             && (top + est_h < clip.top() - 240.0 || top > clip.bottom() + 240.0)
                         {
                             ui.add_space(est_h);
@@ -242,11 +283,30 @@ impl<'a> RightPanel<'a> {
                         if label_resp.clicked() {
                             action.seek_to = Some((line.start_time_secs + offset).max(0.0));
                         }
-                        if is_current {
+                        if follow {
                             label_resp.scroll_to_me(Some(egui::Align::Center));
                         }
                     }
                 });
+        }
+    }
+}
+
+// Keep the scroll target rendered even outside the virtualized window.
+// During the intro the first line is visible but not yet highlighted.
+fn follow_line(active: Option<usize>, index: usize) -> bool {
+    active.unwrap_or(0) == index
+}
+
+#[cfg(test)]
+mod tests {
+    use super::follow_line;
+
+    #[test]
+    fn seeking_back_into_intro_follows_first_line() {
+        for active in [Some(23), None, Some(0), Some(1)] {
+            let targets: Vec<_> = (0..36).filter(|&i| follow_line(active, i)).collect();
+            assert_eq!(targets, [active.unwrap_or_default()]);
         }
     }
 }

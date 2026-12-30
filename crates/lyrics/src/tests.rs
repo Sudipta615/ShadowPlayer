@@ -100,6 +100,23 @@ mod unit {
     }
 
     #[test]
+    fn mobile_sidecar_and_empty_fallback() {
+        let dir = scratch("mobile");
+        let song = dir.join("Song.mp3");
+        fs::write(dir.join("song_PRIVATE.LRC"), "Mobile text").unwrap();
+        fs::write(dir.join("Song.lrc"), "   ").unwrap();
+        assert_eq!(read_sidecar(&song).as_deref(), Some("Mobile text"));
+        fs::write(dir.join("Song.lrc"), "[00:01]Preferred").unwrap();
+        assert_eq!(read_sidecar(&song).as_deref(), Some("[00:01]Preferred"));
+        fs::write(dir.join("Song.lrc"), "").unwrap();
+        fs::write(dir.join("song_PRIVATE.LRC"), "").unwrap();
+        fs::write(dir.join("Song.txt"), "Fallback").unwrap();
+        assert_eq!(read_sidecar(&song).as_deref(), Some("Fallback"));
+        assert!(read_sidecar(&dir.join("Other.mp3")).is_none());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn test_no_sidecar_returns_none() {
         let dir = scratch("absent");
         let song = dir.join("lonely.flac");

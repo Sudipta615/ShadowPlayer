@@ -59,7 +59,7 @@ impl Services {
             file_tasks: FileTaskService::new(ctx, db.clone()),
             import: ImportService::new(),
             loudness: LoudnessService::new(db.clone()),
-            lyrics: LyricsService::new(),
+            lyrics: LyricsService::with_database(db.clone()),
             media_tools: MediaToolsService::new(),
             mpris: MprisService::start(),
             preset_io: PresetIoService::new(),

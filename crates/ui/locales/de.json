@@ -1711,5 +1711,22 @@
   "SFFDF8E71C18FAB23": "Abtastraten-Richtlinien & Resampling-Präzision",
   "SFFE6E788D7AF4B82": "3. Bedienelemente und Aufbau der Oberfläche",
   "S7E6B100836E9B234": "Skaliert jeden Mix-Bus-Eingang mit 1/√N oder 1/N, solange Lanes aktiv sind, und tauscht Pegel gegen Headroom. Der aktuell angewandte Gain jeder Lane gewichtet ihren Anteil an N; eine abgesenkte Lane gibt dem Rest des Busses Headroom zurück. Off behält die historische Summe mit Einheitsverstärkung.",
-  "SFFEEC3650BBD32DC": "Alle Titel anzeigen"
+  "SFFEEC3650BBD32DC": "Alle Titel anzeigen",
+  "S260F242932CB5996": "Datei wählen…",
+  "S1E72D002007DC2A6": "Liedtextdatei wählen",
+  "S83C1BE612EFB40CD": "Eine .lrc- oder .txt-Datei für diesen Titel auswählen.",
+  "S94668E5594F0C62B": "Automatisch",
+  "S8C6107B758A64C6C": "Begleitdateien und eingebettete Liedtexte erneut prüfen.",
+  "S726CE5ECFFC19780": "Gewählte Datei · Text",
+  "SAA56960EE2037BFD": "Gewählte Datei · Synchronisiert",
+  "SB7C580515EC5647D": "Synchronisiert · eingebettete Tags",
+  "SBD75082A7405FBD2": "Synchronisiert · LRC-Datei",
+  "SDA3789A427A09CC2": "Liedtext ohne Zeitstempel",
+  "S7FC9AF68C540AC2F": "Liedtext konnte nicht geladen werden.",
+  "S68A0FC46A45AD772": "Liedtext nicht verfügbar. Die automatische Suche wird verwendet.",
+  "SCE43D0F1E99391EC": "Die Liedtextmarkierung konnte nicht aktualisiert werden.",
+  "SBAA897E23337DDDE": "Liedtextauswahl konnte nicht gespeichert werden ({error})",
+  "S7C858B5AB2B507E7": "Dieser Dateipfad kann nicht gespeichert werden.",
+  "S298A22F37AFF7A08": "Eine lesbare, nicht leere .lrc- oder .txt-Datei bis 1 MiB wählen.",
+  "S0F5B0DE631796D37": "Der Reiter Liedtext sucht passende .lrc- und .txt-Dateien einschließlich Song_private.lrc, danach eingebettete Texte. Datei wählen… merkt sich die Auswahl für diesen Titel. Automatisch setzt die Auswahl zurück."
 }

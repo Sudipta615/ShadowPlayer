@@ -131,11 +131,15 @@ pub fn extract_metadata_indexed(
 
     // Check lyrics: if lofty already has them or if sidecar exists
     let sidecar = crate::lyrics::sidecar_lyrics_exists_indexed(path, sidecars);
-    let has_lyrics = if let Some(ref tagged) = lofty_file {
-        crate::lyrics::has_embedded_lyrics_in_tagged(tagged) || sidecar
-    } else {
-        sidecar
-    };
+    // Lofty's generic tags omit binary SYLT frames.
+    let has_lyrics = sidecar
+        || lofty_file
+            .as_ref()
+            .is_some_and(crate::lyrics::has_embedded_lyrics_in_tagged)
+        || (path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("mp3"))
+            && crate::lyrics::id3_lyrics(path).is_some());
 
     let bpm = if let Some(ref tagged) = lofty_file {
         extract_bpm_from_tagged(tagged)

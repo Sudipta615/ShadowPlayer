@@ -19,8 +19,7 @@ pub struct RightPanelAction {
     /// Move an upcoming queue row up/down by one slot.
     pub move_queue: Option<(usize, isize)>,
     pub clear_queue: bool,
-    /// Write the lyrics editor's draft to the current track's `.lrc` sidecar.
-    pub save_lyrics: bool,
+    pub(crate) lyrics_request: Option<crate::services::lyrics_service::Request>,
     /// Seek the current track to an absolute position (lyrics click).
     pub seek_to: Option<f32>,
     /// Shuffle everything after the current track.
@@ -38,6 +37,7 @@ pub struct RightPanel<'a> {
     pub queue_tracks: &'a [Track],
     pub current_queue_idx: Option<usize>,
     pub current_track: Option<&'a Track>,
+    pub lyrics_busy: bool,
     pub lyrics_lines: &'a [SyncedLyricLine],
     pub plain_lyrics: Option<&'a str>,
     /// Where the current track's lyrics came from; drives the caption.
@@ -56,7 +56,7 @@ impl<'a> RightPanel<'a> {
             remove_queue_index: None,
             move_queue: None,
             clear_queue: false,
-            save_lyrics: false,
+            lyrics_request: None,
             seek_to: None,
             shuffle_queue: false,
             remove_played: false,

@@ -475,6 +475,14 @@ impl ShadowPlayerApp {
         // Embedded lyric tags are read on a worker thread; pick up the
         // result as soon as it lands so the lyrics panel fills in.
         if self.services.lyrics.poll() {
+            if let Some(message) = self.services.lyrics.take_warning() {
+                self.toasts.warning(message);
+            }
+            if let Some(id) = self.services.lyrics.take_saved() {
+                if self.app_state.lyrics_editor.track_id == Some(id) {
+                    self.app_state.lyrics_editor.close();
+                }
+            }
             ctx.request_repaint();
         }
 

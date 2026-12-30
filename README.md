@@ -79,9 +79,11 @@ its own README, test matrix, and C ABI.
   already produce. It starts with a small batch, refills as you listen, and
   never sends listening data anywhere. Optional, with its own settings card and
   a background library analyser.
-- **Lyrics where you expect them.** Embedded tags, `.lrc` sidecars, ID3v2
-  `SYLT` timed lyrics, non-UTF-8 files, a synced-lyrics panel, and an inline
-  `.lrc` editor.
+- **Lyrics.** The Lyrics tab checks for matching `.lrc` and `.txt` files
+  (including `Song_private.lrc`) beside the track, then reads embedded lyrics
+  including ID3v2 USLT and SYLT. **Choose file…** remembers a separate file
+  for this track. **Use auto** clears the link. **Reload** checks for changes.
+  Editing and saving writes a `.lrc` beside the audio file.
 
 ### Playback
 

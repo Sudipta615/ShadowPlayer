@@ -21,7 +21,7 @@ pub fn parse_lrc(content: &str) -> Vec<SyncedLyricLine> {
     let mut lines = Vec::new();
     let mut offset_ms: f32 = 0.0;
 
-    for raw_line in content.lines() {
+    for raw_line in content.trim_start_matches('\u{feff}').split(['\r', '\n']) {
         let trimmed = raw_line.trim();
         if trimmed.is_empty() {
             continue;
@@ -166,42 +166,43 @@ pub fn find_sidecar_lyrics(
     }
 }
 
-/// Locate and read the best sidecar lyric file beside `song_path`.
-fn read_sidecar(song_path: &Path) -> Option<String> {
-    // Fast path: the conventional lower-case name needs no directory walk.
+/// Prefer the conventional file, then case variants and mobile exports.
+/// Try the next candidate if a file is blank, unreadable or too large.
+pub fn read_sidecar(song_path: &Path) -> Option<String> {
     let exact = song_path.with_extension("lrc");
-    if let Some(content) = read_text_file(&exact) {
+    if let Some(content) = read_lyrics_file(&exact) {
         return Some(content);
     }
-
-    let stem = song_path.file_stem()?.to_str()?;
+    let stems = domain::text::lyric_stems(song_path.file_stem()?.to_str()?);
     let dir = song_path.parent()?;
-
-    let mut lrc: Option<PathBuf> = None;
-    let mut txt: Option<PathBuf> = None;
-
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    let mut candidates: Vec<(bool, usize, PathBuf)> = Vec::new();
     for entry in fs::read_dir(dir).ok()?.flatten() {
         let path = entry.path();
-        if !path.is_file() {
+        if path == exact {
             continue;
         }
         let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
             continue;
         };
-        let Some(entry_stem) = path.file_stem().and_then(|s| s.to_str()) else {
+        let txt = ext.eq_ignore_ascii_case("txt");
+        if !txt && !ext.eq_ignore_ascii_case("lrc") {
+            continue;
+        }
+        let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
             continue;
         };
-        if !entry_stem.eq_ignore_ascii_case(stem) {
-            continue;
-        }
-        if ext.eq_ignore_ascii_case("lrc") {
-            lrc = lrc.or(Some(path));
-        } else if ext.eq_ignore_ascii_case("txt") {
-            txt = txt.or(Some(path));
+        let key = name.to_lowercase();
+        if let Some(rank) = stems.iter().position(|stem| stem == &key) {
+            candidates.push((txt, rank, path));
         }
     }
-
-    read_text_file(&lrc.or(txt)?)
+    candidates.sort();
+    candidates.iter().find_map(|(_, _, p)| read_lyrics_file(p))
 }
 
 /// Read a text file, tolerating the encodings a real library contains.
@@ -209,24 +210,34 @@ fn read_sidecar(song_path: &Path) -> Option<String> {
 /// `fs::read_to_string` rejects the whole file on a single non-UTF-8 byte, so a
 /// lyric sheet written by a Windows tag editor or a Japanese player used to be
 /// silently skipped. The bytes are decoded instead, and a guess is logged.
-fn read_text_file(path: &Path) -> Option<String> {
+pub fn read_lyrics_file(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let ext = path.extension()?.to_str()?;
+    if !ext.eq_ignore_ascii_case("lrc") && !ext.eq_ignore_ascii_case("txt") {
+        return None;
+    }
     // Security check: cap lyric file size to 1MB to prevent memory exhaustion / DoS attacks.
     const MAX_LYRIC_FILE_SIZE: u64 = 1024 * 1024;
     let meta = fs::metadata(path).ok()?;
-    if meta.len() > MAX_LYRIC_FILE_SIZE {
+    if !meta.is_file() || meta.len() > MAX_LYRIC_FILE_SIZE {
         log::warn!(
             "Lyric file {} exceeds 1MB limit; skipping for safety",
             path.display()
         );
         return None;
     }
-    let bytes = fs::read(path).ok()?;
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .ok()?
+        .take(MAX_LYRIC_FILE_SIZE + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > MAX_LYRIC_FILE_SIZE {
+        return None;
+    }
     let (text, guessed) = domain::text::decode_text_bytes(&bytes);
     if guessed {
-        log::warn!(
-            "{} is not UTF-8; decoded it as Windows-1252",
-            path.display()
-        );
+        log::warn!("{} used a fallback text encoding", path.display());
     }
-    Some(text)
+    (!text.trim().is_empty() && !text.contains('\0')).then_some(text)
 }

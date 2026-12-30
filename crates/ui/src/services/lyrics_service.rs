@@ -1,25 +1,19 @@
 //! Lyrics loading, caching and time-synchronisation.
 //!
-//! Lyrics come from two places, in priority order:
-//!
-//! 1. A `.lrc`/`.txt` sidecar next to the audio file. Cheap enough to read
-//!    synchronously, and the only way to get precise per-line timings.
-//! 2. The file's own tags (`LYRICS`, `UNSYNCEDLYRICS`, `USLT`, …). Reading
-//!    these means probing the container, so it happens on a worker thread and
-//!    the result is picked up by [`LyricsService::poll`].
-//!
-//! Tagged lyrics are frequently a plain block of prose rather than LRC, so
-//! everything is run through the LRC interpreter: text with timestamps drives
-//! the karaoke highlight, text without is shown as ordinary lines.
+//! Sidecar and embedded lookups share a worker with the file picker.
+//! A manual choice applies only to the selected track until reset.
+mod worker;
+pub(crate) use worker::Request;
 
 use std::collections::{HashMap, VecDeque};
+#[cfg(test)]
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use domain::ids::TrackId;
 use domain::models::{SyncedLyricLine, Track};
-use lyrics::{find_active_line, find_sidecar_lyrics, interpret_lyrics_text};
+use lyrics::{find_active_line, interpret_lyrics_text};
 
 /// How many tracks' lyrics to keep. Bounds memory over a long listening
 /// session while still making back-and-forth track skips instant.
@@ -34,6 +28,8 @@ pub enum LyricsSource {
     Tag,
     /// Unsynced lyrics, from either source.
     PlainText,
+    /// A manually linked lyric file, timed or plain.
+    Manual,
     /// Nothing found.
     None,
 }
@@ -45,6 +41,7 @@ impl LyricsSource {
             LyricsSource::Sidecar => Some("Synced · LRC sidecar"),
             LyricsSource::Tag => Some("Synced · embedded tags"),
             LyricsSource::PlainText => Some("Unsynced lyrics — no timestamps"),
+            LyricsSource::Manual => Some("Selected lyrics file"),
             LyricsSource::None => None,
         }
     }
@@ -82,16 +79,20 @@ impl LyricsEntry {
             Self {
                 synced: Arc::from([]),
                 plain: Some(Arc::from(text)),
-                source: LyricsSource::PlainText,
+                source: if synced_source == LyricsSource::Manual {
+                    LyricsSource::Manual
+                } else {
+                    LyricsSource::PlainText
+                },
             }
         }
     }
 }
 
-/// Result of an off-thread tag read.
-enum TagLyrics {
-    Found(String),
-    Missing,
+struct Pending {
+    id: TrackId,
+    rx: Receiver<Result<Option<worker::Outcome>, String>>,
+    saving: bool,
 }
 
 /// Service managing sidecar and embedded lyrics loading, caching, and synchronization.
@@ -101,7 +102,10 @@ pub struct LyricsService {
     order: VecDeque<TrackId>,
     /// At most one tag read in flight, so rapid skipping cannot spawn a thread
     /// per track.
-    inflight: Option<(TrackId, Receiver<TagLyrics>)>,
+    inflight: Option<Pending>,
+    db: Option<database::Database>,
+    warning: Option<String>,
+    saved: Option<TrackId>,
     /// Number of completed tag reads. Used by tests and diagnostics.
     tag_reads: usize,
 }
@@ -112,11 +116,21 @@ impl LyricsService {
             cache: HashMap::new(),
             order: VecDeque::new(),
             inflight: None,
+            db: None,
+            warning: None,
+            saved: None,
             tag_reads: 0,
         }
     }
 
-    /// True while a worker thread is reading tags for a track.
+    pub(crate) fn with_database(db: database::Database) -> Self {
+        Self {
+            db: Some(db),
+            ..Self::new()
+        }
+    }
+
+    /// A lookup, dialog or save is still outstanding.
     pub fn is_loading(&self) -> bool {
         self.inflight.is_some()
     }
@@ -137,85 +151,74 @@ impl LyricsService {
         }
     }
 
-    /// Ensure lyrics are parsed and cached for the track.
-    ///
-    /// Called every frame for the currently playing track, so it must be cheap
-    /// on a cache hit and must never block: sidecars are read inline, tag
-    /// lyrics go to a worker thread.
+    /// Only the current track needs a read. Completed results always belong
+    /// to the ID captured when the request started, even across a skip.
     pub fn ensure_loaded(&mut self, track: &Track) {
-        if self.cache.contains_key(&track.id) {
-            return;
+        if !self.cache.contains_key(&track.id) {
+            self.request(track, Request::Load);
         }
-
-        // 1. Sidecar lyrics: a small file, read inline.
-        if let Some((is_synced, lines, raw)) = find_sidecar_lyrics(&track.path) {
-            let entry = match raw {
-                Some(text) if is_synced => LyricsEntry {
-                    synced: Arc::from(lines),
-                    plain: Some(Arc::from(text)),
-                    source: LyricsSource::Sidecar,
-                },
-                Some(text) => LyricsEntry {
-                    synced: Arc::from([]),
-                    plain: Some(Arc::from(text)),
-                    source: LyricsSource::PlainText,
-                },
-                None => LyricsEntry::missing(),
-            };
-            self.insert(track.id, entry);
-            return;
-        }
-
-        // 2. Embedded lyrics: probing the container touches the disk, so keep
-        //    it off the UI thread. One read at a time; a skipped track's read
-        //    is simply superseded once it lands.
-        if self.inflight.is_some() {
-            return;
-        }
-
-        let id = track.id;
-        let path: PathBuf = track.path.clone();
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            // Header-only tag read: no audio is decoded.
-            let outcome = match metadata::extract_lyrics(&path) {
-                Some(text) => TagLyrics::Found(text),
-                None => TagLyrics::Missing,
-            };
-            // The receiver may already be gone if the track was skipped.
-            let _ = tx.send(outcome);
-        });
-        self.inflight = Some((id, rx));
     }
 
-    /// Collect a finished background tag read. Returns `true` when the cache
-    /// changed and the caller should repaint.
+    pub(crate) fn request(&mut self, track: &Track, request: Request) {
+        if self.is_loading() {
+            return;
+        }
+        let id = track.id;
+        let path = track.path.clone();
+        let has = track.has_lyrics;
+        let db = self.db.clone();
+        let saving = matches!(request, Request::Save(_));
+        let (tx, rx) = mpsc::channel();
+        let spawn = std::thread::Builder::new()
+            .name("lyrics-reader".into())
+            .spawn(move || {
+                let _ = tx.send(worker::run(db, id, path, has, request, worker::pick_file));
+            });
+        if let Err(err) = spawn {
+            log::warn!("Lyrics worker could not start: {err}");
+        }
+        self.inflight = Some(Pending { id, rx, saving });
+    }
+
+    pub(crate) fn take_warning(&mut self) -> Option<String> {
+        self.warning.take()
+    }
+    pub(crate) fn take_saved(&mut self) -> Option<TrackId> {
+        self.saved.take()
+    }
+
+    /// A cancelled picker or a failed replacement leaves the displayed lyrics intact.
     pub fn poll(&mut self) -> bool {
-        let Some((id, rx)) = self.inflight.take() else {
+        let Some(pending) = self.inflight.take() else {
             return false;
         };
-
-        match rx.try_recv() {
-            Ok(TagLyrics::Found(text)) => {
-                self.insert(id, LyricsEntry::from_text(text, LyricsSource::Tag));
-                self.tag_reads += 1;
-                true
-            }
-            Ok(TagLyrics::Missing) => {
-                self.insert(id, LyricsEntry::missing());
-                self.tag_reads += 1;
-                true
-            }
+        let id = pending.id;
+        match pending.rx.try_recv() {
             Err(TryRecvError::Empty) => {
-                // Still reading: put it back and try again next frame.
-                self.inflight = Some((id, rx));
-                false
+                self.inflight = Some(pending);
+                return false;
             }
-            Err(TryRecvError::Disconnected) => {
-                self.insert(id, LyricsEntry::missing());
-                true
+            Ok(Ok(None)) => {}
+            Ok(Ok(Some(found))) => {
+                self.tag_reads += usize::from(found.read_tags);
+                self.insert(id, found.entry);
+                self.warning = found.warning;
+                if pending.saving {
+                    self.saved = Some(id);
+                }
+            }
+            failed => {
+                self.warning = Some(if let Ok(Err(message)) = failed {
+                    message
+                } else {
+                    tr!("Lyrics could not be loaded.")
+                });
+                if !self.cache.contains_key(&id) {
+                    self.insert(id, LyricsEntry::missing());
+                }
             }
         }
+        true
     }
 
     /// Retrieve active synced lines and plain text lyrics as cheap `Arc` handles.
@@ -248,26 +251,6 @@ impl LyricsService {
     /// Where the cached lyrics for a track came from, if known yet.
     pub fn source(&self, track_id: &TrackId) -> Option<LyricsSource> {
         self.cache.get(track_id).map(|e| e.source)
-    }
-
-    /// Write edited lyrics to the track's `.lrc` sidecar and reload them.
-    ///
-    /// A sidecar is used even when the lyrics originally came from a tag: tags
-    /// should not be rewritten by a text edit, and a sidecar is what the
-    /// lyrics panel already prioritises on the next play.
-    pub fn save_sidecar(&mut self, track: &Track, text: &str) -> Result<PathBuf, String> {
-        let path = track.path.with_extension("lrc");
-        std::fs::write(&path, text).map_err(|e| {
-            tr_args!(
-                "Could not write {path}: {error}",
-                "path" => path.display(),
-                "error" => e
-            )
-        })?;
-        self.cache.remove(&track.id);
-        self.order.retain(|id| *id != track.id);
-        self.ensure_loaded(track);
-        Ok(path)
     }
 
     /// The raw text the editor should start from.
@@ -338,6 +321,92 @@ mod tests {
         assert!(LyricsSource::Sidecar.has_lyrics());
     }
 
+    #[test]
+    fn private_lyrics_win_and_blank_files_fall_back_to_uslt() {
+        let dir = std::env::temp_dir().join(format!("sp_mobile_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let track = test_track(dir.join("Song.mp3"));
+        write_mp3_with_lyrics(&track.path, "Embedded");
+        let file = dir.join("Song_private.lrc");
+        std::fs::write(&file, "Plain mobile text").unwrap();
+        let mut service = LyricsService::new();
+        service.ensure_loaded(&track);
+        wait_for_lyrics(&mut service);
+        assert_eq!(service.raw_text(&track.id), "Plain mobile text");
+        std::fs::write(&file, " ").unwrap();
+        service.request(&track, Request::Automatic);
+        wait_for_lyrics(&mut service);
+        assert_eq!(service.raw_text(&track.id), "Embedded");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn picker_remembers_only_the_target_and_respects_cancel_reset_and_failure() {
+        let dir = std::env::temp_dir().join(format!("sp_pick_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = database::Database::in_memory().unwrap();
+        let track = test_track(dir.join("Audio.mp3"));
+        let file = dir.join("Unrelated.TXT");
+        std::fs::write(&file, "[00:02]Chosen text").unwrap();
+        std::fs::write(track.path.with_extension("lrc"), "Automatic").unwrap();
+        let run = |request, choice| {
+            worker::run(
+                Some(db.clone()),
+                track.id,
+                track.path.clone(),
+                false,
+                request,
+                |_| choice,
+            )
+        };
+        let chosen = run(Request::Choose, Some(file.clone())).unwrap().unwrap();
+        assert_eq!(chosen.entry.synced.len(), 1);
+        assert!(run(Request::Choose, None).unwrap().is_none());
+        assert!(run(Request::Choose, Some(dir.join("missing.lrc"))).is_err());
+        let mut next = LyricsService::with_database(db.clone());
+        next.ensure_loaded(&track);
+        wait_for_lyrics(&mut next);
+        assert_eq!(next.source(&track.id), Some(LyricsSource::Manual));
+        let other = worker::run(
+            Some(db.clone()),
+            TrackId::new(),
+            track.path.clone(),
+            false,
+            Request::Load,
+            |_| None,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(other.entry.plain.as_deref(), Some("Automatic"));
+        std::fs::remove_file(&file).unwrap();
+        let fallback = run(Request::Load, None).unwrap().unwrap();
+        assert!(fallback.warning.is_some());
+        assert_eq!(fallback.entry.plain.as_deref(), Some("Automatic"));
+        std::fs::write(&file, "New manual").unwrap();
+        run(Request::Automatic, None).unwrap();
+        assert_eq!(
+            run(Request::Load, None)
+                .unwrap()
+                .unwrap()
+                .entry
+                .plain
+                .as_deref(),
+            Some("Automatic")
+        );
+        run(Request::Choose, Some(file.clone())).unwrap();
+        run(Request::Save("Edit".into()), None).unwrap();
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "New manual");
+        assert_eq!(
+            run(Request::Load, None)
+                .unwrap()
+                .unwrap()
+                .entry
+                .plain
+                .as_deref(),
+            Some("Edit")
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
     /// Minimal `Track` pointing at a file we control.
     fn test_track(path: PathBuf) -> Track {
         Track {

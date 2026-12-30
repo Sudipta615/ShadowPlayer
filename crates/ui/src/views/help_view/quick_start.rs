@@ -111,10 +111,12 @@ pub(super) fn render_quick_start_tab(ui: &mut egui::Ui, _state: &mut HelpState, 
             theme,
         );
 
+        let lyrics_help=tr!("The Lyrics tab checks matching .lrc and .txt files, including Song_private.lrc, then embedded lyrics. Choose file… remembers a file for this track. Use auto restores automatic detection.");
         let layout_points = [
             ("Left Navigation Sidebar", "Quick access to your curated Library (Home, Albums, Artists, Genres, Folders), Playlists, Favorites, History, Settings & Audio Studio, and this Help Manual."),
             ("Center Stage View", "Displays tracks, rich album grids, interactive folder trees, or the Settings Studio based on your sidebar selection."),
             ("Right Sliding Drawer", "Toggle between your live Up Next Playback Queue (drag to reorder, clear queue) and Time-Synchronized LRC Lyrics that automatically scroll in harmony with the music."),
+            ("Lyrics", lyrics_help.as_str()),
             ("Bottom Master Bar", "Global playback controls (Play, Pause, Previous, Next, Shuffle, Repeat), dual-tone scrubbing seekbar, volume control, mute, and live audio visualizer switcher."),
             ("Floating Equalizer Window", "Click the EQ icon in the top header to summon the floating studio window. You can freely drag it anywhere on screen or pin it center-stage."),
         ];

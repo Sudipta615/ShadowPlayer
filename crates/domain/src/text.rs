@@ -7,6 +7,14 @@
 //! explanation. This decodes the encodings that actually turn up, in order of
 //! confidence, and never fails.
 
+/// Accepted sidecar stems, in order. Some mobile players append
+/// `_private` to the audio stem when exporting plain or timed lyrics.
+pub fn lyric_stems(stem: &str) -> [String; 2] {
+    let key = stem.to_lowercase();
+    let private = format!("{key}_private");
+    [key, private]
+}
+
 /// Decode bytes that are known to be text.
 ///
 /// Tried in order: a UTF-8 BOM, a UTF-16 BOM, strict UTF-8, then a scored

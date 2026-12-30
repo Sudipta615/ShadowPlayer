@@ -16,16 +16,13 @@
 
 use std::path::Path;
 
-use lofty::id3::v2::{FrameFlags, SyncTextContentType, SynchronizedTextFrame, TimestampFormat};
+use lofty::id3::v2::{
+    ExtendedTextFrame, FrameFlags, Id3v2Version, SyncTextContentType, SynchronizedTextFrame,
+    TimestampFormat, UnsynchronizedTextFrame,
+};
 use lofty::prelude::*;
 use lofty::tag::{ItemKey, Tag};
 
-/// Read lyrics embedded in a file's tags, if any.
-///
-/// Timed (`SYLT`) lyrics are converted to LRC and are preferred over unsynced
-/// prose when both are present: a file that carries timed lyrics is a file whose
-/// author wanted them to scroll. The value is returned verbatim otherwise;
-/// callers decide whether it is timed (LRC) or plain prose.
 /// Read lyrics embedded in a file's tags, if any.
 ///
 /// Timed (`SYLT`) lyrics are converted to LRC and are preferred over unsynced
@@ -39,7 +36,7 @@ pub fn extract_lyrics(path: &Path) -> Option<String> {
             // Not silent any more: an unreadable header is worth knowing about
             // when a track turns up without lyrics.
             log::debug!("Could not read tags from {}: {e}", path.display());
-            return None;
+            return id3_lyrics(path);
         }
     };
 
@@ -49,7 +46,7 @@ pub fn extract_lyrics(path: &Path) -> Option<String> {
 /// Extract lyrics from an already-opened lofty TaggedFile, avoiding redundant disk I/O.
 pub fn extract_lyrics_from_tagged(tagged: &lofty::file::TaggedFile, path: &Path) -> Option<String> {
     // Timed lyrics win, then unsynced prose from the primary or any other tag.
-    if let Some(lrc) = synced_lyrics(path) {
+    if let Some(lrc) = id3_lyrics(path) {
         return Some(lrc);
     }
     if let Some(tag) = tagged.primary_tag() {
@@ -91,7 +88,7 @@ pub fn has_lyrics(path: &Path) -> bool {
 #[derive(Debug, Default)]
 pub struct SidecarLyricsIndex {
     dir: std::path::PathBuf,
-    /// Lower-cased (ASCII) stems of `.lrc`/`.txt` files in `dir`.
+    /// Lower-cased stems of `.lrc`/`.txt` files in `dir`.
     stems: std::collections::HashSet<String>,
 }
 
@@ -113,7 +110,7 @@ impl SidecarLyricsIndex {
                     continue;
                 }
                 if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                    stems.insert(stem.to_ascii_lowercase());
+                    stems.insert(stem.to_lowercase());
                 }
             }
         }
@@ -131,7 +128,9 @@ impl SidecarLyricsIndex {
             return false;
         }
         match song_path.file_stem().and_then(|s| s.to_str()) {
-            Some(stem) => self.stems.contains(&stem.to_ascii_lowercase()),
+            Some(stem) => domain::text::lyric_stems(stem)
+                .iter()
+                .any(|key| self.stems.contains(key)),
             None => false,
         }
     }
@@ -154,33 +153,9 @@ pub(crate) fn sidecar_lyrics_exists(song_path: &Path) -> bool {
     if song_path.with_extension("lrc").is_file() {
         return true;
     }
-    let (Some(stem), Some(dir)) = (
-        song_path.file_stem().and_then(|s| s.to_str()),
-        song_path.parent(),
-    ) else {
-        return false;
-    };
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return false;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
-            continue;
-        };
-        let Some(entry_stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        if entry_stem.eq_ignore_ascii_case(stem)
-            && (ext.eq_ignore_ascii_case("lrc") || ext.eq_ignore_ascii_case("txt"))
-        {
-            return true;
-        }
-    }
-    false
+    song_path
+        .parent()
+        .is_some_and(|dir| SidecarLyricsIndex::for_dir(dir).contains(song_path))
 }
 
 /// Read an ID3v2 `SYLT` frame and render it as LRC text.
@@ -189,9 +164,8 @@ pub(crate) fn sidecar_lyrics_exists(song_path: &Path) -> bool {
 /// containing ID3v2 tag, so the frame is located here with a small ID3v2 header
 /// walk — and then handed to `lofty`'s own `SynchronizedTextFrame::parse` for the
 /// encoding/UTF-16/terminator work, rather than re-implementing that.
-fn synced_lyrics(path: &Path) -> Option<String> {
-    let data = read_sylt_frame(path)?;
-    let frame = match SynchronizedTextFrame::parse(&data, FrameFlags::default()) {
+fn synced_lyrics(path: &Path, data: &[u8]) -> Option<String> {
+    let frame = match SynchronizedTextFrame::parse(data, FrameFlags::default()) {
         Ok(frame) => frame,
         Err(e) => {
             log::warn!("{} has an unreadable SYLT frame: {e}", path.display());
@@ -225,12 +199,13 @@ fn synced_lyrics(path: &Path) -> Option<String> {
     Some(out)
 }
 
-/// Pull the raw bytes of the first `SYLT` frame out of a file's ID3v2 tag.
+/// Read individual frames even when conversion of the complete tag failed.
+/// Prefer a valid timed frame, then standard prose, then custom lyric fields.
 ///
 /// ID3v2.3 and ID3v2.4 frames only (ID3v2.2's three-character frames predate
 /// `SYLT` in practice). Whole-tag unsynchronisation is undone, because the frame
 /// bodies are stored unsynchronised in that case.
-fn read_sylt_frame(path: &Path) -> Option<Vec<u8>> {
+pub(crate) fn id3_lyrics(path: &Path) -> Option<String> {
     use std::io::Read;
 
     let mut file = std::fs::File::open(path).ok()?;
@@ -272,15 +247,25 @@ fn read_sylt_frame(path: &Path) -> Option<Vec<u8>> {
         body = plain;
     }
 
+    let version = if major == 3 {
+        Id3v2Version::V3
+    } else {
+        Id3v2Version::V4
+    };
+    let mut plain = None;
+    let mut custom = None;
     let mut pos = 0usize;
     while pos + 10 <= body.len() {
         let id = &body[pos..pos + 4];
         // A zero id marks the padding at the end of the tag.
         if id == [0, 0, 0, 0] {
-            return None;
+            break;
         }
         let frame_size = if major == 4 {
-            synchsafe_u32(&body[pos + 4..pos + 8])? as usize
+            match synchsafe_u32(&body[pos + 4..pos + 8]) {
+                Some(size) => size as usize,
+                None => break,
+            }
         } else {
             u32::from_be_bytes([body[pos + 4], body[pos + 5], body[pos + 6], body[pos + 7]])
                 as usize
@@ -292,15 +277,47 @@ fn read_sylt_frame(path: &Path) -> Option<Vec<u8>> {
         let start = pos + 10;
         let end = start.checked_add(frame_size)?;
         if end > body.len() {
-            return None;
+            break;
         }
-        if id == b"SYLT" {
-            return Some(body[start..end].to_vec());
+        let mut payload = &body[start..end];
+        // Skip compressed/encrypted frames and frames with extra format fields.
+        if body[pos + 9] == 0 {
+            match id {
+                b"SYLT" => {
+                    if let Some(text) = synced_lyrics(path, payload) {
+                        return Some(text);
+                    }
+                }
+                b"USLT" if plain.is_none() => {
+                    if let Ok(Some(frame)) =
+                        UnsynchronizedTextFrame::parse(&mut payload, FrameFlags::default(), version)
+                    {
+                        plain = nonempty(&frame.content);
+                    }
+                }
+                b"TXXX" if custom.is_none() => {
+                    if let Ok(Some(frame)) =
+                        ExtendedTextFrame::parse(&mut payload, FrameFlags::default(), version)
+                    {
+                        if ["LYRICS", "UNSYNCEDLYRICS", "SYNCEDLYRICS"]
+                            .iter()
+                            .any(|k| frame.description.trim().eq_ignore_ascii_case(k))
+                        {
+                            custom = nonempty(&frame.content);
+                        }
+                    }
+                }
+                _ => {}
+            }
         }
         pos = end;
     }
+    plain.or(custom)
+}
 
-    None
+fn nonempty(text: &str) -> Option<String> {
+    let text = text.trim_matches(char::from(0)).trim();
+    (!text.is_empty()).then(|| text.to_string())
 }
 
 /// Decode an ID3v2 synchsafe integer (7 bits per byte).
@@ -318,17 +335,23 @@ fn synchsafe_u32(bytes: &[u8]) -> Option<u32> {
 
 /// Pull a non-empty `Lyrics` item out of one tag.
 fn lyrics_in(tag: &Tag) -> Option<String> {
-    let text = tag
-        .get_string(ItemKey::Lyrics)
-        // ID3v2 stores unsynchronised lyrics as USLT; lofty maps that to the
-        // distinct UnsyncLyrics key rather than Lyrics.
-        .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))?;
+    [ItemKey::Lyrics, ItemKey::UnsyncLyrics]
+        .into_iter()
+        .flat_map(|key| tag.get_strings(key))
+        .map(str::trim)
+        .find(|text| !text.is_empty())
+        .map(str::to_owned)
+}
 
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+    #[test]
+    fn blank_tag_does_not_hide_a_second_language() {
+        let mut tag = Tag::new(lofty::tag::TagType::VorbisComments);
+        tag.insert_text(ItemKey::Lyrics, " ".into());
+        tag.insert_text(ItemKey::UnsyncLyrics, "Other language".into());
+        assert_eq!(lyrics_in(&tag).as_deref(), Some("Other language"));
     }
 }
 
@@ -384,6 +407,17 @@ mod tests {
     }
 
     #[test]
+    fn recovers_standard_and_custom_frames_independently() {
+        let path = write_mp3("custom", b"TXXX", b"\0LYRICS\0Custom text");
+        assert_eq!(extract_lyrics(&path).as_deref(), Some("Custom text"));
+        assert!(crate::extract_metadata(&path).unwrap().track.has_lyrics);
+        let path = write_mp3("raw", b"USLT", b"\0eng\0Plain text");
+        assert_eq!(id3_lyrics(&path).as_deref(), Some("Plain text"));
+        let path = write_mp3("not_lyrics", b"TXXX", b"\0Other\0Ignore me");
+        assert_eq!(extract_lyrics(&path), None);
+    }
+
+    #[test]
     fn a_file_without_lyrics_returns_none() {
         let mut body = vec![0x00];
         body.extend_from_slice(b"Just a title");
@@ -412,6 +446,7 @@ mod tests {
         }
         let path = write_mp3("sylt", b"SYLT", &body);
 
+        assert!(crate::extract_metadata(&path).unwrap().track.has_lyrics);
         let lyrics = extract_lyrics(&path).expect("SYLT lyrics should be found");
         assert!(lyrics.contains("[00:04.00]First line"), "got {lyrics}");
         assert!(lyrics.contains("[00:09.50]Second line"), "got {lyrics}");
@@ -426,7 +461,10 @@ mod tests {
         std::fs::write(dir.join("Song One.LRC"), b"[00:01.00]hi").unwrap();
         std::fs::write(dir.join("notes.txt"), b"liner notes").unwrap();
 
+        std::fs::write(dir.join("Another_private.LRC"), b"plain").unwrap();
         let index = SidecarLyricsIndex::for_dir(&dir);
+        assert!(index.contains(&dir.join("another.mp3")));
+        assert!(sidecar_lyrics_exists(&dir.join("another.mp3")));
         assert!(index.contains(&dir.join("song one.flac")));
         assert!(index.contains(&dir.join("SONG ONE.mp3")));
         assert!(index.contains(&dir.join("notes.flac")));

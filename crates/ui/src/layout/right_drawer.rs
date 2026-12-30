@@ -45,6 +45,7 @@ pub fn render_right_drawer(
                 upcoming_seconds: coordinator.upcoming_duration_secs(),
                 current_queue_idx: cur_queue_idx,
                 current_track,
+                lyrics_busy: lyrics_service.is_loading(),
                 lyrics_lines: active_lyrics,
                 plain_lyrics,
                 lyrics_source,
@@ -55,13 +56,9 @@ pub fn render_right_drawer(
             }
             .show(ui);
 
-            if right_action.save_lyrics {
-                if let Some(track) = current_track {
-                    match lyrics_service.save_sidecar(track, &app_state.lyrics_editor.draft) {
-                        Ok(_) => app_state.lyrics_editor.close(),
-                        Err(e) => app_state.lyrics_editor.error = Some(e),
-                    }
-                }
+            if let (Some(request), Some(track)) = (right_action.lyrics_request, current_track) {
+                lyrics_service.request(track, request);
+                ui.ctx().request_repaint();
             }
 
             if let Some(new_tab) = right_action.tab_changed {

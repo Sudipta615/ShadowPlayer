@@ -1716,5 +1716,22 @@
   "SFFCE72DBF9B56B3F": "Stereo Field Enhancer",
   "SFFDF8E71C18FAB23": "Sample Rate Policies & Resampling Precision",
   "SFFE6E788D7AF4B82": "3. Interface Elements & Layout Walkthrough",
-  "SFFEEC3650BBD32DC": "Show every track"
+  "SFFEEC3650BBD32DC": "Show every track",
+  "S260F242932CB5996": "Choose file…",
+  "S1E72D002007DC2A6": "Choose lyrics file",
+  "S83C1BE612EFB40CD": "Choose a .lrc or .txt file for this track.",
+  "S94668E5594F0C62B": "Use auto",
+  "S8C6107B758A64C6C": "Check nearby files and embedded lyrics again.",
+  "S726CE5ECFFC19780": "Selected file · Plain text",
+  "SAA56960EE2037BFD": "Selected file · Synced",
+  "SB7C580515EC5647D": "Synced · embedded tags",
+  "SBD75082A7405FBD2": "Synced · LRC sidecar",
+  "SDA3789A427A09CC2": "Unsynced lyrics — no timestamps",
+  "S7FC9AF68C540AC2F": "Lyrics could not be loaded.",
+  "S68A0FC46A45AD772": "Selected lyrics unavailable. Using automatic detection.",
+  "SCE43D0F1E99391EC": "Could not update the library lyrics flag.",
+  "SBAA897E23337DDDE": "Could not save lyrics preference ({error})",
+  "S7C858B5AB2B507E7": "This file path cannot be saved.",
+  "S298A22F37AFF7A08": "Choose a readable, nonempty .lrc or .txt file up to 1 MiB.",
+  "S0F5B0DE631796D37": "The Lyrics tab checks matching .lrc and .txt files, including Song_private.lrc, then embedded lyrics. Choose file… remembers a file for this track. Use auto restores automatic detection."
 }
