@@ -8,6 +8,7 @@ impl ShadowPlayerApp {
             cmd,
             &mut crate::services::transport::TransportHost {
                 session: &self.session,
+                volume: self.app_state.playback.volume,
                 coordinator: Some(&mut self.coordinator),
             },
         );

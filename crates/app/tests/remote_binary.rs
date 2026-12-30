@@ -53,3 +53,26 @@ fn remote_sends_a_token_scoped_command() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(status.success(), "remote exited with {status}");
 }
+
+#[test]
+fn invalid_remote_operands_fail_before_connecting() {
+    for args in [
+        "seek",
+        "seek-to",
+        "volume",
+        "volume NaN",
+        "seek inf",
+        "state 1",
+        "volume 0 extra",
+    ] {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_shadowplayer-remote"))
+            .args(args.split_whitespace())
+            .env(
+                "SHADOWPLAYER_DATA_DIR",
+                std::env::temp_dir().join("sp-no-owner"),
+            )
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args}");
+    }
+}

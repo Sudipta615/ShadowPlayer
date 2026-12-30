@@ -341,6 +341,14 @@ fn serve_connection(
         return Ok(());
     }
 
+    let needs_value = matches!(
+        request.cmd.as_str(),
+        "seek" | "seek_to" | "volume" | "volume_set"
+    );
+    if needs_value != request.value.is_some() || request.value.is_some_and(|v| !v.is_finite()) {
+        write_response(stream, &ControlResponse::error("invalid command value"))?;
+        return Ok(());
+    }
     let state = || snapshot.lock().map(|s| s.clone()).unwrap_or_default();
     let response = match request.cmd.as_str() {
         "state" => ControlResponse::ok(state()),
@@ -362,8 +370,11 @@ fn serve_connection(
         // `volume +5` / `volume -5` spelling.
         "volume" => {
             let delta = (request.value.unwrap_or(0.0) / 100.0) as f32;
-            let target = (state().volume + delta).clamp(0.0, 1.0);
-            enqueue(commands, MprisCommand::SetVolume(target), state())
+            enqueue(
+                commands,
+                MprisCommand::AdjustVolume(delta.clamp(-1.0, 1.0)),
+                state(),
+            )
         }
         "volume_set" => {
             let target = request.value.unwrap_or(0.0).clamp(0.0, 1.0) as f32;
@@ -497,8 +508,17 @@ mod tests {
         assert_eq!(service.try_recv(), Some(MprisCommand::OpenFiles(paths)));
         let volume = send_control_command(&endpoint, "volume", Some(5.0)).unwrap();
         assert!(volume.ok);
-        assert_eq!(service.try_recv(), Some(MprisCommand::SetVolume(0.05)));
+        assert_eq!(service.try_recv(), Some(MprisCommand::AdjustVolume(0.05)));
 
+        for (cmd, v) in [
+            ("seek", None),
+            ("seek_to", None),
+            ("volume", None),
+            ("state", Some(1.0)),
+        ] {
+            assert!(!send_control_command(&endpoint, cmd, v).unwrap().ok);
+        }
+        assert_eq!(service.try_recv(), None);
         drop(service);
         assert!(
             !dir.join(INSTANCE_FILE).exists(),

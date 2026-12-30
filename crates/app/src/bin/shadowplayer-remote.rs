@@ -37,13 +37,15 @@ fn usage() -> ! {
 }
 
 fn parse_command() -> (String, Option<f64>) {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args_os()
+        .skip(1)
+        .map(|s| s.into_string().unwrap_or_else(|_| usage()));
     let Some(command) = args.next() else {
         usage();
     };
     let value = args.next().map(|raw| match raw.parse::<f64>() {
-        Ok(v) => v,
-        Err(_) => {
+        Ok(v) if v.is_finite() => v,
+        _ => {
             eprintln!("shadowplayer-remote: expected a number, got {raw:?}");
             std::process::exit(2);
         }
@@ -66,6 +68,10 @@ fn parse_command() -> (String, Option<f64>) {
             usage();
         }
     };
+    let takes_value = matches!(mapped, "seek" | "seek_to" | "volume");
+    if takes_value != value.is_some() || args.next().is_some() {
+        usage();
+    }
     (mapped.to_string(), value)
 }
 

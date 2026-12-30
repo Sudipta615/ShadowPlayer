@@ -32,6 +32,7 @@ pub enum MprisCommand {
     /// Seek to an absolute position, in seconds.
     SetPosition(f64),
     SetVolume(f32),
+    AdjustVolume(f32),
     /// Set the MPRIS `LoopStatus` ("None", "Track" or "Playlist").
     SetLoopStatus(String),
     /// Set MPRIS `Shuffle` on or off.

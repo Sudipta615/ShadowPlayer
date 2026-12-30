@@ -42,6 +42,8 @@ pub struct TransportOutcome {
 /// coordinator just means "no in-memory queue to permute".
 pub struct TransportHost<'a> {
     pub session: &'a AudioSession,
+    /// Owner's latest target, including commands awaiting the audio worker.
+    pub volume: f32,
     pub coordinator: Option<&'a mut PlaybackCoordinator>,
 }
 
@@ -70,6 +72,18 @@ pub fn clamp_mpris_rate(rate: f64) -> f64 {
         return 1.0;
     }
     rate.clamp(MIN_MPRIS_RATE, MAX_MPRIS_RATE)
+}
+
+fn set_volume(session: &AudioSession, volume: f32) -> TransportOutcome {
+    if !volume.is_finite() {
+        return TransportOutcome::default();
+    }
+    let volume = volume.clamp(0.0, 1.0);
+    session.set_volume(volume);
+    TransportOutcome {
+        volume: Some(volume),
+        ..Default::default()
+    }
 }
 
 /// Apply one transport command to the session (and the queue, when present).
@@ -117,17 +131,8 @@ pub fn apply_mpris_command(cmd: MprisCommand, host: &mut TransportHost<'_>) -> T
             let duration = seek_upper_bound(host);
             host.session.seek(position.clamp(0.0, duration) as f32);
         }
-        MprisCommand::SetVolume(volume) => {
-            if !volume.is_finite() {
-                return TransportOutcome::default();
-            }
-            let volume = volume.clamp(0.0, 1.0);
-            host.session.set_volume(volume);
-            return TransportOutcome {
-                volume: Some(volume),
-                ..TransportOutcome::default()
-            };
-        }
+        MprisCommand::AdjustVolume(delta) => return set_volume(host.session, host.volume + delta),
+        MprisCommand::SetVolume(volume) => return set_volume(host.session, volume),
         MprisCommand::SetLoopStatus(value) => match loop_status_choice(&value) {
             Some(mode) => {
                 if let Some(coordinator) = host.coordinator.as_deref_mut() {
@@ -202,5 +207,29 @@ fn seek_upper_bound(host: &TransportHost<'_>) -> f64 {
         f64::MAX
     } else {
         duration
+    }
+}
+
+#[cfg(test)]
+mod volume_tests {
+    use super::*;
+    #[test]
+    fn queued_relative_steps_use_the_latest_requested_volume() {
+        let session = AudioSession::with_sink(
+            Default::default(),
+            Box::new(audio_session::engine::sink::NoopSink),
+        )
+        .unwrap();
+        let mut host = TransportHost {
+            session: &session,
+            coordinator: None,
+            volume: 0.5,
+        };
+        for _ in 0..5 {
+            host.volume = apply_mpris_command(MprisCommand::AdjustVolume(0.05), &mut host)
+                .volume
+                .unwrap();
+        }
+        assert!((host.volume - 0.75).abs() < 0.0001);
     }
 }
