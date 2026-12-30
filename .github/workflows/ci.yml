@@ -83,6 +83,9 @@ jobs:
       - name: Source budget (no god files)
         run: cargo test -p shadowplayer --test source_budget
 
+      - name: Startup, recovery and desktop activation
+        run: cargo test -p shadowplayer --bins --test desktop_registration -- --test-threads=1
+
       # The installer inputs are files, so they can be checked even when the
       # runner cannot link a Windows or macOS release binary.
       - name: Cross-platform packaging inputs
@@ -200,10 +203,7 @@ jobs:
         run: cargo test --features tag-write decode::tags
 
   # The Opus conformance corpus is external (~75 MB), so the decoder's vectors
-  # carry `#[ignore]`. This job fetches them and decodes each one, which is
-  # what makes "11 of 12 pass" in the crate README a checked claim instead of
-  # a remembered one. `testvector08` is excluded until it passes; that gap is
-  # written down in `crates/opus-decoder/README.md`, not hidden here.
+  # carry `#[ignore]`. Run every vector explicitly with the reference data.
   opus-conformance:
     name: Opus conformance vectors
     runs-on: ubuntu-latest
@@ -222,9 +222,9 @@ jobs:
       - name: Fetch the RFC 8251 vectors
         run: ./scripts/fetch-opus-vectors.sh "$PWD/testdata/opus_testvectors"
 
-      - name: Decode the eleven passing vectors
+      - name: Decode all twelve RFC vectors
         run: |
-          for vector in 01 02 03 04 05 06 07 09 10 11 12; do
+          for vector in 01 02 03 04 05 06 07 08 09 10 11 12; do
             echo "::group::testvector${vector}"
             OPUS_TESTVECTORS_DIR="$PWD/testdata/opus_testvectors" \
             OPUS_VECTOR="testvector${vector}" \
