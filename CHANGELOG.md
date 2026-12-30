@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-31
+
+*Released with audio-engine 1.18.9.*
+
+### Added
+- Choose a lyrics file in the Lyrics tab. ShadowPlayer remembers the selection for each track. Use **Reload** to read edits or **Use auto** to return to automatic detection.
+
+### Changed
+- Speed up searches in large libraries while preserving Unicode matches, field filters and result ordering.
+- Reduce Opus decoding time and keep audio device scans off the playback thread.
+
+### Fixed
+- Prevent a crash when pressing Esc to close the equalizer. Handle keyboard shortcuts and dropped files after releasing the UI input lock.
+- Find matching `.lrc`, `.txt` and `_private` lyrics files beside a track, fall back to embedded lyrics when files are blank, and follow synced lines after seeking or switching tracks.
+- Correct CELT energy decoding and unwanted noise in transient frames. The Opus decoder now passes all 12 RFC 8251 test vectors. Include short silence packets when calculating duration and trimming playback.
+- Account for decoding time when scheduling playback and let ALSA recover buffer underruns without unnecessary stream restarts.
+- Validate backups before replacing the library and defer restoration while another instance is using it. Preserve native file paths at startup.
+- Keep smart playlist selections stable across refreshes and remove deleted tracks from saved snapshots.
+- Reject invalid remote commands and apply rapid volume adjustments in order.
+
 ## [0.53.1] - 2026-12-28
 
 *Released with audio-engine 1.18.8.*

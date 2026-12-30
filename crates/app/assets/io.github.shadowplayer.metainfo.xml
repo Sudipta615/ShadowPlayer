@@ -40,6 +40,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.54.0" date="2026-12-31">
+      <description><p>Choose a lyrics file for each track, find embedded and synced lyrics more reliably, and search large libraries faster. Fix the EQ Escape crash and improve audio playback and library recovery.</p></description>
+    </release>
     <release version="0.53.1" date="2026-12-28">
       <description><p>Keep removed tracks out of the queue and automatic library scans, prevent stale playback after searches, and fix Open With when multiple Linux copies are installed.</p></description>
     </release>
