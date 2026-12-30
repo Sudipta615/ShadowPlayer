@@ -57,11 +57,6 @@ pub fn show_eq_panel(
         .map(|[x, y]| Pos2::new(x, y))
         .unwrap_or_else(|| Pos2::new(default_x, default_y));
 
-    // Escape key dismisses the floating studio
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        state.is_open = false;
-    }
-
     // Floating studio panel styled directly with active design system tokens
     let win_response = Window::new("equalizer_floating_studio")
         .resizable(true)

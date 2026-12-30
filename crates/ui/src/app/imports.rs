@@ -347,48 +347,28 @@ impl ShadowPlayerApp {
         }
 
         let mut ignored = 0usize;
-        ctx.input(|i| {
-            for file in &i.raw.dropped_files {
-                let path = file.path();
-                if path.is_dir() {
-                    self.start_scan(path.to_path_buf());
-                } else if path.is_file() {
-                    let is_cue = path
-                        .extension()
-                        .and_then(|e| e.to_str())
-                        .map(|e| e.eq_ignore_ascii_case("cue"))
-                        .unwrap_or(false);
-                    if is_cue {
-                        match metadata::extract_cue_metadata(path) {
-                            Ok(cue_tracks) => {
-                                for meta in &cue_tracks {
-                                    if let Err(e) = self.repos.track.import_track(&meta.track) {
-                                        log::warn!(
-                                            "Could not import {}: {e}",
-                                            meta.track.path.display()
-                                        );
-                                        self.toasts.error(tr_args!(
-                                            "Could not import {path}: {error}",
-                                            "path" => meta.track.path.display(),
-                                            "error" => e
-                                        ));
-                                    }
-                                }
-                                if let Some(first) = cue_tracks.first().map(|m| m.track.clone()) {
-                                    let all_t = cue_tracks.into_iter().map(|m| m.track).collect();
-                                    self.play_track(first, Some(all_t));
-                                }
-                                self.reload_library();
-                            }
-                            Err(e) => {
-                                log::warn!("Could not import CUE sheet {}: {e}", path.display());
-                                self.toasts
-                                    .error(tr_args!("Could not import {path}: {error}", "path" => path.display(), "error" => e));
-                            }
-                        }
-                    } else {
-                        match metadata::extract_metadata(path) {
-                            Ok(meta) => {
+        // Do not call services or mutate application state under egui's lock.
+        let paths = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .collect::<Vec<_>>()
+        });
+        for path in &paths {
+            let path = path.as_path();
+            if path.is_dir() {
+                self.start_scan(path.to_path_buf());
+            } else if path.is_file() {
+                let is_cue = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("cue"))
+                    .unwrap_or(false);
+                if is_cue {
+                    match metadata::extract_cue_metadata(path) {
+                        Ok(cue_tracks) => {
+                            for meta in &cue_tracks {
                                 if let Err(e) = self.repos.track.import_track(&meta.track) {
                                     log::warn!(
                                         "Could not import {}: {e}",
@@ -400,17 +380,40 @@ impl ShadowPlayerApp {
                                         "error" => e
                                     ));
                                 }
-                                self.play_track(meta.track.clone(), None);
-                                self.reload_library();
                             }
-                            Err(_) => ignored += 1,
+                            if let Some(first) = cue_tracks.first().map(|m| m.track.clone()) {
+                                let all_t = cue_tracks.into_iter().map(|m| m.track).collect();
+                                self.play_track(first, Some(all_t));
+                            }
+                            self.reload_library();
+                        }
+                        Err(e) => {
+                            log::warn!("Could not import CUE sheet {}: {e}", path.display());
+                            self.toasts
+                                    .error(tr_args!("Could not import {path}: {error}", "path" => path.display(), "error" => e));
                         }
                     }
                 } else {
-                    ignored += 1;
+                    match metadata::extract_metadata(path) {
+                        Ok(meta) => {
+                            if let Err(e) = self.repos.track.import_track(&meta.track) {
+                                log::warn!("Could not import {}: {e}", meta.track.path.display());
+                                self.toasts.error(tr_args!(
+                                    "Could not import {path}: {error}",
+                                    "path" => meta.track.path.display(),
+                                    "error" => e
+                                ));
+                            }
+                            self.play_track(meta.track.clone(), None);
+                            self.reload_library();
+                        }
+                        Err(_) => ignored += 1,
+                    }
                 }
+            } else {
+                ignored += 1;
             }
-        });
+        }
         if ignored > 0 {
             self.toasts.warning(if ignored == 1 {
                 tr_args!(
