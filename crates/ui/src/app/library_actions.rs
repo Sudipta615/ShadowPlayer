@@ -55,11 +55,9 @@ impl ShadowPlayerApp {
     /// policy is driven by the scanner, and the manual policy by the user.
     pub(super) fn tick_smart_refresh(&mut self) {
         self.sync_smart_refresh_policy();
-        if !self.library_state.smart_refresh_due() {
-            return;
+        if self.library_state.expire_due_playlists() {
+            self.refresh_view();
         }
-        self.library_state.request_smart_refresh();
-        self.refresh_view();
     }
 
     /// Rebuild only the visible track list for the current tab/search/sort.

@@ -64,6 +64,7 @@ impl LibraryState {
             domain::models::SortOrder::Ascending,
         ) {
             self.all_tracks = tracks;
+            self.reconcile_smart_tracks();
             self.search_index = SearchIndex::build(&self.all_tracks);
         }
         // Selected ids may reference tracks that were just removed.

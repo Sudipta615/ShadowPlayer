@@ -192,3 +192,78 @@ fn the_interval_is_clamped_to_something_useful() {
     assert_eq!(settings.interval_minutes, 1);
     assert_eq!(settings.interval_secs(), 60);
 }
+
+#[test]
+fn deletion_prunes_both_automatic_and_manual_snapshots() {
+    for policy in [
+        SmartRefreshPolicy::LibraryChange,
+        SmartRefreshPolicy::Manual,
+    ] {
+        let (db, repo) = library_with(&["Keep X"]);
+        let mut state = LibraryState::default();
+        state.smart_refresh.policy = policy;
+        let sp = repo.save(&definition()).unwrap();
+        let tracks = TrackRepo::new(db.clone());
+        let reload = |state: &mut LibraryState| {
+            state.reload(
+                &tracks,
+                &FavoritesRepo::new(db.clone()),
+                &PlaylistRepo::new(db.clone()),
+                &repo,
+                &AlbumRepo::new(db.clone()),
+                &ArtistRepo::new(db.clone()),
+                &GenreRepo::new(db.clone()),
+                &ScanRootsRepo::new(db.clone()),
+                &HistoryRepo::new(db.clone()),
+                NavItem::SmartPlaylist(sp.id),
+                "",
+                SortField::Title,
+                SortOrder::Ascending,
+            )
+        };
+        reload(&mut state);
+        tracks
+            .remove_from_library(&state.displayed_tracks[0].id)
+            .unwrap();
+        reload(&mut state);
+        assert!(state.displayed_tracks.is_empty());
+    }
+}
+
+#[test]
+fn visiting_another_playlist_preserves_manual_membership() {
+    let (db, repo) = library_with(&["Keep X"]);
+    let mut state = LibraryState::default();
+    state.smart_refresh.policy = SmartRefreshPolicy::Manual;
+    let a = definition();
+    assert_eq!(state.smart_playlist_tracks(&repo, &a, 100).len(), 1);
+    TrackRepo::new(db).upsert(&track("Keep Y")).unwrap();
+    state.note_library_change();
+    assert_eq!(
+        state.smart_playlist_tracks(&repo, &definition(), 102).len(),
+        2
+    );
+    assert_eq!(state.smart_playlist_tracks(&repo, &a, 103).len(), 1);
+}
+
+#[test]
+fn expiry_is_consumed_once_and_only_redraws_the_visible_playlist() {
+    let (_, repo) = library_with(&["Keep X"]);
+    let mut state = LibraryState::default();
+    state.smart_refresh.policy = SmartRefreshPolicy::Interval;
+    state.smart_refresh.interval_minutes = 1;
+    let a = definition();
+    for nav in [NavItem::Home, NavItem::SmartPlaylist(a.id)] {
+        state.smart_playlist_tracks(&repo, &a, 100);
+        state.displayed_key = Some((
+            nav,
+            String::new(),
+            SortField::Title,
+            SortOrder::Ascending,
+            state.quick_filter,
+        ));
+        assert_eq!(state.expire_smart_playlists(161), nav != NavItem::Home);
+        assert!(!state.expire_smart_playlists(162));
+        assert_eq!(state.displayed_key.is_some(), nav == NavItem::Home);
+    }
+}

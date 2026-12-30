@@ -63,10 +63,6 @@ pub struct LibraryState {
     /// library is not free. Under the timer and manual policies the result is
     /// kept, and the query runs again only when the policy says so.
     smart_playlist_cache: HashMap<PlaylistId, SmartPlaylistSnapshot>,
-    /// The library changed since the cache was filled.
-    library_changed: bool,
-    /// The user asked for a refresh; it happens on the next evaluation.
-    refresh_requested: bool,
     /// Multi-selection for the songs table (survives tab switches).
     pub selected_track_ids: HashSet<TrackId>,
     /// Anchor row for shift-range selection.

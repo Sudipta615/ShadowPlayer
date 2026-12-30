@@ -9,7 +9,9 @@ impl LibraryState {
     /// playlists stale; under the manual policy it changes nothing, because
     /// the user asked for the result to be frozen.
     pub fn note_library_change(&mut self) {
-        self.library_changed = true;
+        if self.smart_refresh.policy != SmartRefreshPolicy::Manual {
+            self.smart_playlist_cache.clear();
+        }
     }
 
     /// Ask for the smart playlists to be evaluated again.
@@ -18,25 +20,73 @@ impl LibraryState {
     /// policy does not get a say. Every cached result is dropped, so the
     /// next visit to any smart playlist runs its query again.
     pub fn request_smart_refresh(&mut self) {
-        self.refresh_requested = true;
+        self.smart_playlist_cache.clear();
         // The visible list is rebuilt, or the view would keep showing the
         // result the refresh was supposed to replace.
         self.displayed_key = None;
     }
 
-    /// Whether a timer-driven refresh is due.
-    ///
-    /// Under the timer policy the playlists are re-evaluated every few
-    /// minutes; under the other two policies the timer says nothing.
-    pub fn smart_refresh_due(&self) -> bool {
+    /// Manual refresh freezes membership, but a deleted row must disappear
+    /// and a retained row should show the current title and rating.
+    pub(super) fn reconcile_smart_tracks(&mut self) {
+        self.note_library_change();
+        if self.smart_playlist_cache.is_empty() {
+            return;
+        }
+        let tracks: HashMap<_, _> = self.all_tracks.iter().map(|t| (t.id, t)).collect();
+        for snapshot in self.smart_playlist_cache.values_mut() {
+            snapshot.tracks.retain_mut(|t| {
+                if let Some(current) = tracks.get(&t.id) {
+                    t.clone_from(current);
+                    true
+                } else {
+                    false
+                }
+            });
+        }
+    }
+
+    /// Expire once. Only an expired result currently on screen needs redraw.
+    pub(crate) fn expire_smart_playlists(&mut self, now: i64) -> bool {
         if self.smart_refresh.policy != SmartRefreshPolicy::Interval {
             return false;
         }
-        let now = now_secs();
         let interval = self.smart_refresh.interval_secs();
-        self.smart_playlist_cache
-            .values()
-            .any(|snapshot| now - snapshot.evaluated_at >= interval)
+        let visible = match &self.displayed_key {
+            Some((NavItem::SmartPlaylist(id), q, _, _, filter))
+                if q.trim().is_empty()
+                    && *filter != crate::components::songs_table::QuickFilter::ForYou =>
+            {
+                Some(*id)
+            }
+            _ => None,
+        };
+        let mut redraw = false;
+        self.smart_playlist_cache.retain(|id, entry| {
+            let expired = now.saturating_sub(entry.evaluated_at) >= interval;
+            redraw |= expired && visible == Some(*id);
+            !expired
+        });
+        if redraw {
+            self.invalidate_displayed();
+        }
+        redraw
+    }
+
+    pub(crate) fn expire_due_playlists(&mut self) -> bool {
+        if self.smart_refresh.policy != SmartRefreshPolicy::Interval {
+            return false;
+        }
+        self.expire_smart_playlists(now_secs())
+    }
+
+    pub fn smart_refresh_due(&self) -> bool {
+        let now = now_secs();
+        self.smart_refresh.policy == SmartRefreshPolicy::Interval
+            && self
+                .smart_playlist_cache
+                .values()
+                .any(|s| now.saturating_sub(s.evaluated_at) >= self.smart_refresh.interval_secs())
     }
 
     /// The tracks a smart playlist matches, evaluated according to the policy.
@@ -50,16 +100,12 @@ impl LibraryState {
         sp: &SmartPlaylist,
         now: i64,
     ) -> Vec<Track> {
-        if self.refresh_is_due(sp, now) {
-            // Every cached result is dropped, not just this one: the library
-            // changed, so every smart playlist's answer changed too.
-            self.smart_playlist_cache.clear();
-            self.library_changed = false;
-            self.refresh_requested = false;
-        }
-
         if let Some(snapshot) = self.smart_playlist_cache.get(&sp.id) {
-            return snapshot.tracks.clone();
+            if self.smart_refresh.policy != SmartRefreshPolicy::Interval
+                || now.saturating_sub(snapshot.evaluated_at) < self.smart_refresh.interval_secs()
+            {
+                return snapshot.tracks.clone();
+            }
         }
 
         let tracks = match repo.evaluate(sp) {
@@ -79,40 +125,13 @@ impl LibraryState {
         tracks
     }
 
-    /// Whether this playlist's query is due to run again.
-    fn refresh_is_due(&self, sp: &SmartPlaylist, now: i64) -> bool {
-        if self.refresh_requested {
-            return true;
-        }
-        match self.smart_refresh.policy {
-            // The library changed: the answer may have changed with it.
-            SmartRefreshPolicy::LibraryChange => self.library_changed,
-            // The timer is the point of this policy; a library change also
-            // invalidates the answer.
-            SmartRefreshPolicy::Interval => {
-                self.library_changed
-                    || match self.smart_playlist_cache.get(&sp.id) {
-                        Some(snapshot) => {
-                            now - snapshot.evaluated_at >= self.smart_refresh.interval_secs()
-                        }
-                        None => true,
-                    }
-            }
-            // The result is frozen until the user asks. The only exception is
-            // a playlist that was never run: it has to run once to show
-            // anything at all.
-            SmartRefreshPolicy::Manual => !self.smart_playlist_cache.contains_key(&sp.id),
-        }
-    }
-
     /// Drop every cached smart-playlist result.
     ///
     /// Used when the policy itself changes: the next evaluation must follow
     /// the new rules, not the old ones.
     pub fn clear_smart_cache(&mut self) {
         self.smart_playlist_cache.clear();
-        self.library_changed = true;
-        self.refresh_requested = false;
+        self.invalidate_displayed();
     }
 
     /// The time of the last evaluation of a smart playlist, if any.
