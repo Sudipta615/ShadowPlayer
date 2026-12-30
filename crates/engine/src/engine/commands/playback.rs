@@ -76,7 +76,10 @@ impl AudioEngine {
         self.scratch.pending_chunk = None;
         self.scratch.pending_incoming_chunk = None;
         self.recovery.consecutive_decode_errors = 0;
-        self.write_playback_info(|pb| pb.position_secs = 0.0);
+        self.write_playback_info(|pb| {
+            pb.position_secs = 0.0;
+            pb.position_secs_compensated = 0.0;
+        });
         self.update_playback_state(PlaybackState::Stopped);
         info!("Playback stopped");
     }
@@ -167,7 +170,10 @@ impl AudioEngine {
                     self.scratch.crossfade_triggered = false;
                     self.scratch.pending_chunk = None;
                     self.scratch.pending_incoming_chunk = None;
-                    self.write_playback_info(|pb| pb.position_secs = clamped_pos);
+                    self.write_playback_info(|pb| {
+                        pb.position_secs = clamped_pos;
+                        pb.position_secs_compensated = clamped_pos;
+                    });
                     self.emit_event(crate::events::EngineEvent::SeekCompleted {
                         position_secs: clamped_pos,
                     });
@@ -176,7 +182,10 @@ impl AudioEngine {
                 Err(e) => {
                     self.graph.begin_seek_fadein();
                     self.clock.reset_track(self.clock.source_sample_rate);
-                    self.write_playback_info(|pb| pb.position_secs = 0.0);
+                    self.write_playback_info(|pb| {
+                        pb.position_secs = 0.0;
+                        pb.position_secs_compensated = 0.0;
+                    });
                     self.emit_event(crate::events::EngineEvent::Error(format!(
                         "Seek failed: {}",
                         e

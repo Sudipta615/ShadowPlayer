@@ -25,6 +25,7 @@ pub struct DeviceDelta {
 pub struct DeviceMonitor {
     backend: AudioBackend,
     known_devices: Vec<String>,
+    updates: Option<crossbeam::channel::Receiver<Vec<String>>>,
     last_poll: Option<Instant>,
     poll_interval: Duration,
 }
@@ -42,6 +43,7 @@ impl DeviceMonitor {
         Self {
             backend,
             known_devices: initial_devices,
+            updates: None,
             last_poll: Some(Instant::now()),
             poll_interval,
         }
@@ -78,8 +80,28 @@ impl DeviceMonitor {
         }
         self.last_poll = Some(now);
 
-        let latest_devices = super::cpal_devices::enumerate_devices(self.backend);
+        let (_, devices) = super::cpal_devices::output_snapshot(self.backend)?;
+        Some(self.apply_snapshot(devices))
+    }
 
+    /// Each engine start gets its own bounded inbox. Replacing it disconnects
+    /// the previous worker even on a rapid stop/start.
+    pub(crate) fn subscribe(&mut self) -> crossbeam::channel::Sender<Vec<String>> {
+        let (tx, rx) = crossbeam::channel::bounded(1);
+        self.updates = Some(rx);
+        tx
+    }
+
+    /// The engine tick must never call into an audio driver to enumerate devices.
+    pub(crate) fn take_update(&mut self) -> Option<DeviceDelta> {
+        let devices = self.updates.as_ref()?.try_recv().ok()?;
+        if devices == self.known_devices {
+            return None;
+        }
+        Some(self.apply_snapshot(devices))
+    }
+
+    fn apply_snapshot(&mut self, latest_devices: Vec<String>) -> DeviceDelta {
         let mut connected = Vec::new();
         for dev in &latest_devices {
             if !self.known_devices.contains(dev) {
@@ -97,11 +119,61 @@ impl DeviceMonitor {
         let changed = !connected.is_empty() || !disconnected.is_empty();
         self.known_devices = latest_devices.clone();
 
-        Some(DeviceDelta {
+        DeviceDelta {
             connected,
             disconnected,
             current_devices: latest_devices,
             changed,
-        })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn monitor() -> DeviceMonitor {
+        DeviceMonitor {
+            backend: AudioBackend::default(),
+            known_devices: vec!["speaker".into()],
+            updates: None,
+            last_poll: None,
+            poll_interval: Duration::ZERO,
+        }
+    }
+
+    #[test]
+    fn delayed_scan_keeps_cached_devices_and_delivers_one_change() {
+        let mut monitor = monitor();
+        let worker = monitor.subscribe();
+        // The scan has not finished. Ticks must never wait for a message.
+        for _ in 0..1000 {
+            assert!(monitor.take_update().is_none());
+        }
+        assert_eq!(monitor.current_devices(), ["speaker"]);
+        worker.try_send(vec!["usb".into()]).unwrap();
+        assert!(worker.try_send(vec![]).unwrap_err().is_full());
+        let change = monitor.take_update().unwrap();
+        assert_eq!(change.connected, ["usb"]);
+        assert_eq!(change.disconnected, ["speaker"]);
+        assert_eq!(monitor.current_devices(), ["usb"]);
+        assert!(monitor.take_update().is_none());
+        worker.try_send(vec!["usb".into()]).unwrap();
+        assert!(monitor.take_update().is_none());
+    }
+
+    #[test]
+    fn restart_discards_old_scans_and_disconnects_old_monitor() {
+        let mut monitor = monitor();
+        let old = monitor.subscribe();
+        old.try_send(vec!["stale".into()]).unwrap();
+        let new = monitor.subscribe();
+        assert!(old.try_send(vec![]).unwrap_err().is_disconnected());
+        assert!(monitor.take_update().is_none());
+        assert_eq!(monitor.current_devices(), ["speaker"]);
+        new.try_send(vec![]).unwrap();
+        assert_eq!(monitor.take_update().unwrap().disconnected, ["speaker"]);
+        drop(monitor);
+        assert!(new.try_send(vec![]).unwrap_err().is_disconnected());
     }
 }

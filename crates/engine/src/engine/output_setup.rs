@@ -141,6 +141,7 @@ impl AudioEngine {
         );
         let running = Arc::clone(&self.running);
         let cmd_tx = self.cmd_tx.clone();
+        let updates = self.device_monitor.subscribe();
 
         // Spawn background device monitor thread to avoid blocking the audio tick thread.
         // This polls CPAL device enumeration which can take 50-100ms on Linux (ALSA).
@@ -160,10 +161,32 @@ impl AudioEngine {
                 let mut last_sample_rate = 0u32;
                 let mut first_run = true;
 
-                // Helper: snapshot the current default-device state without allocating.
-                let snapshot = || -> (usize, String, u32) {
+                // One scan feeds both recovery and the engine's device list.
+                enum Scan {
+                    Unavailable,
+                    Stopped,
+                    Ready(usize, String, u32),
+                }
+                let snapshot = || {
                     let host = cpal::default_host();
-                    let count = host.output_devices().map(|d| d.count()).unwrap_or(0);
+                    let Some((count, names)) =
+                        crate::output::cpal_devices::output_snapshot(audio_backend)
+                    else {
+                        return Scan::Unavailable;
+                    };
+                    // ASIO devices and the system default can live on different hosts.
+                    #[cfg(all(target_os = "windows", feature = "asio"))]
+                    let count = if audio_backend == config::AudioBackend::ExclusiveAsio {
+                        host.output_devices().map(|d| d.count()).unwrap_or(count)
+                    } else {
+                        count
+                    };
+                    match updates.try_send(names) {
+                        Ok(()) | Err(crossbeam::channel::TrySendError::Full(_)) => {}
+                        Err(crossbeam::channel::TrySendError::Disconnected(_)) => {
+                            return Scan::Stopped
+                        }
+                    }
                     let dev = host.default_output_device();
                     let name = dev
                         .as_ref()
@@ -174,7 +197,7 @@ impl AudioEngine {
                         .and_then(|d| d.default_output_config().ok())
                         .map(|c| c.sample_rate())
                         .unwrap_or(0);
-                    (count, name, rate)
+                    Scan::Ready(count, name, rate)
                 };
 
                 while running.load(Ordering::Acquire) {
@@ -183,7 +206,11 @@ impl AudioEngine {
                         break;
                     }
 
-                    let (current_count, current_name, current_rate) = snapshot();
+                    let (current_count, current_name, current_rate) = match snapshot() {
+                        Scan::Ready(c, n, r) => (c, n, r),
+                        Scan::Stopped => break,
+                        Scan::Unavailable => continue,
+                    };
 
                     if first_run {
                         last_count = current_count;
@@ -243,10 +270,13 @@ impl AudioEngine {
                         std::thread::sleep(Duration::from_secs(4));
 
                         // Re-snapshot after the settle period so we don't loop immediately
-                        let (c, n, r) = snapshot();
-                        last_count = c;
-                        last_name = n;
-                        last_sample_rate = r;
+                        match snapshot() {
+                            Scan::Ready(c, n, r) => {
+                                (last_count, last_name, last_sample_rate) = (c, n, r)
+                            }
+                            Scan::Stopped => break,
+                            Scan::Unavailable => first_run = true,
+                        }
                     }
                 }
             })

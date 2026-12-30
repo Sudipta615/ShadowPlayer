@@ -17,6 +17,18 @@ use crate::{
     },
 };
 
+// At 48 kHz the usual 20 ms Opus packet contains 960 frames.
+// The decoder fills a request with whole packets, so a 4096-frame
+// request can run five decodes and their DSP in one engine tick.
+// Keep offline decoding and the paired crossfade block sizes unchanged.
+fn playback_frames(decoder: &Decoder) -> usize {
+    match decoder {
+        #[cfg(feature = "codec-opus")]
+        Decoder::Opus(_) => 960,
+        _ => MAX_AUDIO_BLOCK_FRAMES,
+    }
+}
+
 impl AudioEngine {
     pub(super) fn decode_single_stream(
         &mut self,
@@ -77,7 +89,7 @@ impl AudioEngine {
 
         let chunk_and_start: Option<(crate::decode::DecodedChunk, usize)> =
             self.scratch.pending_chunk.take().or_else(|| {
-                match decoder.decode_next(MAX_AUDIO_BLOCK_FRAMES) {
+                match decoder.decode_next(playback_frames(decoder)) {
                     Ok(chunk) => {
                         self.recovery.consecutive_decode_errors = 0;
                         Some((chunk, 0))
@@ -835,5 +847,43 @@ impl AudioEngine {
                 ..old.as_ref().clone()
             })
         });
+    }
+}
+
+#[cfg(all(test, feature = "codec-opus"))]
+mod tests {
+    use super::{playback_frames, DecodeError, Decoder, MAX_AUDIO_BLOCK_FRAMES};
+    use crate::decode::opus::test_support::write_test_opus;
+
+    #[test]
+    fn opus_playback_yields_every_packet_without_changing_pcm() {
+        let path = write_test_opus(2, 48_000, 312, &[]);
+        let decode = |live: bool| {
+            let mut decoder = Decoder::open(&path).unwrap();
+            let mut samples = Vec::new();
+            loop {
+                let frames = if live {
+                    playback_frames(&decoder)
+                } else {
+                    MAX_AUDIO_BLOCK_FRAMES
+                };
+                match decoder.decode_next(frames) {
+                    Ok(chunk) => {
+                        if live {
+                            assert!((1..=960).contains(&chunk.frame_count));
+                        }
+                        samples.extend(chunk.samples);
+                    }
+                    Err(DecodeError::EndOfStream) => break,
+                    Err(err) => panic!("decode failed: {err}"),
+                }
+            }
+            samples
+        };
+        let expected = decode(false);
+        let actual = decode(true);
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(actual.len(), 96_000);
+        assert!(actual == expected);
     }
 }

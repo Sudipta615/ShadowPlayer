@@ -24,6 +24,28 @@ use config;
 
 use super::{AudioClock, AudioEngine, EngineError, PlaybackStream};
 
+fn wait_for_command<T>(receiver: &crossbeam::channel::Receiver<T>, wait: Duration) -> Option<T> {
+    if wait.is_zero() {
+        return receiver.try_recv().ok();
+    }
+    // Crossbeam 0.5's bounded recv_timeout yields the CPU repeatedly
+    // before checking the deadline. Under contention each yield can cost
+    // a scheduling turn. A second, never-ready receiver keeps select!
+    // on its stack-based park path instead of the single-recv shortcut.
+    crossbeam::channel::select_biased! {
+        recv(receiver) -> cmd => cmd.ok(),
+        recv(crossbeam::channel::never::<()>()) -> _ => None,
+        default(wait) => None,
+    }
+}
+
+fn remaining_wait(state: PlaybackState, period: Duration, spent: Duration) -> Duration {
+    match state {
+        PlaybackState::Playing | PlaybackState::Buffering => period.saturating_sub(spent),
+        PlaybackState::Paused | PlaybackState::Stopped => period,
+    }
+}
+
 impl AudioEngine {
     /// Stream the capture ring into the active WAV file. Runs every
     /// tick while a capture is active; the capture thread never touches the
@@ -66,7 +88,7 @@ impl AudioEngine {
     /// channel is disconnected (engine torn down), the tick still runs so
     /// final state is published.
     pub fn tick_blocking(&mut self, max_wait: std::time::Duration) {
-        let initial_cmd = self.cmd_rx.recv_timeout(max_wait).ok();
+        let initial_cmd = wait_for_command(&self.cmd_rx, max_wait);
         self.tick_with_initial_command(initial_cmd, max_wait);
     }
 
@@ -90,7 +112,23 @@ impl AudioEngine {
                     // Sleep up to 25ms when the ring holds ample cushion, dropping
                     // steady-state wakeups from ~200/s to ~40/s while staying
                     // well inside the 50ms dropout watchdog.
-                    Duration::from_millis((buffered_ms / 16).clamp(5, 25))
+                    // A single Opus decode now normally supplies 20 ms.
+                    // Leave refill headroom even when the ring is full.
+                    #[cfg(feature = "codec-opus")]
+                    let ceiling = if matches!(
+                        &self.stream,
+                        Some(PlaybackStream::Single {
+                            decoder: crate::decode::Decoder::Opus(_),
+                            ..
+                        })
+                    ) {
+                        15
+                    } else {
+                        25
+                    };
+                    #[cfg(not(feature = "codec-opus"))]
+                    let ceiling = 25;
+                    Duration::from_millis((buffered_ms / 16).clamp(5, ceiling))
                 }
             }
             PlaybackState::Buffering => Duration::from_millis(2),
@@ -112,8 +150,16 @@ impl AudioEngine {
     /// This provides optimal CPU efficiency on low-GHz dual-core processors,
     /// reducing thread wakeups from 200/s to 30–50/s during steady playback.
     pub fn tick_blocking_adaptive(&mut self) {
-        let wait = self.recommended_tick_wait();
-        self.tick_blocking(wait);
+        let period = self.recommended_tick_wait();
+        // Pace from tick start. A busy decode or a preemption has already
+        // consumed part (or all) of the interval before waiting for the next command.
+        let spent = self
+            .telemetry
+            .tick_start
+            .map_or(Duration::ZERO, |t| t.elapsed());
+        let wait = remaining_wait(self.current_state(), period, spent);
+        let initial_cmd = wait_for_command(&self.cmd_rx, wait);
+        self.tick_with_initial_command(initial_cmd, period);
     }
 
     pub fn tick(&mut self) {
@@ -150,7 +196,7 @@ impl AudioEngine {
             let tick_deadline = wait_budget + Duration::from_millis(50);
             if elapsed > tick_deadline && initial_state == PlaybackState::Playing {
                 warn!(
-                    "Audio dropout: tick delayed by {:.1}ms (deadline {:.0}ms). CPU may be over-utilized.",
+                    "Engine tick delayed by {:.1}ms (deadline {:.0}ms). Audio buffer at risk.",
                     elapsed.as_secs_f32() * 1000.0,
                     tick_deadline.as_secs_f32() * 1000.0
                 );
@@ -996,12 +1042,7 @@ impl AudioEngine {
     /// Periodically poll the audio subsystem for endpoint hotplug events.
     #[cfg(feature = "audio-output")]
     pub(crate) fn poll_device_monitor(&mut self) {
-        let interval = match self.current_state() {
-            PlaybackState::Playing | PlaybackState::Buffering => Duration::from_secs(10),
-            PlaybackState::Paused | PlaybackState::Stopped => Duration::from_secs(30),
-        };
-        self.device_monitor.set_poll_interval(interval);
-        if let Some(delta) = self.device_monitor.poll(false) {
+        if let Some(delta) = self.device_monitor.take_update() {
             for dev in &delta.connected {
                 info!("Audio output device connected: {}", dev);
                 self.emit_output_event(OutputEvent::DeviceConnected {
@@ -1214,5 +1255,49 @@ fn snapshot_dsp_state(config: &config::EngineConfig) -> config::DspState {
         limiter: config.limiter.clone(),
         output_device: config.output_device.clone(),
         output_backend: config.output_backend,
+    }
+}
+
+#[cfg(test)]
+mod pacing_tests {
+    use super::{remaining_wait, Duration, PlaybackState};
+
+    #[test]
+    fn command_wait_preserves_fifo_timeout_and_disconnect() {
+        let (tx, rx) = crossbeam::channel::bounded(2);
+        assert_eq!(super::wait_for_command(&rx, Duration::ZERO), None);
+        assert_eq!(super::wait_for_command(&rx, Duration::from_millis(1)), None);
+        tx.send(1).unwrap();
+        tx.send(2).unwrap();
+        assert_eq!(super::wait_for_command(&rx, Duration::ZERO), Some(1));
+        assert_eq!(
+            super::wait_for_command(&rx, Duration::from_secs(1)),
+            Some(2)
+        );
+        drop(tx);
+        assert_eq!(super::wait_for_command(&rx, Duration::from_secs(1)), None);
+    }
+
+    #[test]
+    fn decode_time_counts_toward_the_adaptive_period() {
+        let period = Duration::from_millis(25);
+        let spent = Duration::from_millis(19);
+        assert_eq!(
+            remaining_wait(PlaybackState::Playing, period, spent),
+            Duration::from_millis(6)
+        );
+        assert_eq!(
+            remaining_wait(PlaybackState::Playing, period, period * 2),
+            Duration::ZERO
+        );
+        assert_eq!(
+            remaining_wait(PlaybackState::Buffering, period, period),
+            Duration::ZERO
+        );
+        assert_eq!(remaining_wait(PlaybackState::Paused, period, spent), period);
+        assert_eq!(
+            remaining_wait(PlaybackState::Stopped, period, spent),
+            period
+        );
     }
 }

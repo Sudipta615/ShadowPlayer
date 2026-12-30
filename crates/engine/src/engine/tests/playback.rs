@@ -414,6 +414,7 @@ fn test_playback_state_machine_script() {
     engine.send_command(EngineCommand::Pause);
     engine.tick();
     assert_eq!(engine.playback_info().state, PlaybackState::Stopped);
+    assert_eq!(engine.playback_info().position_secs_compensated, 0.0);
     assert!(engine.stream.is_none());
 
     // 1. Load → Paused (not Stopped), Single stream.
@@ -444,6 +445,12 @@ fn test_playback_state_machine_script() {
         "seek while paused published {pos}"
     );
     assert!(engine.stream.is_some());
+
+    assert_eq!(engine.playback_info().position_secs_compensated, pos);
+    let target = engine.playback_info().position_secs_compensated + 0.05;
+    engine.send_command(EngineCommand::Seek(target));
+    engine.tick();
+    assert!((engine.playback_info().position_secs_compensated - 0.30).abs() < 0.001);
 
     // 5. Resume → Playing, playhead advances across ticks.
     engine.send_command(EngineCommand::Play);
@@ -496,6 +503,7 @@ fn test_playback_state_machine_script() {
     engine.send_command(EngineCommand::Stop);
     engine.tick();
     assert_eq!(engine.playback_info().state, PlaybackState::Stopped);
+    assert_eq!(engine.playback_info().position_secs_compensated, 0.0);
     assert!(engine.stream.is_none(), "stop must drop the transition");
     assert_eq!(engine.playback_info().position_secs, 0.0);
     assert!(engine.graph.mixer_state() != crate::dsp::crossfade::MixerState::Crossfading);

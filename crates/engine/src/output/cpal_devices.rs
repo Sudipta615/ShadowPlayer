@@ -5,6 +5,14 @@ use cpal::traits::{DeviceTrait, HostTrait};
 
 /// Enumerate available output device names for a given audio backend
 pub fn enumerate_devices(backend: AudioBackend) -> Vec<String> {
+    output_snapshot(backend)
+        .map(|(_, names)| names)
+        .unwrap_or_default()
+}
+
+/// Keep the raw count for default-device recovery and the deduplicated
+/// names for hotplug events. A failed scan is not a mass disconnect.
+pub(crate) fn output_snapshot(backend: AudioBackend) -> Option<(usize, Vec<String>)> {
     let host = match backend {
         #[cfg(target_os = "linux")]
         AudioBackend::ExclusiveAlsa => {
@@ -24,17 +32,17 @@ pub fn enumerate_devices(backend: AudioBackend) -> Vec<String> {
     };
 
     let mut device_names = Vec::new();
-    if let Ok(devices) = host.output_devices() {
-        for d in devices {
-            if let Ok(desc) = d.description() {
-                let name = desc.name().to_string();
-                if !device_names.contains(&name) {
-                    device_names.push(name);
-                }
+    let mut count = 0;
+    for d in host.output_devices().ok()? {
+        count += 1;
+        if let Ok(desc) = d.description() {
+            let name = desc.name().to_string();
+            if !device_names.contains(&name) {
+                device_names.push(name);
             }
         }
     }
-    device_names
+    Some((count, device_names))
 }
 
 /// Escalate the current thread (the CPAL audio callback thread) to real-time

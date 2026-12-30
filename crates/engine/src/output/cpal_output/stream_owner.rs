@@ -12,6 +12,13 @@ use crate::dsp::dither::DitherType;
 use crate::output::backend::StreamErrorEvent;
 use crate::output::format_converter::{AudioFormatConverter, TargetFormat};
 
+// CPAL 0.18's ALSA playback worker calls prepare() immediately after
+// reporting an xrun. A failed prepare produces a separate, fatal error.
+// Do not tear down a healthy stream while the backend is repairing it.
+fn handled_by_backend(alsa: bool, kind: cpal::ErrorKind) -> bool {
+    alsa && matches!(kind, cpal::ErrorKind::Xrun)
+}
+
 impl CpalOutput {
     pub(crate) fn start_raw(&mut self) -> Result<(), OutputError> {
         let buffer = Arc::clone(&self.buffer);
@@ -27,7 +34,18 @@ impl CpalOutput {
         let clip_counter = Arc::clone(&self.clip_counter);
         let nan_counter = Arc::clone(&self.nan_counter);
 
+        #[cfg(target_os = "linux")]
+        let alsa = matches!(self.device.as_inner(), cpal::platform::DeviceInner::Alsa(_));
+        #[cfg(not(target_os = "linux"))]
+        let alsa = false;
+        let backend_underruns = Arc::clone(&self.underruns);
         let error_callback = move |err: cpal::Error| {
+            if handled_by_backend(alsa, err.kind()) {
+                // Keep the callback allocation-free for transient errors.
+                // The engine drains this counter into EngineStats.
+                backend_underruns.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                return;
+            }
             let event = StreamErrorEvent::from_cpal(&err);
             log::error!(
                 "Audio output error [{}]: {} ({})",
@@ -316,5 +334,18 @@ impl CpalOutput {
                 ))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::handled_by_backend;
+    use cpal::ErrorKind;
+
+    #[test]
+    fn only_alsa_xruns_use_backend_recovery() {
+        assert!(handled_by_backend(true, ErrorKind::Xrun));
+        assert!(!handled_by_backend(false, ErrorKind::Xrun));
+        assert!(!handled_by_backend(true, ErrorKind::DeviceNotAvailable));
     }
 }
