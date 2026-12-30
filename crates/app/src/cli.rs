@@ -1,5 +1,6 @@
 //! Command-line parsing for desktop file launches and headless mode.
 
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 /// Startup options shared by the desktop and headless player.
@@ -22,7 +23,10 @@ pub(super) enum CliError {
     Invalid(String),
 }
 
-fn local_file(arg: &str) -> Result<PathBuf, CliError> {
+fn local_file(raw: &OsStr) -> Result<PathBuf, CliError> {
+    let Some(arg) = raw.to_str() else {
+        return Ok(PathBuf::from(raw));
+    };
     if arg.starts_with("file:") {
         let uri = url::Url::parse(arg).map_err(|_| CliError::Invalid("Invalid file URI".into()))?;
         if uri.host_str().is_none() || uri.host_str() == Some("localhost") {
@@ -37,11 +41,26 @@ fn local_file(arg: &str) -> Result<PathBuf, CliError> {
 }
 
 impl Cli {
-    pub(super) fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, CliError> {
+    pub(super) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, CliError> {
         let mut cli = Self::default();
         let mut args = args.into_iter().peekable();
         while let Some(arg) = args.next() {
-            match arg.as_str() {
+            let Some(text) = arg.to_str() else {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::ffi::OsStrExt;
+                    if let Some(path) = arg.as_bytes().strip_prefix(b"--play=") {
+                        cli.play.push(PathBuf::from(OsStr::from_bytes(path)));
+                        continue;
+                    }
+                }
+                if arg.as_encoded_bytes().starts_with(b"-") {
+                    return Err(CliError::Invalid("Invalid option encoding".into()));
+                }
+                cli.play.push(local_file(&arg)?);
+                continue;
+            };
+            match text {
                 #[cfg(target_os = "linux")]
                 "--install-desktop" => {
                     cli.registration = Some(crate::desktop_entry::Registration::Install)
@@ -77,9 +96,9 @@ impl Cli {
                     if path.is_empty() {
                         return Err(CliError::Invalid("--play needs a file path".to_string()));
                     }
-                    cli.play.push(local_file(path)?);
+                    cli.play.push(local_file(OsStr::new(path))?);
                 }
-                path if !path.starts_with('-') => cli.play.push(local_file(path)?),
+                path if !path.starts_with('-') => cli.play.push(local_file(OsStr::new(path))?),
                 other => {
                     return Err(CliError::Invalid(format!("unknown argument: {other}")));
                 }
@@ -103,7 +122,7 @@ mod tests {
                 "--play=/music/b.flac",
             ]
             .into_iter()
-            .map(String::from),
+            .map(OsString::from),
         )
         .unwrap();
         assert!(cli.headless);
@@ -118,7 +137,7 @@ mod tests {
 
     #[test]
     fn the_cli_refuses_a_play_without_a_path() {
-        assert!(Cli::parse(["--play"].into_iter().map(String::from)).is_err());
+        assert!(Cli::parse(["--play"].into_iter().map(OsString::from)).is_err());
     }
 
     #[cfg(unix)]
@@ -132,7 +151,7 @@ mod tests {
                 "file:///music/%C3%A9%20%23.wav",
             ]
             .into_iter()
-            .map(String::from),
+            .map(OsString::from),
         )
         .unwrap();
         assert_eq!(
@@ -147,8 +166,26 @@ mod tests {
         assert!(Cli::parse(["file://remote/music.mp3".into()].into_iter()).is_err());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn native_paths_preserve_non_utf8_bytes() {
+        use std::os::unix::ffi::OsStringExt;
+        let path = OsString::from_vec(b"song-\xff.wav".to_vec());
+        let mut joined = OsString::from("--play=");
+        joined.push(&path);
+        let args = [
+            path.clone(),
+            "--play".into(),
+            path.clone(),
+            joined,
+            "--".into(),
+            path.clone(),
+        ];
+        assert_eq!(Cli::parse(args).unwrap().play, vec![PathBuf::from(path); 4]);
+    }
+
     #[test]
     fn the_cli_refuses_unknown_arguments() {
-        assert!(Cli::parse(["--windowed"].into_iter().map(String::from)).is_err());
+        assert!(Cli::parse(["--windowed"].into_iter().map(OsString::from)).is_err());
     }
 }

@@ -6,96 +6,92 @@ use std::path::PathBuf;
 use database::{Database, QueueRepo, ScrobbleRepo, SettingsRepo, TrackRepo};
 use log::info;
 
-/// One-time removal of the development demo library that older builds seeded
-/// into the database and data directory. Only tracks living under the demo
-/// folder are touched, so real imported music is never affected.
-/// Apply a staged library restore, if one is waiting.
-///
-/// Settings → Library → Restore stages the chosen backup next to the
-/// live database (see `database::stage_restore`); the swap can only
-/// happen here, before any connection opens the library, because
-/// replacing a live WAL database under a running app would corrupt
-/// both sides. The previous database is kept as
-/// `library.db.pre-restore-<ts>` (with its WAL), so a bad restore is
-/// itself recoverable by renaming it back. A staged file that fails
-/// validation is quarantined, never swapped in.
-pub(super) fn apply_pending_restore(db_path: &std::path::Path) {
-    let pending = database::pending_restore_path(db_path);
-    if !pending.exists() {
-        return;
+/// Every running library user holds a shared lease, even secondary windows.
+/// Only a process with an exclusive lease may replace the database.
+pub(super) fn open_library_lease(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let lease = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(sibling_with_suffix(path, ".lease"))?;
+    if database::pending_restore_path(path).try_exists()? {
+        match lease.try_lock() {
+            Ok(()) => {
+                if let Err(error) = apply_pending_restore(path) {
+                    // A failed atomic install leaves the previous file intact.
+                    // Never let Database::open silently create an empty library.
+                    if !path.try_exists()? {
+                        return Err(error);
+                    }
+                    log::warn!("Restore deferred, keeping current library: {error}");
+                }
+                lease.unlock()?;
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {
+                log::warn!("Restore deferred until all library users exit")
+            }
+            Err(std::fs::TryLockError::Error(e)) => return Err(e),
+        }
     }
-    if let Err(e) = database::validate_backup_file(&pending) {
-        let ts = unix_now_secs();
+    lease.lock_shared()?;
+    Ok(lease)
+}
+
+fn apply_pending_restore(db_path: &std::path::Path) -> std::io::Result<()> {
+    install_restore(db_path, |from, to| std::fs::rename(from, to))
+}
+
+fn install_restore(
+    db_path: &std::path::Path,
+    install: impl FnOnce(&std::path::Path, &std::path::Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let pending = database::pending_restore_path(db_path);
+    if !pending.try_exists()? {
+        return Ok(());
+    }
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    if let Err(e) = database::prepare_restore(&pending) {
         let quarantine = sibling_with_suffix(&pending, &format!(".invalid-{ts}"));
-        rename_best_effort(&pending, &quarantine);
+        std::fs::rename(&pending, &quarantine)?;
         log::warn!(
-            "Staged restore {} rejected ({e}); quarantined as {}",
-            pending.display(),
+            "Rejected restore ({e}), quarantined as {}",
             quarantine.display()
         );
-        return;
+        return Ok(());
     }
-
-    let ts = unix_now_secs();
-    let mut kept: Option<PathBuf> = None;
-    if db_path.exists() {
+    // Never move the original out of the way. Checkpoint it, keep a
+    // standalone copy and atomically replace it in a single same-dir rename.
+    if db_path.try_exists()? {
+        database::checkpoint_library(db_path).map_err(std::io::Error::other)?;
+    }
+    for path in [db_path, pending.as_path()] {
+        for suffix in ["-wal", "-shm", "-journal"] {
+            if sibling_with_suffix(path, suffix).try_exists()? {
+                return Err(std::io::Error::other(
+                    "Restore deferred: SQLite sidecar still present",
+                ));
+            }
+        }
+    }
+    if db_path.try_exists()? {
         let keep = sibling_with_suffix(db_path, &format!(".pre-restore-{ts}"));
-        if let Err(e) = std::fs::rename(db_path, &keep) {
-            log::warn!(
-                "Could not set aside the current library ({e}); \
-                 leaving the staged restore for the next launch"
-            );
-            return;
-        }
-        // The WAL/SHM belong to the database just set aside. Leaving them
-        // in place would replay the old database's frames into the
-        // restored one, so they move (or, for SHM, go) with it.
-        for suffix in ["-wal", "-shm"] {
-            let side = sibling_with_suffix(db_path, suffix);
-            if side.exists() {
-                let dest = sibling_with_suffix(&keep, suffix);
-                if std::fs::rename(&side, &dest).is_err() {
-                    let _ = std::fs::remove_file(&side);
-                }
-            }
-        }
-        kept = Some(keep);
+        let mut file = std::fs::File::create_new(&keep)?;
+        std::io::copy(&mut std::fs::File::open(db_path)?, &mut file)?;
+        file.sync_all()?;
     }
-
-    match std::fs::rename(&pending, db_path) {
-        Ok(()) => {
-            let kept_msg = kept
-                .as_ref()
-                .map(|p| format!(" previous database kept as {}", p.display()))
-                .unwrap_or_default();
-            info!("Restored the library database from the staged backup;{kept_msg}");
-        }
-        Err(e) => {
-            log::warn!("Could not install the staged restore ({e})");
-            if let Some(keep) = &kept {
-                let _ = std::fs::rename(keep, db_path);
-            }
-        }
-    }
+    install(&pending, db_path)?;
+    info!("Installed staged library restore");
+    Ok(())
 }
 
 pub(super) fn sibling_with_suffix(path: &std::path::Path, suffix: &str) -> PathBuf {
     let mut os = path.as_os_str().to_os_string();
     os.push(suffix);
     PathBuf::from(os)
-}
-
-fn rename_best_effort(from: &std::path::Path, to: &std::path::Path) {
-    if let Err(e) = std::fs::rename(from, to) {
-        log::warn!("Could not quarantine {}: {e}", from.display());
-    }
-}
-
-fn unix_now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 pub(super) fn purge_legacy_demo_data(db: &Database, data_dir: &std::path::Path) {
@@ -265,7 +261,7 @@ mod tests {
         let backup_copy = src_path.with_extension("copy.db");
 
         database::stage_restore(&db_path, &backup_copy).unwrap();
-        apply_pending_restore(&db_path);
+        apply_pending_restore(&db_path).unwrap();
 
         let restored = Database::open(&db_path).unwrap();
         assert_eq!(
@@ -286,7 +282,7 @@ mod tests {
         // An invalid staged file must not replace the working library.
         let pending = database::pending_restore_path(&db_path);
         std::fs::write(&pending, b"not a database").unwrap();
-        apply_pending_restore(&db_path);
+        apply_pending_restore(&db_path).unwrap();
         let still = Database::open(&db_path).unwrap();
         assert_eq!(
             SettingsRepo::new(still).get_value("marker").unwrap(),
@@ -295,6 +291,86 @@ mod tests {
         assert!(!pending.exists(), "invalid staged file quarantined");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn secondary_lease_defers_until_last_user_closes() {
+        let dir = std::env::temp_dir().join(format!("sp_lease_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.db");
+        let owner = open_library_lease(&path).unwrap();
+        let pending = database::pending_restore_path(&path);
+        Database::open(&path).unwrap().backup_to(&pending).unwrap();
+        let secondary = open_library_lease(&path).unwrap();
+        drop(owner);
+        drop(open_library_lease(&path).unwrap());
+        assert!(pending.exists());
+        drop(secondary);
+        drop(open_library_lease(&path).unwrap());
+        assert!(!pending.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_install_preserves_committed_wal_rows() {
+        let dir = std::env::temp_dir().join(format!("sp_fail_restore_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.db");
+        let pending = database::pending_restore_path(&path);
+        let db = Database::open(&path).unwrap();
+        db.backup_to(&pending).unwrap();
+        SettingsRepo::new(db.clone())
+            .set_value("marker", "last write")
+            .unwrap();
+        // Recreate the files left after an unclean exit.
+        let wal = sibling_with_suffix(&path, "-wal");
+        let frames = std::fs::read(&wal).unwrap();
+        assert!(!frames.is_empty());
+        let main = std::fs::read(&path).unwrap();
+        drop(db);
+        std::fs::write(&path, main).unwrap();
+        std::fs::write(wal, frames).unwrap();
+        let err =
+            install_restore(&path, |_, _| Err(std::io::Error::other("injected"))).unwrap_err();
+        assert_eq!(err.to_string(), "injected");
+        assert!(pending.exists());
+        assert_eq!(
+            SettingsRepo::new(Database::open(&path).unwrap())
+                .get_value("marker")
+                .unwrap()
+                .as_deref(),
+            Some("last write")
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn incompatible_candidate_never_replaces_live_library() {
+        let dir = std::env::temp_dir().join(format!("sp_bad_schema_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.db");
+        SettingsRepo::new(Database::open(&path).unwrap())
+            .set_value("marker", "live")
+            .unwrap();
+        let pending = database::pending_restore_path(&path);
+        Database::open(&pending)
+            .unwrap()
+            .with_conn(|c| {
+                c.execute_batch("ALTER TABLE tracks RENAME COLUMN title TO incompatible;")
+            })
+            .unwrap();
+        apply_pending_restore(&path).unwrap();
+        assert!(!pending.exists());
+        for _ in 0..2 {
+            assert_eq!(
+                SettingsRepo::new(Database::open(&path).unwrap())
+                    .get_value("marker")
+                    .unwrap()
+                    .as_deref(),
+                Some("live")
+            );
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn sample_track(id: domain::ids::TrackId, path: &std::path::Path) -> domain::models::Track {

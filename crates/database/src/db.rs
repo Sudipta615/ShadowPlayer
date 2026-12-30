@@ -137,6 +137,59 @@ pub fn validate_backup_file(path: impl AsRef<Path>) -> Result<(), String> {
     Ok(())
 }
 
+/// Work on the staged copy only. Exercise migrations and verify even
+/// candidates that claim to have already applied all migrations.
+pub fn prepare_restore(path: &Path) -> Result<(), String> {
+    validate_backup_file(path)?;
+    let candidate = Database::open(path).map_err(|e| e.to_string())?;
+    let reference = Database::in_memory().map_err(|e| e.to_string())?;
+    let columns = |db: &Database| {
+        db.with_read_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c
+                 WHERE m.type='table' AND m.name NOT LIKE 'sqlite_%'",
+            )?;
+            let rows =
+                stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            rows.collect::<Result<std::collections::HashSet<_>>>()
+        })
+        .map_err(|e| e.to_string())
+    };
+    let version = |db: &Database| {
+        db.with_read_conn(|conn| {
+            conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+                r.get::<_, i64>(0)
+            })
+        })
+        .map_err(|e| e.to_string())
+    };
+    if version(&candidate)? != version(&reference)?
+        || !columns(&reference)?.is_subset(&columns(&candidate)?)
+    {
+        return Err("Incompatible library schema".into());
+    }
+    drop(candidate);
+    // A read-only integrity check can leave an empty WAL and SHM. Close
+    // the writable checkpoint connection last so SQLite cleans both up.
+    validate_backup_file(path)?;
+    checkpoint_library(path)
+}
+
+/// Caller must hold the exclusive library lease. Refuse a busy checkpoint.
+pub fn checkpoint_library(path: &Path) -> Result<(), String> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .map_err(|e| e.to_string())?;
+    let busy = conn
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .map_err(|e| e.to_string())?;
+    if busy != 0 {
+        return Err("Library checkpoint busy".into());
+    }
+    conn.close().map_err(|(_, e)| e.to_string())
+}
+
 /// The sibling path a staged restore waits at until the next launch.
 pub fn pending_restore_path(db_path: &Path) -> PathBuf {
     let mut os = db_path.as_os_str().to_os_string();

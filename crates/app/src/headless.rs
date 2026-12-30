@@ -33,6 +33,7 @@ pub(super) fn run_headless(
     let tracks = TrackRepo::new(db);
     let mut last_track: Option<domain::models::Track> = None;
 
+    let mut volume = session.volume();
     loop {
         let mut quit = false;
         if let Some(control) = &control_service {
@@ -41,9 +42,13 @@ pub(super) fn run_headless(
                     command,
                     &mut ui::services::transport::TransportHost {
                         session: session.as_ref(),
+                        volume,
                         coordinator: None,
                     },
                 );
+                if let Some(target) = outcome.volume {
+                    volume = target;
+                }
                 if outcome.quit {
                     info!("Headless mode: quit requested");
                     quit = true;

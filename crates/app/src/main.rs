@@ -27,7 +27,7 @@ use instance::{InstanceLock, LockOutcome};
 use log::info;
 use logging::{log_file_path, rotate_log_if_needed, TeeLog};
 use restore::{
-    apply_pending_restore, eval_mode_data_dir, purge_eval_fixture_data, purge_legacy_demo_data,
+    eval_mode_data_dir, open_library_lease, purge_eval_fixture_data, purge_legacy_demo_data,
 };
 use ui::layout::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH};
 use ui::ShadowPlayerApp;
@@ -102,7 +102,7 @@ fn show_fatal_error(message: &str) {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let cli = match Cli::parse(std::env::args().skip(1)) {
+    let cli = match Cli::parse(std::env::args_os().skip(1)) {
         Ok(cli) => cli,
         Err(CliError::Help(message)) => {
             println!("{message}");
@@ -205,7 +205,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let db_path = data_dir.join("library.db");
-    apply_pending_restore(&db_path);
+    let _library_lease = open_library_lease(&db_path)?;
     info!("Opening database at {:?}", db_path);
     let db = Database::open(&db_path)?;
 
