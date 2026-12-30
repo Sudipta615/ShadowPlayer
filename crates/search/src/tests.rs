@@ -285,4 +285,34 @@ mod unit {
             result.albums
         );
     }
+
+    #[test]
+    fn prefilter_keeps_scoped_year_and_unicode_matches_and_rejects_false_positives() {
+        let tracks = [
+            track("/a", "Tokyo 東京", "Björk", "Elsewhere"),
+            track("/b", "ab bc", "Artist", "Other"),
+        ];
+        let index = crate::SearchIndex::build(&tracks);
+        assert_eq!(index.search("year:2024", &[], 10).tracks.len(), 2);
+        assert_eq!(
+            index
+                .search("artist:bjork 東京 year:2024", &[], 10)
+                .tracks
+                .len(),
+            1
+        );
+        assert!(index.search("abc", &[], 10).tracks.is_empty());
+    }
+
+    #[test]
+    fn single_letter_ranking_preserves_word_starts_and_library_order() {
+        let tracks = [
+            track("/1", "Late", "Other", "Other"),
+            track("/2", "An apple", "Other", "Other"),
+            track("/3", "Été Aube", "Other", "Other"),
+        ];
+        let result = crate::SearchIndex::build(&tracks).search("a", &[], 2);
+        assert_eq!(result.tracks[0].id, tracks[1].id);
+        assert_eq!(result.tracks[1].id, tracks[2].id);
+    }
 }

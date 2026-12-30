@@ -16,25 +16,29 @@ fn ascii_mask(s: &str) -> u32 {
     mask
 }
 
-fn contains_token(field: &str, mask: u32, token: &str) -> bool {
-    // Fast reject: every ASCII letter in the token must be present in the
-    // field. This avoids an expensive substring search for most misses.
-    let mut required = 0u32;
-    for b in token.bytes() {
-        if b.is_ascii_lowercase() {
-            required |= 1u32 << (b - b'a');
+// A substring can only occur if all its adjacent byte pairs occur.
+// Collisions merely admit more candidates for exact matching. Using
+// bytes also works on folded UTF-8, including non-Latin scripts.
+fn pair_mask(text: &str) -> u64 {
+    text.as_bytes().windows(2).fold(0, |mask, pair| {
+        let hash = u32::from(pair[0]) * 31 + u32::from(pair[1]);
+        mask | (1u64 << (hash & 63))
+    })
+}
+
+#[derive(Debug, Clone)]
+struct Token {
+    text: String,
+    letters: u32,
+}
+
+impl Token {
+    fn matches(&self, field: &str, mask: u32) -> bool {
+        if mask & self.letters != self.letters {
+            return false;
         }
+        (self.text.len() == 1 && self.letters != 0) || field.contains(&self.text)
     }
-    if required != 0 && (mask & required) != required {
-        return false;
-    }
-    if token.len() == 1 {
-        let b = token.as_bytes()[0];
-        if b.is_ascii_lowercase() {
-            return (mask >> (b - b'a')) & 1 == 1;
-        }
-    }
-    field.contains(token)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -84,6 +88,8 @@ impl SearchEngine {
 #[derive(Debug, Clone, Default)]
 pub struct SearchIndex {
     entries: Vec<IndexedTrack>,
+    // Keep the first pass contiguous so misses need no tag or Track loads.
+    pairs: Vec<u64>,
     /// (display name, folded key, ascii mask) per distinct artist/album,
     /// folded once at build so a search never re-lowers per keystroke.
     distinct_artists: Vec<(String, String, u32)>,
@@ -95,6 +101,7 @@ struct IndexedTrack {
     track: Track,
     title: String,
     title_mask: u32,
+    word_starts: u32,
     artist: String,
     artist_mask: u32,
     album: String,
@@ -150,14 +157,18 @@ impl Field {
 #[derive(Debug, Clone)]
 struct QueryTerm {
     field: Option<Field>,
-    tokens: Vec<String>,
+    tokens: Vec<Token>,
 }
 
-fn fold_tokens(text: &str) -> Vec<String> {
+fn fold_tokens(text: &str) -> Vec<Token> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|t| !t.is_empty())
         .map(fold_search_key)
         .filter(|t| !t.is_empty())
+        .map(|text| Token {
+            letters: ascii_mask(&text),
+            text,
+        })
         .collect()
 }
 
@@ -189,6 +200,7 @@ fn parse_query(query: &str) -> Vec<QueryTerm> {
 
 impl SearchIndex {
     pub fn build(tracks: &[Track]) -> Self {
+        let mut pairs = Vec::with_capacity(tracks.len());
         let entries = tracks
             .iter()
             .map(|track| {
@@ -201,7 +213,14 @@ impl SearchIndex {
                 // Combined haystack used for the cheap "does this track match
                 // at all" test; one contains per term instead of five.
                 let haystack = format!("{title} {artist} {album} {genre} {path}");
+                pairs.push(pair_mask(&haystack));
+                let word_starts = title
+                    .split(' ')
+                    .filter_map(|word| word.as_bytes().first())
+                    .filter(|b| b.is_ascii_lowercase())
+                    .fold(0, |mask, b| mask | (1 << (b - b'a')));
                 IndexedTrack {
+                    word_starts,
                     title_mask: ascii_mask(&title),
                     artist_mask: ascii_mask(&artist),
                     album_mask: ascii_mask(&album),
@@ -243,6 +262,7 @@ impl SearchIndex {
         }
         Self {
             entries,
+            pairs,
             distinct_artists: fold_distinct(&artists),
             distinct_albums: fold_distinct(&albums),
         }
@@ -266,10 +286,8 @@ impl SearchIndex {
         // substrings) in the field. The haystacks are already folded.
         // Single ASCII letters are tested against a precomputed bitmask,
         // which is much cheaper than a substring search.
-        let term_in = |field: &str, mask: u32, tokens: &[String]| -> bool {
-            tokens
-                .iter()
-                .all(|token| contains_token(field, mask, token))
+        let term_in = |field: &str, mask: u32, tokens: &[Token]| -> bool {
+            tokens.iter().all(|token| token.matches(field, mask))
         };
 
         // Score matched tracks instead of returning library order: a
@@ -290,7 +308,7 @@ impl SearchIndex {
         // Hoisted out of the per-track loop: collecting this per entry
         // allocated once per matched track, which dominated the scan
         // cost when a query matched the whole library.
-        let generic_tokens: Vec<&String> = terms
+        let generic_tokens: Vec<&Token> = terms
             .iter()
             .filter(|t| t.field.is_none())
             .flat_map(|t| t.tokens.iter())
@@ -299,7 +317,17 @@ impl SearchIndex {
             .iter()
             .any(|t| matches!(t.field, None | Some(Field::Title)));
         let title_term = |term: &QueryTerm| matches!(term.field, None | Some(Field::Title));
-        for (idx, entry) in self.entries.iter().enumerate() {
+        // Year is deliberately excluded from the combined haystack.
+        let required = terms
+            .iter()
+            .filter(|term| term.field != Some(Field::Year))
+            .flat_map(|term| &term.tokens)
+            .fold(0, |bits, token| bits | pair_mask(&token.text));
+        for (idx, &pairs) in self.pairs.iter().enumerate() {
+            if pairs & required != required {
+                continue;
+            }
+            let entry = &self.entries[idx];
             let matched = terms.iter().all(|term| match term.field {
                 None => term_in(&entry.haystack, entry.haystack_mask, &term.tokens),
                 Some(field) => {
@@ -320,15 +348,25 @@ impl SearchIndex {
             let mut word_start = false;
             for term in terms.iter().filter(|t| title_term(t)) {
                 for token in &term.tokens {
+                    if entry.title_mask & token.letters != token.letters {
+                        title_all = false;
+                        continue;
+                    }
+                    if token.text.len() == 1 && token.letters != 0 {
+                        word_start |=
+                            term.field.is_none() && entry.word_starts & token.letters != 0;
+                        continue;
+                    }
                     let mut found = false;
                     // Match offsets stay on UTF-8 boundaries, including
                     // when a title contains repeated multibyte characters.
-                    for (pos, _) in entry.title.match_indices(token.as_str()) {
+                    for (pos, _) in entry.title.match_indices(token.text.as_str()) {
                         found = true;
                         if term.field.is_none()
                             && (pos == 0 || entry.title.as_bytes()[pos - 1] == b' ')
                         {
                             word_start = true;
+                            break;
                         }
                     }
                     if !found {
@@ -344,19 +382,19 @@ impl SearchIndex {
             }
             if generic_tokens
                 .iter()
-                .any(|token| contains_token(&entry.artist, entry.artist_mask, token))
+                .any(|token| token.matches(&entry.artist, entry.artist_mask))
             {
                 score += 15;
             }
             if generic_tokens
                 .iter()
-                .any(|token| contains_token(&entry.album, entry.album_mask, token))
+                .any(|token| token.matches(&entry.album, entry.album_mask))
             {
                 score += 8;
             }
             if generic_tokens
                 .iter()
-                .any(|token| contains_token(&entry.genre, entry.genre_mask, token))
+                .any(|token| token.matches(&entry.genre, entry.genre_mask))
             {
                 score += 4;
             }
@@ -416,7 +454,7 @@ impl SearchIndex {
                     .all(|term| {
                         term.tokens
                             .iter()
-                            .all(|token| name.contains(token.as_str()))
+                            .all(|token| name.contains(token.text.as_str()))
                     })
             })
             .take(limit)
