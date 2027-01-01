@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1] - 2027-01-01
+
+*Released with audio-engine 1.18.10.*
+
+### Security
+- Update `zbus` to 5.19.3 and 6.12.0 and `zvariant` to 5.15.3. These versions address D-Bus issues that could disconnect desktop controls, cause hangs or crashes, or consume excessive memory (RUSTSEC-2026-0724, RUSTSEC-2026-0740, RUSTSEC-2026-0741 and RUSTSEC-2026-0752).
+
+### Fixed
+- Limit how long Linux packaging waits for system dependencies so stalled downloads can retry. Rolling builds now require the supply-chain and Opus conformance checks to pass.
+
 ## [0.54.0] - 2026-12-31
 
 *Released with audio-engine 1.18.9.*
