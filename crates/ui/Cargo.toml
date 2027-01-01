@@ -69,7 +69,7 @@ url = "2.5.9"
 # Windows/macOS builds do not try to compile a D-Bus stack they cannot use.
 [target.'cfg(target_os = "linux")'.dependencies]
 # zbus is already in the tree via `ashpd`.
-zbus = "6"
+zbus = "6.12.0"
 # zbus 6 dropped its blocking API; the MPRIS worker drives the async calls on
 # its own thread with this tiny executor.
 pollster = "1.0"
