@@ -1349,7 +1349,7 @@ dependencies = [
  "serde",
  "serde_json",
  "uuid",
- "windows 0.59.0",
+ "windows 0.62.2",
 ]
 
 [[package]]
