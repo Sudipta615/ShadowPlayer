@@ -62,10 +62,18 @@ jobs:
       # is installed for the per-artefact zips below.
       - name: System dependencies (Linux)
         if: runner.os == 'Linux'
+        timeout-minutes: 22
         run: |
+          # A stalled mirror used to consume the full six-hour job before
+          # the retry loop could advance. Bound each command independently.
+          apt_ci() {
+            sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+              timeout --kill-after=15s 3m apt-get \
+              -o Acquire::Retries=2 -o Acquire::http::Timeout=30 \
+              -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=60 "$@"
+          }
           for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-              -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 \
+            apt_ci update && apt_ci install -y --no-install-recommends \
               build-essential pkg-config libasound2-dev \
               libxkbcommon-dev libwayland-dev libx11-dev dbus \
               libasound2 libxkbcommon0 libwayland-client0 libwayland-cursor0 \

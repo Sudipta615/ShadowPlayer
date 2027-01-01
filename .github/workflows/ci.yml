@@ -634,6 +634,8 @@ jobs:
       - engine
       - desktop-targets
       - engine-tests-cross
+      - supply-chain
+      - opus-conformance
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/dist.yml
 
